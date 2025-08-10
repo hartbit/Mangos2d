@@ -1,0 +1,28 @@
+/// A 2d size structure.
+public struct Size: Equatable, Sendable {
+    /// A size with both a width and height of 0.
+    public static let zero = Size(width: 0, height: 0)
+
+    /// The size's width.
+    public let width: Double
+
+    /// The size's height.
+    public let height: Double
+
+    /// Creates a size.
+    @inline(__always)
+    public init(width: Double, height: Double) {
+        self.width = width
+        self.height = height
+    }
+
+    @inline(__always)
+    public static func * (left: Size, right: Double) -> Size {
+       return Size(width: left.width * right, height: left.height * right)
+    }
+
+    @inline(__always)
+    public static func / (left: Size, right: Double) -> Size {
+       return Size(width: left.width / right, height: left.height / right)
+    }
+}

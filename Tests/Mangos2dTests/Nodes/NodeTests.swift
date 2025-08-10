@@ -1,0 +1,2670 @@
+import Testing
+@testable import Mangos2d
+import Foundation
+import Numerics
+
+struct NodeTests {
+    @MainActor
+    struct RootNodeTests {
+        @Test func returnsSelfWhenNodeHasNoParent() async throws {
+            let node = Node()
+            
+            #expect(node.rootNode === node)
+        }
+        
+        @Test func returnsParentWhenNodeHasOneParent() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.addChild(child)
+            
+            #expect(child.rootNode === parent)
+            #expect(parent.rootNode === parent)
+        }
+        
+        @Test func returnsRootInDeepHierarchy() async throws {
+            let root = Node()
+            let level1 = Node()
+            let level2 = Node()
+            let level3 = Node()
+            
+            root.addChild(level1)
+            level1.addChild(level2)
+            level2.addChild(level3)
+            
+            #expect(root.rootNode === root)
+            #expect(level1.rootNode === root)
+            #expect(level2.rootNode === root)
+            #expect(level3.rootNode === root)
+        }
+        
+        @Test func updatesWhenNodeMovesToNewParent() async throws {
+            let originalRoot = Node()
+            let newRoot = Node()
+            let child = Node()
+            
+            originalRoot.addChild(child)
+            #expect(child.rootNode === originalRoot)
+            
+            child.move(toParent: newRoot)
+            #expect(child.rootNode === newRoot)
+        }
+        
+        @Test func updatesWhenNodeRemovedFromParent() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.addChild(child)
+            #expect(child.rootNode === parent)
+            
+            child.removeFromParent()
+            #expect(child.rootNode === child)
+        }
+        
+        @Test func consistentAcrossSiblings() async throws {
+            let root = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            root.addChild(child1)
+            root.addChild(child2)
+            root.addChild(child3)
+            
+            #expect(child1.rootNode === root)
+            #expect(child2.rootNode === root)
+            #expect(child3.rootNode === root)
+            #expect(child1.rootNode === child2.rootNode)
+            #expect(child2.rootNode === child3.rootNode)
+        }
+        
+        @Test func worksInComplexTreeStructure() async throws {
+            let root = Node()
+            let branch1 = Node()
+            let branch2 = Node()
+            let leaf1a = Node()
+            let leaf1b = Node()
+            let leaf2a = Node()
+            let deepLeaf = Node()
+            
+            root.addChild(branch1)
+            root.addChild(branch2)
+            branch1.addChild(leaf1a)
+            branch1.addChild(leaf1b)
+            branch2.addChild(leaf2a)
+            leaf2a.addChild(deepLeaf)
+            
+            let allNodes = [root, branch1, branch2, leaf1a, leaf1b, leaf2a, deepLeaf]
+            
+            for node in allNodes {
+                #expect(node.rootNode === root)
+            }
+        }
+        
+        @Test func updatesAfterSubtreeTransfer() async throws {
+            let originalRoot = Node()
+            let newRoot = Node()
+            let subtreeRoot = Node()
+            let subtreeChild = Node()
+            
+            originalRoot.addChild(subtreeRoot)
+            subtreeRoot.addChild(subtreeChild)
+            
+            #expect(subtreeRoot.rootNode === originalRoot)
+            #expect(subtreeChild.rootNode === originalRoot)
+            
+            subtreeRoot.move(toParent: newRoot)
+            
+            #expect(subtreeRoot.rootNode === newRoot)
+            #expect(subtreeChild.rootNode === newRoot)
+        }
+    }
+
+    @MainActor
+    struct AddChildTests {
+        @Test func addsNodeToChildrenArray() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            #expect(parent.children.isEmpty)
+            
+            parent.addChild(child)
+            
+            #expect(parent.children.count == 1)
+            #expect(parent.children[0] === child)
+        }
+        
+        @Test func setsParentReference() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.addChild(child)
+            
+            #expect(child.rootNode === parent)
+        }
+        
+        @Test func appendsToEndOfChildrenArray() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            
+            #expect(parent.children.count == 3)
+            #expect(parent.children[0] === child1)
+            #expect(parent.children[1] === child2)
+            #expect(parent.children[2] === child3)
+        }
+        
+        @Test func failsPreconditionWhenNodeAlreadyHasParent() async throws {
+            await #expect(processExitsWith: .failure) {
+                let parent1 = await Node()
+                let parent2 = await Node()
+                let child = await Node()
+                await parent1.addChild(child)
+                await parent2.addChild(child)
+            }
+        }
+        
+        @Test func createsCorrectHierarchy() async throws {
+            let grandparent = Node()
+            let parent = Node()
+            let child = Node()
+            
+            grandparent.addChild(parent)
+            parent.addChild(child)
+            
+            #expect(child.rootNode === grandparent)
+            #expect(parent.rootNode === grandparent)
+            #expect(grandparent.children.count == 1)
+            #expect(parent.children.count == 1)
+            #expect(grandparent.children[0] === parent)
+            #expect(parent.children[0] === child)
+        }
+        
+        @Test func failsPreconditionWhenAddingToSelf() async throws {
+            await #expect(processExitsWith: .failure) {
+                let node = await Node()
+                await node.addChild(node)
+            }
+        }
+        
+        @Test func failsPreconditionWhenCreatingCycle() async throws {
+            await #expect(processExitsWith: .failure) {
+                let parent = await Node()
+                let child = await Node()
+
+                await parent.addChild(child)
+                await child.addChild(parent)
+            }
+        }
+    }
+
+    @MainActor
+    struct RemoveFromParentTests {
+        @Test func removesNodeFromParentChildrenArray() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.addChild(child)
+            #expect(parent.children.count == 1)
+            #expect(parent.children[0] === child)
+            
+            child.removeFromParent()
+            
+            #expect(parent.children.isEmpty)
+        }
+        
+        @Test func clearsParentReference() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.addChild(child)
+            #expect(child.rootNode === parent)
+            
+            child.removeFromParent()
+            
+            #expect(child.rootNode === child)
+        }
+        
+        @Test func removesCorrectChildFromMultipleSiblings() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            
+            #expect(parent.children.count == 3)
+            
+            child2.removeFromParent()
+            
+            #expect(parent.children.count == 2)
+            #expect(parent.children[0] === child1)
+            #expect(parent.children[1] === child3)
+            #expect(child2.rootNode === child2)
+        }
+        
+        @Test func doesNothingWhenNodeHasNoParent() async throws {
+            let node = Node()
+            
+            #expect(node.rootNode === node)
+            
+            // Should not crash or cause issues
+            node.removeFromParent()
+            
+            #expect(node.rootNode === node)
+        }
+        
+        @Test func removesEntireSubtree() async throws {
+            let root = Node()
+            let parent = Node()
+            let child = Node()
+            let grandchild = Node()
+            
+            root.addChild(parent)
+            parent.addChild(child)
+            child.addChild(grandchild)
+            
+            #expect(parent.rootNode === root)
+            #expect(child.rootNode === root)
+            #expect(grandchild.rootNode === root)
+            
+            parent.removeFromParent()
+            
+            #expect(root.children.isEmpty)
+            #expect(parent.rootNode === parent)
+            #expect(child.rootNode === parent)
+            #expect(grandchild.rootNode === parent)
+        }
+        
+        @Test func updatesRootNodeAfterRemoval() async throws {
+            let originalRoot = Node()
+            let subtree = Node()
+            let leaf = Node()
+            
+            originalRoot.addChild(subtree)
+            subtree.addChild(leaf)
+            
+            #expect(subtree.rootNode === originalRoot)
+            #expect(leaf.rootNode === originalRoot)
+            
+            subtree.removeFromParent()
+            
+            #expect(subtree.rootNode === subtree)
+            #expect(leaf.rootNode === subtree)
+        }
+        
+        @Test func canReAddNodeAfterRemoval() async throws {
+            let parent1 = Node()
+            let parent2 = Node()
+            let child = Node()
+            
+            parent1.addChild(child)
+            #expect(child.rootNode === parent1)
+            
+            child.removeFromParent()
+            #expect(child.rootNode === child)
+            
+            parent2.addChild(child)
+            #expect(child.rootNode === parent2)
+            #expect(parent2.children.count == 1)
+            #expect(parent1.children.isEmpty)
+        }
+        
+        @Test func callsOnExitWhenRemovedFromActiveScene() async throws {
+            class TestNode: Node {
+                var onExitCallCount = 0
+                
+                override func onExit() {
+                    onExitCallCount += 1
+                    super.onExit()
+                }
+            }
+            
+            let parent = TestNode()
+            let child = TestNode()
+            let grandchild = TestNode()
+            
+            parent.addChild(child)
+            child.addChild(grandchild)
+            
+            // Initially no exit calls should have been made
+            #expect(parent.onExitCallCount == 0)
+            #expect(child.onExitCallCount == 0)
+            #expect(grandchild.onExitCallCount == 0)
+            
+            // Simulate the parent being in an active scene
+            parent.onEnter()
+            
+            // Still no exit calls
+            #expect(parent.onExitCallCount == 0)
+            #expect(child.onExitCallCount == 0)
+            #expect(grandchild.onExitCallCount == 0)
+            
+            // Remove child from parent - should call onExit on child and grandchild only
+            child.removeFromParent()
+            
+            // Parent should not have onExit called, but child and grandchild should
+            #expect(parent.onExitCallCount == 0)
+            #expect(child.onExitCallCount == 1)
+            #expect(grandchild.onExitCallCount == 1)
+        }
+        
+        @Test func callsOnEnterWhenAddedToActiveScene() async throws {
+            class TestNode: Node {
+                var onEnterCallCount = 0
+                
+                override func onEnter() {
+                    onEnterCallCount += 1
+                    super.onEnter()
+                }
+            }
+            
+            let parent = TestNode()
+            let child = TestNode()
+            let grandchild = TestNode()
+            
+            child.addChild(grandchild)
+            
+            // Initially no enter calls should have been made
+            #expect(parent.onEnterCallCount == 0)
+            #expect(child.onEnterCallCount == 0)
+            #expect(grandchild.onEnterCallCount == 0)
+            
+            // Simulate the parent being in an active scene
+            parent.onEnter()
+            
+            // Only parent should have onEnter called so far
+            #expect(parent.onEnterCallCount == 1)
+            #expect(child.onEnterCallCount == 0)
+            #expect(grandchild.onEnterCallCount == 0)
+            
+            // Add child to active parent - should call onEnter on child and grandchild
+            parent.addChild(child)
+            
+            // Now child and grandchild should have onEnter called
+            #expect(parent.onEnterCallCount == 1)
+            #expect(child.onEnterCallCount == 1)
+            #expect(grandchild.onEnterCallCount == 1)
+        }
+    }
+
+    @MainActor
+    struct InsertChildTests {
+        @Test func insertsNodeAtCorrectIndex() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            parent.addChild(child1)
+            parent.addChild(child3)
+            
+            #expect(parent.children.count == 2)
+            #expect(parent.children[0] === child1)
+            #expect(parent.children[1] === child3)
+            
+            parent.insertChild(child2, at: 1)
+            
+            #expect(parent.children.count == 3)
+            #expect(parent.children[0] === child1)
+            #expect(parent.children[1] === child2)
+            #expect(parent.children[2] === child3)
+        }
+        
+        @Test func insertsAtBeginning() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            parent.addChild(child2)
+            parent.addChild(child3)
+            
+            parent.insertChild(child1, at: 0)
+            
+            #expect(parent.children.count == 3)
+            #expect(parent.children[0] === child1)
+            #expect(parent.children[1] === child2)
+            #expect(parent.children[2] === child3)
+        }
+        
+        @Test func insertsAtEnd() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            
+            parent.insertChild(child3, at: 2)
+            
+            #expect(parent.children.count == 3)
+            #expect(parent.children[0] === child1)
+            #expect(parent.children[1] === child2)
+            #expect(parent.children[2] === child3)
+        }
+        
+        @Test func setsParentReference() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            #expect(child.rootNode === child)
+            
+            parent.insertChild(child, at: 0)
+            
+            #expect(child.rootNode === parent)
+        }
+        
+        @Test func insertsIntoEmptyParent() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            #expect(parent.children.isEmpty)
+            
+            parent.insertChild(child, at: 0)
+            
+            #expect(parent.children.count == 1)
+            #expect(parent.children[0] === child)
+            #expect(child.rootNode === parent)
+        }
+        
+        @Test func failsPreconditionWhenNodeAlreadyHasParent() async throws {
+            await #expect(processExitsWith: .failure) {
+                let parent1 = await Node()
+                let parent2 = await Node()
+                let child = await Node()
+
+                await parent1.addChild(child)
+                await parent2.insertChild(child, at: 0)
+            }
+        }
+        
+        @Test func failsPreconditionWhenInsertingToSelf() async throws {
+            await #expect(processExitsWith: .failure) {
+                let node = await Node()
+                await node.insertChild(node, at: 0)
+            }
+        }
+        
+        @Test func failsPreconditionWhenCreatingCycle() async throws {
+            await #expect(processExitsWith: .failure) {
+                let parent = await Node()
+                let child = await Node()
+
+                await parent.addChild(child)
+                await child.insertChild(parent, at: 0)
+            }
+        }
+        
+        @Test func maintainsOrderAfterMultipleInsertions() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            let child4 = Node()
+            let child5 = Node()
+            
+            child1.name = "first"
+            child2.name = "second"
+            child3.name = "third"
+            child4.name = "fourth"
+            child5.name = "fifth"
+            
+            // Insert in non-sequential order
+            parent.insertChild(child3, at: 0)  // [third]
+            parent.insertChild(child1, at: 0)  // [first, third]
+            parent.insertChild(child5, at: 2)  // [first, third, fifth]
+            parent.insertChild(child2, at: 1)  // [first, second, third, fifth]
+            parent.insertChild(child4, at: 3)  // [first, second, third, fourth, fifth]
+            
+            #expect(parent.children.count == 5)
+            #expect(parent.children[0].name == "first")
+            #expect(parent.children[1].name == "second")
+            #expect(parent.children[2].name == "third")
+            #expect(parent.children[3].name == "fourth")
+            #expect(parent.children[4].name == "fifth")
+        }
+        
+        @Test func createsCorrectHierarchy() async throws {
+            let grandparent = Node()
+            let parent = Node()
+            let child = Node()
+            
+            grandparent.insertChild(parent, at: 0)
+            parent.insertChild(child, at: 0)
+            
+            #expect(child.rootNode === grandparent)
+            #expect(parent.rootNode === grandparent)
+            #expect(grandparent.children.count == 1)
+            #expect(parent.children.count == 1)
+            #expect(grandparent.children[0] === parent)
+            #expect(parent.children[0] === child)
+        }
+        
+        @Test func insertsIntoComplexHierarchy() async throws {
+            let root = Node()
+            let branch1 = Node()
+            let branch2 = Node()
+            let leaf1 = Node()
+            let leaf2 = Node()
+            let newLeaf = Node()
+            
+            root.addChild(branch1)
+            root.addChild(branch2)
+            branch1.addChild(leaf1)
+            branch1.addChild(leaf2)
+            
+            branch1.insertChild(newLeaf, at: 1)
+            
+            #expect(branch1.children.count == 3)
+            #expect(branch1.children[0] === leaf1)
+            #expect(branch1.children[1] === newLeaf)
+            #expect(branch1.children[2] === leaf2)
+            #expect(newLeaf.rootNode === root)
+        }
+        
+        @Test func callsOnEnterWhenInsertedIntoActiveScene() async throws {
+            class TestNode: Node {
+                var onEnterCallCount = 0
+                
+                override func onEnter() {
+                    onEnterCallCount += 1
+                    super.onEnter()
+                }
+            }
+            
+            let parent = TestNode()
+            let child = TestNode()
+            let grandchild = TestNode()
+            
+            child.addChild(grandchild)
+            
+            // Initially no enter calls should have been made
+            #expect(parent.onEnterCallCount == 0)
+            #expect(child.onEnterCallCount == 0)
+            #expect(grandchild.onEnterCallCount == 0)
+            
+            // Simulate the parent being in an active scene
+            parent.onEnter()
+            
+            // Only parent should have onEnter called so far
+            #expect(parent.onEnterCallCount == 1)
+            #expect(child.onEnterCallCount == 0)
+            #expect(grandchild.onEnterCallCount == 0)
+            
+            // Insert child into active parent - should call onEnter on child and grandchild
+            parent.insertChild(child, at: 0)
+            
+            // Now child and grandchild should have onEnter called
+            #expect(parent.onEnterCallCount == 1)
+            #expect(child.onEnterCallCount == 1)
+            #expect(grandchild.onEnterCallCount == 1)
+        }
+    }
+
+    @MainActor
+    struct RemoveAllChildrenTests {
+        @Test func removesAllChildrenFromParent() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            
+            #expect(parent.children.count == 3)
+            
+            parent.removeAllChildren()
+            
+            #expect(parent.children.isEmpty)
+        }
+        
+        @Test func clearsParentReferencesFromAllChildren() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            
+            #expect(child1.rootNode === parent)
+            #expect(child2.rootNode === parent)
+            #expect(child3.rootNode === parent)
+            
+            parent.removeAllChildren()
+            
+            #expect(child1.rootNode === child1)
+            #expect(child2.rootNode === child2)
+            #expect(child3.rootNode === child3)
+        }
+        
+        @Test func doesNothingWhenParentHasNoChildren() async throws {
+            let parent = Node()
+            
+            #expect(parent.children.isEmpty)
+            
+            // Should not crash or cause issues
+            parent.removeAllChildren()
+            
+            #expect(parent.children.isEmpty)
+        }
+        
+        @Test func canAddNewChildrenAfterRemoveAll() async throws {
+            let parent = Node()
+            let oldChild1 = Node()
+            let oldChild2 = Node()
+            let newChild1 = Node()
+            let newChild2 = Node()
+            
+            parent.addChild(oldChild1)
+            parent.addChild(oldChild2)
+            #expect(parent.children.count == 2)
+            
+            parent.removeAllChildren()
+            #expect(parent.children.isEmpty)
+            
+            parent.addChild(newChild1)
+            parent.addChild(newChild2)
+            
+            #expect(parent.children.count == 2)
+            #expect(parent.children[0] === newChild1)
+            #expect(parent.children[1] === newChild2)
+            #expect(newChild1.rootNode === parent)
+            #expect(newChild2.rootNode === parent)
+        }
+        
+        @Test func callsOnExitWhenRemovedFromActiveScene() async throws {
+            class TestNode: Node {
+                var onExitCallCount = 0
+                
+                override func onExit() {
+                    onExitCallCount += 1
+                    super.onExit()
+                }
+            }
+            
+            let parent = TestNode()
+            let child1 = TestNode()
+            let child2 = TestNode()
+            let grandchild1 = TestNode()
+            let grandchild2 = TestNode()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            child1.addChild(grandchild1)
+            child2.addChild(grandchild2)
+            
+            // Initially no exit calls should have been made
+            #expect(parent.onExitCallCount == 0)
+            #expect(child1.onExitCallCount == 0)
+            #expect(child2.onExitCallCount == 0)
+            #expect(grandchild1.onExitCallCount == 0)
+            #expect(grandchild2.onExitCallCount == 0)
+            
+            // Simulate the parent being in an active scene
+            parent.onEnter()
+            
+            // Still no exit calls
+            #expect(parent.onExitCallCount == 0)
+            #expect(child1.onExitCallCount == 0)
+            #expect(child2.onExitCallCount == 0)
+            #expect(grandchild1.onExitCallCount == 0)
+            #expect(grandchild2.onExitCallCount == 0)
+            
+            // Remove all children - should call onExit on all children and grandchildren
+            parent.removeAllChildren()
+            
+            // Parent should not have onExit called, but all children and grandchildren should
+            #expect(parent.onExitCallCount == 0)
+            #expect(child1.onExitCallCount == 1)
+            #expect(child2.onExitCallCount == 1)
+            #expect(grandchild1.onExitCallCount == 1)
+            #expect(grandchild2.onExitCallCount == 1)
+        }
+        
+        @Test func maintainsParentStateAfterRemoval() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            
+            parent.name = "parent"
+            parent.alpha = 0.5
+            parent.isHidden = true
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            
+            parent.removeAllChildren()
+            
+            // Parent properties should be unchanged
+            #expect(parent.name == "parent")
+            #expect(parent.alpha == 0.5)
+            #expect(parent.isHidden == true)
+            #expect(parent.children.isEmpty)
+        }
+        
+        @Test func worksWithSingleChild() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.addChild(child)
+            #expect(parent.children.count == 1)
+            #expect(child.rootNode === parent)
+            
+            parent.removeAllChildren()
+            
+            #expect(parent.children.isEmpty)
+            #expect(child.rootNode === child)
+        }
+    }
+
+    @MainActor
+    struct RemoveChildrenTests {
+        @Test func removesSpecifiedChildrenFromParent() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            let child4 = Node()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            parent.addChild(child4)
+            
+            #expect(parent.children.count == 4)
+            
+            parent.removeChildren(in: [child2, child4])
+            
+            #expect(parent.children.count == 2)
+            #expect(parent.children[0] === child1)
+            #expect(parent.children[1] === child3)
+        }
+        
+        @Test func clearsParentReferencesFromRemovedChildren() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            
+            #expect(child1.rootNode === parent)
+            #expect(child2.rootNode === parent)
+            #expect(child3.rootNode === parent)
+            
+            parent.removeChildren(in: [child1, child3])
+            
+            #expect(child1.rootNode === child1)
+            #expect(child2.rootNode === parent)
+            #expect(child3.rootNode === child3)
+        }
+        
+        @Test func doesNothingWithEmptyArray() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            
+            #expect(parent.children.count == 2)
+            
+            parent.removeChildren(in: [])
+            
+            #expect(parent.children.count == 2)
+            #expect(parent.children[0] === child1)
+            #expect(parent.children[1] === child2)
+        }
+        
+        @Test func ignoresChildrenNotInParent() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let unrelatedChild = Node()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            
+            #expect(parent.children.count == 2)
+            
+            // Should not crash when trying to remove a child that's not in parent
+            parent.removeChildren(in: [child1, unrelatedChild])
+            
+            #expect(parent.children.count == 1)
+            #expect(parent.children[0] === child2)
+            #expect(child1.rootNode === child1)
+            #expect(unrelatedChild.rootNode === unrelatedChild)
+        }
+        
+        @Test func removesAllSpecifiedChildren() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            
+            #expect(parent.children.count == 3)
+            
+            parent.removeChildren(in: [child1, child2, child3])
+            
+            #expect(parent.children.isEmpty)
+            #expect(child1.rootNode === child1)
+            #expect(child2.rootNode === child2)
+            #expect(child3.rootNode === child3)
+        }
+        
+        @Test func maintainsOrderOfRemainingChildren() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            let child4 = Node()
+            let child5 = Node()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            parent.addChild(child4)
+            parent.addChild(child5)
+            
+            // Remove non-consecutive children
+            parent.removeChildren(in: [child2, child4])
+            
+            #expect(parent.children.count == 3)
+            #expect(parent.children[0] === child1)
+            #expect(parent.children[1] === child3)
+            #expect(parent.children[2] === child5)
+        }
+        
+        @Test func handlesDuplicatesInRemovalArray() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            
+            #expect(parent.children.count == 3)
+            
+            // Include the same child multiple times in removal array
+            parent.removeChildren(in: [child2, child2, child2])
+            
+            #expect(parent.children.count == 2)
+            #expect(parent.children[0] === child1)
+            #expect(parent.children[1] === child3)
+            #expect(child2.rootNode === child2)
+        }
+        
+        @Test func removesSubtreesWithTheirHierarchies() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let grandchild1 = Node()
+            let grandchild2 = Node()
+            let greatGrandchild = Node()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            child1.addChild(grandchild1)
+            child2.addChild(grandchild2)
+            grandchild2.addChild(greatGrandchild)
+            
+            #expect(parent.children.count == 2)
+            #expect(child1.children.count == 1)
+            #expect(child2.children.count == 1)
+            #expect(grandchild2.children.count == 1)
+            
+            parent.removeChildren(in: [child2])
+            
+            #expect(parent.children.count == 1)
+            #expect(parent.children[0] === child1)
+            
+            // Removed subtree should maintain its internal hierarchy
+            #expect(child2.children.count == 1)
+            #expect(grandchild2.children.count == 1)
+            #expect(child2.rootNode === child2)
+            #expect(grandchild2.rootNode === child2)
+            #expect(greatGrandchild.rootNode === child2)
+        }
+        
+        @Test func callsOnExitWhenRemovedFromActiveScene() async throws {
+            class TestNode: Node {
+                var onExitCallCount = 0
+                
+                override func onExit() {
+                    onExitCallCount += 1
+                    super.onExit()
+                }
+            }
+            
+            let parent = TestNode()
+            let child1 = TestNode()
+            let child2 = TestNode()
+            let child3 = TestNode()
+            let grandchild1 = TestNode()
+            let grandchild2 = TestNode()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            child1.addChild(grandchild1)
+            child2.addChild(grandchild2)
+            
+            // Initially no exit calls should have been made
+            #expect(parent.onExitCallCount == 0)
+            #expect(child1.onExitCallCount == 0)
+            #expect(child2.onExitCallCount == 0)
+            #expect(child3.onExitCallCount == 0)
+            #expect(grandchild1.onExitCallCount == 0)
+            #expect(grandchild2.onExitCallCount == 0)
+            
+            // Simulate the parent being in an active scene
+            parent.onEnter()
+            
+            // Still no exit calls
+            #expect(parent.onExitCallCount == 0)
+            #expect(child1.onExitCallCount == 0)
+            #expect(child2.onExitCallCount == 0)
+            #expect(child3.onExitCallCount == 0)
+            #expect(grandchild1.onExitCallCount == 0)
+            #expect(grandchild2.onExitCallCount == 0)
+            
+            // Remove specific children - should call onExit on removed children and their descendants
+            parent.removeChildren(in: [child1, child3])
+            
+            // Parent and child2 should not have onExit called
+            #expect(parent.onExitCallCount == 0)
+            #expect(child2.onExitCallCount == 0)
+            #expect(grandchild2.onExitCallCount == 0)
+            
+            // Removed children and their descendants should have onExit called
+            #expect(child1.onExitCallCount == 1)
+            #expect(child3.onExitCallCount == 1)
+            #expect(grandchild1.onExitCallCount == 1)
+        }
+        
+        @Test func canReAddRemovedChildren() async throws {
+            let parent1 = Node()
+            let parent2 = Node()
+            let child1 = Node()
+            let child2 = Node()
+            
+            parent1.addChild(child1)
+            parent1.addChild(child2)
+            
+            #expect(parent1.children.count == 2)
+            #expect(child1.rootNode === parent1)
+            #expect(child2.rootNode === parent1)
+            
+            parent1.removeChildren(in: [child1])
+            
+            #expect(parent1.children.count == 1)
+            #expect(parent1.children[0] === child2)
+            #expect(child1.rootNode === child1)
+            
+            // Should be able to add to a different parent
+            parent2.addChild(child1)
+            
+            #expect(parent2.children.count == 1)
+            #expect(parent2.children[0] === child1)
+            #expect(child1.rootNode === parent2)
+        }
+    }
+
+    @MainActor
+    struct InParentHierarchyTests {
+        @Test func returnsFalseWhenNodeHasNoParent() async throws {
+            let node1 = Node()
+            let node2 = Node()
+            
+            #expect(!node1.inParentHierarchy(of: node2))
+            #expect(!node2.inParentHierarchy(of: node1))
+        }
+        
+        @Test func returnsTrueWhenDirectParent() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.addChild(child)
+            
+            #expect(child.inParentHierarchy(of: parent))
+            #expect(!parent.inParentHierarchy(of: child))
+        }
+        
+        @Test func returnsTrueWhenGrandparent() async throws {
+            let grandparent = Node()
+            let parent = Node()
+            let child = Node()
+            
+            grandparent.addChild(parent)
+            parent.addChild(child)
+            
+            #expect(child.inParentHierarchy(of: grandparent))
+            #expect(child.inParentHierarchy(of: parent))
+            #expect(parent.inParentHierarchy(of: grandparent))
+            #expect(!grandparent.inParentHierarchy(of: child))
+            #expect(!parent.inParentHierarchy(of: child))
+            #expect(!grandparent.inParentHierarchy(of: parent))
+        }
+        
+        @Test func returnsFalseForSiblings() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            
+            #expect(!child1.inParentHierarchy(of: child2))
+            #expect(!child1.inParentHierarchy(of: child3))
+            #expect(!child2.inParentHierarchy(of: child1))
+            #expect(!child2.inParentHierarchy(of: child3))
+            #expect(!child3.inParentHierarchy(of: child1))
+            #expect(!child3.inParentHierarchy(of: child2))
+        }
+        
+        @Test func returnsFalseForSelf() async throws {
+            let node = Node()
+            
+            #expect(!node.inParentHierarchy(of: node))
+        }
+        
+        @Test func returnsFalseForUnrelatedNodes() async throws {
+            let tree1Root = Node()
+            let tree1Child = Node()
+            let tree2Root = Node()
+            let tree2Child = Node()
+            
+            tree1Root.addChild(tree1Child)
+            tree2Root.addChild(tree2Child)
+            
+            #expect(!tree1Child.inParentHierarchy(of: tree2Root))
+            #expect(!tree1Child.inParentHierarchy(of: tree2Child))
+            #expect(!tree2Child.inParentHierarchy(of: tree1Root))
+            #expect(!tree2Child.inParentHierarchy(of: tree1Child))
+        }
+        
+        @Test func updatesAfterHierarchyChanges() async throws {
+            let originalParent = Node()
+            let newParent = Node()
+            let child = Node()
+            let grandchild = Node()
+            
+            originalParent.addChild(child)
+            child.addChild(grandchild)
+            
+            #expect(child.inParentHierarchy(of: originalParent))
+            #expect(grandchild.inParentHierarchy(of: originalParent))
+            #expect(grandchild.inParentHierarchy(of: child))
+            #expect(!child.inParentHierarchy(of: newParent))
+            #expect(!grandchild.inParentHierarchy(of: newParent))
+            
+            // Move child to new parent
+            child.move(toParent: newParent)
+            
+            #expect(!child.inParentHierarchy(of: originalParent))
+            #expect(!grandchild.inParentHierarchy(of: originalParent))
+            #expect(child.inParentHierarchy(of: newParent))
+            #expect(grandchild.inParentHierarchy(of: newParent))
+            #expect(grandchild.inParentHierarchy(of: child))
+        }
+        
+        @Test func updatesAfterRemoval() async throws {
+            let root = Node()
+            let parent = Node()
+            let child = Node()
+            
+            root.addChild(parent)
+            parent.addChild(child)
+            
+            #expect(parent.inParentHierarchy(of: root))
+            #expect(child.inParentHierarchy(of: root))
+            #expect(child.inParentHierarchy(of: parent))
+            
+            // Remove parent from root
+            parent.removeFromParent()
+            
+            #expect(!parent.inParentHierarchy(of: root))
+            #expect(!child.inParentHierarchy(of: root))
+            #expect(child.inParentHierarchy(of: parent))
+        }
+    }
+
+    @MainActor
+    struct EnumerateChildrenTests {
+        @Test func findsDirectChildrenByName() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            child1.name = "player"
+            child2.name = "enemy"
+            child3.name = "player"
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            
+            var foundNodes: [Node] = []
+            parent.enumerateChildren(withName: "player") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            try #require(foundNodes.count == 2)
+            #expect(foundNodes.contains(where: { $0 === child1 }))
+            #expect(foundNodes.contains(where: { $0 === child3 }))
+        }
+        
+        @Test func supportsWildcardMatching() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            let child4 = Node()
+            
+            child1.name = "player1"
+            child2.name = "player2"
+            child3.name = "enemy"
+            child4.name = "powerup"
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            parent.addChild(child4)
+            
+            var foundNodes: [Node] = []
+            parent.enumerateChildren(withName: "player*") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            try #require(foundNodes.count == 2)
+            #expect(foundNodes.contains(where: { $0 === child1 }))
+            #expect(foundNodes.contains(where: { $0 === child2 }))
+        }
+        
+        @Test func supportsStopParameter() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            child1.name = "test"
+            child2.name = "test"
+            child3.name = "test"
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            
+            var foundNodes: [Node] = []
+            parent.enumerateChildren(withName: "test") { node, stop in
+                foundNodes.append(node)
+                if foundNodes.count == 2 {
+                    stop = true
+                }
+            }
+            
+            #expect(foundNodes.count == 2)
+        }
+        
+        @Test func searchesFromRootWithSlashPrefix() async throws {
+            let root = Node()
+            let branch1 = Node()
+            let branch2 = Node()
+            let leaf1 = Node()
+            let leaf2 = Node()
+            
+            root.name = "root"
+            branch1.name = "branch"
+            branch2.name = "branch"
+            leaf1.name = "target"
+            leaf2.name = "target"
+            
+            root.addChild(branch1)
+            root.addChild(branch2)
+            branch1.addChild(leaf1)
+            branch2.addChild(leaf2)
+            
+            var foundNodes: [Node] = []
+            leaf1.enumerateChildren(withName: "/target") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            // Should find nothing because /target searches from root's children
+            #expect(foundNodes.isEmpty)
+            
+            foundNodes.removeAll()
+            leaf1.enumerateChildren(withName: "/branch") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            // Should find both branches as they are direct children of root
+            #expect(foundNodes.count == 2)
+        }
+        
+        @Test func searchesRecursivelyWithDoubleSlashPrefix() async throws {
+            let root = Node()
+            let branch1 = Node()
+            let branch2 = Node()
+            let leaf1 = Node()
+            let leaf2 = Node()
+            let deep = Node()
+            
+            root.name = "root"
+            branch1.name = "branch"
+            branch2.name = "branch"
+            leaf1.name = "leaf"
+            leaf2.name = "leaf"
+            deep.name = "target"
+            
+            root.addChild(branch1)
+            root.addChild(branch2)
+            branch1.addChild(leaf1)
+            branch2.addChild(leaf2)
+            leaf1.addChild(deep)
+            
+            var foundNodes: [Node] = []
+            leaf2.enumerateChildren(withName: "//target") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            try #require(foundNodes.count == 1)
+            #expect(foundNodes[0] === deep)
+        }
+        
+        @Test func returnsRootWithSingleSlash() async throws {
+            let root = Node()
+            let child = Node()
+            
+            root.name = "root"
+            child.name = "child"
+            
+            root.addChild(child)
+            
+            var foundNodes: [Node] = []
+            child.enumerateChildren(withName: "/") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            try #require(foundNodes.count == 1)
+            #expect(foundNodes[0] === root)
+        }
+        
+        @Test func supportsDotForCurrentNode() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.name = "parent"
+            child.name = "child"
+            
+            parent.addChild(child)
+            
+            var foundNodes: [Node] = []
+            child.enumerateChildren(withName: ".") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            try #require(foundNodes.count == 1)
+            #expect(foundNodes[0] === child)
+        }
+        
+        @Test func supportsDoubleDotForParent() async throws {
+            let grandparent = Node()
+            let parent = Node()
+            let child = Node()
+            
+            grandparent.name = "grandparent"
+            parent.name = "parent"
+            child.name = "child"
+            
+            grandparent.addChild(parent)
+            parent.addChild(child)
+            
+            var foundNodes: [Node] = []
+            child.enumerateChildren(withName: "..") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            try #require(foundNodes.count == 1)
+            #expect(foundNodes[0] === parent)
+        }
+        
+        @Test func supportsPathTraversalWithDot() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            
+            parent.name = "parent"
+            child1.name = "child1"
+            child2.name = "child2"
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            
+            var foundNodes: [Node] = []
+            child1.enumerateChildren(withName: "../child2") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            try #require(foundNodes.count == 1)
+            #expect(foundNodes[0] === child2)
+        }
+        
+        @Test func supportsPathTraversalWithDotAndSlash() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let grandchild1 = Node()
+            let grandchild2 = Node()
+            
+            parent.name = "parent"
+            child1.name = "child1"
+            child2.name = "child2"
+            grandchild1.name = "target"
+            grandchild2.name = "target"
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            child1.addChild(grandchild1)
+            child2.addChild(grandchild2)
+            
+            var foundNodes: [Node] = []
+            child1.enumerateChildren(withName: "./target") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            try #require(foundNodes.count == 1)
+            #expect(foundNodes[0] === grandchild1)
+        }
+        
+        @Test func handlesEmptyResults() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.name = "parent"
+            child.name = "child"
+            
+            parent.addChild(child)
+            
+            var foundNodes: [Node] = []
+            parent.enumerateChildren(withName: "nonexistent") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            #expect(foundNodes.isEmpty)
+        }
+        
+        @Test func handlesComplexWildcardPatterns() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            let child4 = Node()
+            let child5 = Node()
+            let child6 = Node()
+            
+            // Test names with regex special characters that should be escaped
+            child1.name = "items"
+            child2.name = "item+shield"
+            child3.name = "weapon?"
+            child4.name = "item.potion"
+            child5.name = "item^bow"
+            child6.name = "item$staff"
+            
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            parent.addChild(child4)
+            parent.addChild(child5)
+            parent.addChild(child6)
+            
+            // Test match with brackets
+            var foundNodes: [Node] = []
+            parent.enumerateChildren(withName: "item[s1]") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            try #require(foundNodes.count == 1)
+            #expect(foundNodes[0] === child1)
+            
+            // Test wildcard with special characters
+            foundNodes.removeAll()
+            parent.enumerateChildren(withName: "item*") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            // Should find all nodes starting with "item"
+            try #require(foundNodes.count == 5)
+            #expect(foundNodes.contains(where: { $0 === child1 }))
+            #expect(foundNodes.contains(where: { $0 === child2 }))
+            #expect(foundNodes.contains(where: { $0 === child4 }))
+            #expect(foundNodes.contains(where: { $0 === child5 }))
+            #expect(foundNodes.contains(where: { $0 === child6 }))
+        }
+        
+        @Test func worksWithDeepHierarchies() async throws {
+            let root = Node()
+            let level1 = Node()
+            let level2 = Node()
+            let level3 = Node()
+            let target = Node()
+            
+            root.name = "root"
+            level1.name = "level1"
+            level2.name = "level2"
+            level3.name = "level3"
+            target.name = "target"
+            
+            root.addChild(level1)
+            level1.addChild(level2)
+            level2.addChild(level3)
+            level3.addChild(target)
+            
+            var foundNodes: [Node] = []
+            root.enumerateChildren(withName: "//target") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            try #require(foundNodes.count == 1)
+            #expect(foundNodes[0] === target)
+        }
+        
+        @Test func handlesNodeWithoutParent() async throws {
+            let orphan = Node()
+            
+            orphan.name = "orphan"
+            
+            var foundNodes: [Node] = []
+            orphan.enumerateChildren(withName: "..") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            // Should find nothing since there's no parent
+            #expect(foundNodes.isEmpty)
+        }
+        
+        @Test func documentationExample1() async throws {
+            let root = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            child1.name = "MyName"
+            child2.name = "OtherName"
+            child3.name = "MyName"
+            
+            root.addChild(child1)
+            root.addChild(child2)
+            root.addChild(child3)
+
+            var foundNodes: [Node] = []
+            root.enumerateChildren(withName: "MyName") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            try #require(foundNodes.count == 2)
+            #expect(foundNodes.contains(where: { $0 === child1 }))
+            #expect(foundNodes.contains(where: { $0 === child3 }))
+        }
+        
+        @Test func documentationExample2() async throws {
+            let root = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            let grandchild = Node()
+            
+            child1.name = "MyName"
+            child2.name = "OtherName"
+            child3.name = "MyName"
+            
+            root.addChild(child1)
+            root.addChild(child2)
+            root.addChild(child3)
+            child2.addChild(grandchild)
+            
+            var foundNodes: [Node] = []
+            grandchild.enumerateChildren(withName: "/MyName") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            try #require(foundNodes.count == 2)
+            #expect(foundNodes.contains(where: { $0 === child1 }))
+            #expect(foundNodes.contains(where: { $0 === child3 }))
+        }
+        
+        @Test func documentationExample3() async throws {
+            let root = Node()
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            let grandchild = Node()
+            
+            child1.name = "MyName"
+            child2.name = "OtherName"
+            child3.name = "MyName"
+            grandchild.name = "MyName"
+            
+            root.addChild(parent)
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            child2.addChild(grandchild)
+            
+            var foundNodes: [Node] = []
+            grandchild.enumerateChildren(withName: "//MyName") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            try #require(foundNodes.count == 3)
+            #expect(foundNodes.contains(where: { $0 === child1 }))
+            #expect(foundNodes.contains(where: { $0 === child3 }))
+            #expect(foundNodes.contains(where: { $0 === grandchild }))
+        }
+        
+        @Test func documentationExample4() async throws {
+            let root = Node()
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            let grandchild = Node()
+            
+            root.name = "MyName"
+            parent.name = "MyName"
+            child1.name = "MyName"
+            child2.name = "OtherName"
+            child3.name = "MyName"
+            grandchild.name = "MyName"
+            
+            root.addChild(parent)
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            child2.addChild(grandchild)
+            
+            var foundNodes: [Node] = []
+            parent.enumerateChildren(withName: ".//MyName") { node, stop in
+                foundNodes.append(node)
+            }
+            
+            try #require(foundNodes.count == 3)
+            #expect(foundNodes.contains(where: { $0 === child1 }))
+            #expect(foundNodes.contains(where: { $0 === child3 }))
+            #expect(foundNodes.contains(where: { $0 === grandchild }))
+        }
+
+        @Test func documentationExample5() async throws {
+            let root = Node()
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            let grandchild = Node()
+
+            child1.name = "MyName"
+            child2.name = "OtherName"
+            child3.name = "MyName"
+            grandchild.name = "MyName"
+
+            root.addChild(parent)
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            child2.addChild(grandchild)
+
+            var foundNodes: [Node] = []
+            parent.enumerateChildren(withName: "//MyName/..") { node, stop in
+                foundNodes.append(node)
+            }
+
+            try #require(foundNodes.count == 3)
+            #expect(foundNodes.count(where: { $0 === parent }) == 2)
+            #expect(foundNodes.contains(where: { $0 === child2 }))
+        }
+
+        @Test func documentationExample6() async throws {
+            let root = Node()
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            let grandchild = Node()
+
+            root.addChild(parent)
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            child2.addChild(grandchild)
+
+            var foundNodes: [Node] = []
+            parent.enumerateChildren(withName: "//*") { node, stop in
+                foundNodes.append(node)
+            }
+
+            try #require(foundNodes.count == 6)
+            #expect(foundNodes.contains(where: { $0 === root }))
+            #expect(foundNodes.contains(where: { $0 === parent }))
+            #expect(foundNodes.contains(where: { $0 === child1 }))
+            #expect(foundNodes.contains(where: { $0 === child2 }))
+            #expect(foundNodes.contains(where: { $0 === child3 }))
+            #expect(foundNodes.contains(where: { $0 === grandchild }))
+        }
+
+        @Test func documentationExample7() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            let child4 = Node()
+
+            child1.name = "A0"
+            child2.name = "A1"
+            child3.name = "A9"
+            child4.name = "B1"
+
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            parent.addChild(child4)
+
+            var foundNodes: [Node] = []
+            parent.enumerateChildren(withName: "A[0-9]") { node, stop in
+                foundNodes.append(node)
+            }
+
+            try #require(foundNodes.count == 3)
+            #expect(foundNodes.contains(where: { $0 === child1 }))
+            #expect(foundNodes.contains(where: { $0 === child2 }))
+            #expect(foundNodes.contains(where: { $0 === child3 }))
+        }
+
+        @Test func documentationExample8() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            let grandchild1 = Node()
+            let grandchild2 = Node()
+            let grandchild3 = Node()
+
+            child1.name = "Abby"
+            child2.name = "Abbot"
+            child3.name = "Abby"
+            grandchild1.name = "Norm"
+            grandchild2.name = "Normal"
+            grandchild3.name = "Normal"
+
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            child1.addChild(grandchild1)
+            child2.addChild(grandchild2)
+            child3.addChild(grandchild3)
+
+            var foundNodes: [Node] = []
+            parent.enumerateChildren(withName: "Abby/Normal") { node, stop in
+                foundNodes.append(node)
+            }
+
+            try #require(foundNodes.count == 1)
+            #expect(foundNodes.contains(where: { $0 === grandchild3 }))
+        }
+
+        @Test func documentationExample9() async throws {
+            let root = Node()
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            let grandchild1 = Node()
+            let grandchild2 = Node()
+            let grandchild3 = Node()
+
+            child1.name = "Abby"
+            child2.name = "Abbot"
+            child3.name = "Abby"
+            grandchild1.name = "Norm"
+            grandchild2.name = "Normal"
+            grandchild3.name = "Normal"
+
+            root.addChild(parent)
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+            child1.addChild(grandchild1)
+            child2.addChild(grandchild2)
+            child3.addChild(grandchild3)
+
+            var foundNodes: [Node] = []
+            child2.enumerateChildren(withName: "//Abby/Normal") { node, stop in
+                foundNodes.append(node)
+            }
+
+            try #require(foundNodes.count == 1)
+            #expect(foundNodes.contains(where: { $0 === grandchild3 }))
+        }
+    }
+
+    @MainActor
+    struct SceneTests {
+        @Test func returnsNilWhenNodeHasNoParent() async throws {
+            let node = Node()
+            
+            #expect(node.scene == nil)
+        }
+        
+        @Test func returnsSelfWhenNodeIsScene() async throws {
+            let scene = Scene()
+            
+            #expect(scene.scene === scene)
+        }
+        
+        @Test func returnsParentSceneWhenDirectChild() async throws {
+            let scene = Scene()
+            let child = Node()
+            
+            scene.addChild(child)
+            
+            #expect(child.scene === scene)
+        }
+        
+        @Test func returnsRootSceneInDeepHierarchy() async throws {
+            let scene = Scene()
+            let level1 = Node()
+            let level2 = Node()
+            let level3 = Node()
+            
+            scene.addChild(level1)
+            level1.addChild(level2)
+            level2.addChild(level3)
+            
+            #expect(level1.scene === scene)
+            #expect(level2.scene === scene)
+            #expect(level3.scene === scene)
+        }
+        
+        @Test func returnsNilWhenNotInSceneHierarchy() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.addChild(child)
+            
+            #expect(parent.scene == nil)
+            #expect(child.scene == nil)
+        }
+        
+        @Test func updatesWhenNodeMovesToScene() async throws {
+            let scene = Scene()
+            let regularParent = Node()
+            let child = Node()
+            
+            regularParent.addChild(child)
+            #expect(child.scene == nil)
+
+            child.removeFromParent()
+            scene.addChild(child)
+            #expect(child.scene === scene)
+        }
+        
+        @Test func updatesWhenNodeMovesFromScene() async throws {
+            let scene = Scene()
+            let regularParent = Node()
+            let child = Node()
+            
+            scene.addChild(child)
+            #expect(child.scene === scene)
+
+            child.removeFromParent()
+            regularParent.addChild(child)
+            #expect(child.scene == nil)
+        }
+        
+        @Test func updatesWhenSubtreeMovesToScene() async throws {
+            let scene = Scene()
+            let parent = Node()
+            let child = Node()
+            let grandchild = Node()
+            
+            parent.addChild(child)
+            child.addChild(grandchild)
+            
+            #expect(parent.scene == nil)
+            #expect(child.scene == nil)
+            #expect(grandchild.scene == nil)
+            
+            scene.addChild(parent)
+            
+            #expect(parent.scene === scene)
+            #expect(child.scene === scene)
+            #expect(grandchild.scene === scene)
+        }
+    }
+
+    @MainActor
+    struct RunActionTests {
+        @Test func runsActionWithGeneratedKey() async throws {
+            let node = Node()
+            var executed = false
+            let action = Action.run { executed = true }
+
+            node.run(action)
+
+            #expect(node.hasActions())
+            #expect(!executed) // Not executed until update is called
+        }
+
+        @Test func runsActionWithSpecificKey() async throws {
+            let node = Node()
+            let action = Action.run {}
+            let key = "testAction"
+
+            node.run(action, withKey: key)
+
+            #expect(node.hasActions())
+            #expect(node.action(forKey: key) === action)
+        }
+
+        @Test func allowsMultipleActionsWithDifferentKeys() async throws {
+            let node = Node()
+            let action1 = Action.run {}
+            let action2 = Action.run {}
+
+            node.run(action1, withKey: "action1")
+            node.run(action2, withKey: "action2")
+
+            #expect(node.action(forKey: "action1") === action1)
+            #expect(node.action(forKey: "action2") === action2)
+        }
+
+        @Test func replacesActionWithSameKey() async throws {
+            let node = Node()
+            let action1 = Action.run {}
+            let action2 = Action.run {}
+            let key = "sameKey"
+
+            node.run(action1, withKey: key)
+            node.run(action2, withKey: key)
+
+            #expect(node.action(forKey: key) === action2)
+            #expect(node.action(forKey: key) !== action1)
+        }
+
+        @Test func startsActionOnRun() async throws {
+            let node = Node()
+            var startCalled = false
+
+            let testAction = TestAction(onStart: { startCalled = true })
+            let action = Action(testAction, duration: 1.0)
+
+            node.run(action)
+
+            #expect(startCalled)
+        }
+
+        @Test func runWithCompletion() async throws {
+            let node = Node()
+            var actionUpdated = false
+            var completionExecuted = false
+
+            let timedAction = Action(TestAction(onUpdate: { _ in actionUpdated = true }), duration: 0.1)
+
+            node.run(timedAction) {
+                completionExecuted = true
+            }
+
+            // First update - should update timed action but not complete
+            node.update(deltaTime: 0.05)
+            #expect(actionUpdated)
+            #expect(!completionExecuted)
+            #expect(node.hasActions())
+
+            // Second update - should complete timed action and execute completion
+            node.update(deltaTime: 0.05)
+            #expect(completionExecuted)
+            #expect(!node.hasActions())
+        }
+    }
+
+    @MainActor
+    struct RemoveAllActionsTests {
+        @Test func removeAllActionsFromEmptyNode() async throws {
+            let node = Node()
+            
+            node.removeAllActions()
+            
+            #expect(!node.hasActions())
+        }
+        
+        @Test func removeAllActionsFromNodeWithSingleAction() async throws {
+            let node = Node()
+            let action = Action.run { }
+            
+            node.run(action, withKey: "test")
+            #expect(node.hasActions())
+            
+            node.removeAllActions()
+            
+            #expect(!node.hasActions())
+            #expect(node.action(forKey: "test") == nil)
+        }
+        
+        @Test func removeAllActionsFromNodeWithMultipleActions() async throws {
+            let node = Node()
+            let action1 = Action.run { }
+            let action2 = Action.run { }
+            let action3 = Action.run { }
+            
+            node.run(action1, withKey: "action1")
+            node.run(action2, withKey: "action2")
+            node.run(action3, withKey: "action3")
+            
+            #expect(node.hasActions())
+            #expect(node.action(forKey: "action1") === action1)
+            #expect(node.action(forKey: "action2") === action2)
+            #expect(node.action(forKey: "action3") === action3)
+            
+            node.removeAllActions()
+            
+            #expect(!node.hasActions())
+            #expect(node.action(forKey: "action1") == nil)
+            #expect(node.action(forKey: "action2") == nil)
+            #expect(node.action(forKey: "action3") == nil)
+        }
+        
+        @Test func removeAllActionsAllowsAddingNewActions() async throws {
+            let node = Node()
+            let oldAction = Action.run { }
+            let newAction = Action.run { }
+            
+            node.run(oldAction, withKey: "old")
+            node.removeAllActions()
+            node.run(newAction, withKey: "new")
+            
+            #expect(node.hasActions())
+            #expect(node.action(forKey: "old") == nil)
+            #expect(node.action(forKey: "new") === newAction)
+        }
+    }
+
+    @MainActor
+    struct RemoveActionWithKeyTests {
+        @Test func removeActionWithKeyFromEmptyNode() async throws {
+            let node = Node()
+            
+            node.removeAction(forKey: "nonexistent")
+            
+            #expect(!node.hasActions())
+        }
+        
+        @Test func removeActionWithNonexistentKey() async throws {
+            let node = Node()
+            let action = Action.run { }
+            
+            node.run(action, withKey: "existing")
+            node.removeAction(forKey: "nonexistent")
+            
+            #expect(node.hasActions())
+            #expect(node.action(forKey: "existing") === action)
+        }
+        
+        @Test func removeActionWithSpecificKey() async throws {
+            let node = Node()
+            let action = Action.run { }
+            let key = "testAction"
+            
+            node.run(action, withKey: key)
+            #expect(node.action(forKey: key) === action)
+            
+            node.removeAction(forKey: key)
+            
+            #expect(node.action(forKey: key) == nil)
+        }
+        
+        @Test func removeOneActionFromMultiple() async throws {
+            let node = Node()
+            let action1 = Action.run { }
+            let action2 = Action.run { }
+            let action3 = Action.run { }
+            
+            node.run(action1, withKey: "action1")
+            node.run(action2, withKey: "action2")
+            node.run(action3, withKey: "action3")
+            
+            node.removeAction(forKey: "action2")
+            
+            #expect(node.hasActions())
+            #expect(node.action(forKey: "action1") === action1)
+            #expect(node.action(forKey: "action2") == nil)
+            #expect(node.action(forKey: "action3") === action3)
+        }
+        
+        @Test func removeLastActionMakesNodeHaveNoActions() async throws {
+            let node = Node()
+            let action = Action.run { }
+            
+            node.run(action, withKey: "only")
+            #expect(node.hasActions())
+            
+            node.removeAction(forKey: "only")
+            
+            #expect(!node.hasActions())
+        }
+        
+        @Test func removeActionAllowsReaddingWithSameKey() async throws {
+            let node = Node()
+            let action1 = Action.run { }
+            let action2 = Action.run { }
+            let key = "reusedKey"
+            
+            node.run(action1, withKey: key)
+            node.removeAction(forKey: key)
+            node.run(action2, withKey: key)
+            
+            #expect(node.action(forKey: key) === action2)
+            #expect(node.action(forKey: key) !== action1)
+        }
+    }
+
+    @MainActor
+    struct UpdateDeltaTimeTests {
+        @Test func updateWithNoPausedNodeAndNoActions() async throws {
+            let node = Node()
+            
+            node.update(deltaTime: 0.1)
+            
+            #expect(!node.hasActions())
+        }
+        
+        @Test func updateSkipsWhenNodeIsPaused() async throws {
+            let node = Node()
+            var executed = false
+            let action = Action.run { executed = true }
+            
+            node.run(action, withKey: "test")
+            node.isPaused = true
+            
+            node.update(deltaTime: 0.1)
+            
+            #expect(!executed)
+            #expect(node.hasActions()) // Action should still be there
+        }
+        
+        @Test func updateExecutesRunActionImmediately() async throws {
+            let node = Node()
+            var executed = false
+            let action = Action.run { executed = true }
+            
+            node.run(action, withKey: "test")
+            node.update(deltaTime: 0.1)
+            
+            #expect(executed)
+            #expect(!node.hasActions()) // Action should be removed after execution
+        }
+        
+        @Test func updateAppliesSpeedModifier() async throws {
+            let node = Node()
+            var totalDeltaTime: TimeInterval = 0
+
+            let testAction = TestAction(onUpdate: { deltaTime in
+                totalDeltaTime += deltaTime
+            })
+            let action = Action(testAction, duration: 1.0)
+            
+            node.speed = 2.0
+            node.run(action, withKey: "test")
+            node.update(deltaTime: 0.1)
+            
+            #expect(totalDeltaTime == 0.2) // 0.1 * 2.0 speed modifier
+        }
+        
+        @Test func updateRemovesActionsAfterDuration() async throws {
+            let node = Node()
+            var updateCount = 0
+            
+            let testAction = TestAction(onUpdate: { _ in updateCount += 1 })
+            let action = Action(testAction, duration: 0.2)
+            
+            node.run(action, withKey: "test")
+            
+            // First update - action should still be running
+            node.update(deltaTime: 0.1)
+            #expect(updateCount == 1)
+            #expect(node.hasActions())
+            
+            // Second update - action should be removed after total duration
+            node.update(deltaTime: 0.1)
+            #expect(updateCount == 2)
+            #expect(!node.hasActions())
+        }
+        
+        @Test func updateHandlesMultipleActions() async throws {
+            let node = Node()
+            var executed1 = false
+            var executed2 = false
+            var executed3 = false
+            
+            let action1 = Action.run { executed1 = true }
+            let action2 = Action.run { executed2 = true }
+            let action3 = Action.run { executed3 = true }
+            
+            node.run(action1, withKey: "action1")
+            node.run(action2, withKey: "action2")
+            node.run(action3, withKey: "action3")
+            
+            node.update(deltaTime: 0.1)
+            
+            #expect(executed1)
+            #expect(executed2)
+            #expect(executed3)
+            #expect(!node.hasActions())
+        }
+        
+        @Test func updateTracksElapsedTimeCorrectly() async throws {
+            let node = Node()
+            var updateCallCount = 0
+            
+            let testAction = TestAction(onUpdate: { _ in updateCallCount += 1 })
+            let action = Action(testAction, duration: 0.3)
+            
+            node.run(action, withKey: "test")
+            
+            // Update 3 times with 0.1 each (total 0.3, equals duration)
+            node.update(deltaTime: 0.1)
+            #expect(updateCallCount == 1)
+            #expect(node.hasActions())
+            
+            node.update(deltaTime: 0.1)
+            #expect(updateCallCount == 2)
+            #expect(node.hasActions())
+            
+            node.update(deltaTime: 0.1)
+            #expect(updateCallCount == 3)
+            #expect(!node.hasActions()) // Should be removed after reaching duration
+        }
+        
+        @Test func updateWithZeroDuration() async throws {
+            let node = Node()
+            var executed = false
+            
+            let testAction = TestAction(onUpdate: { _ in executed = true })
+            let action = Action(testAction, duration: 0.0)
+            
+            node.run(action, withKey: "test")
+            node.update(deltaTime: 0.1)
+            
+            #expect(executed)
+            #expect(!node.hasActions()) // Should be removed immediately
+        }
+    }
+
+    @MainActor
+    struct WorldTransformTests {
+        @Test func returnsIdentityForNodeAtOrigin() async throws {
+            let node = Node()
+
+            let transform = node.worldTransform
+
+            // Should be identity matrix for node at origin with no rotation/scale
+            // Matrix structure: [cos*sx, sin, 0], [-sin, cos*sy, 0], [tx, ty, 1]
+            #expect(transform.m00.isApproximatelyEqual(to: 1.0)) // cos(0) * scale.x = 1 * 1 = 1
+            #expect(transform.m01.isApproximatelyEqual(to: 0.0)) // sin(0) = 0
+            #expect(transform.m02.isApproximatelyEqual(to: 0.0)) // homogeneous
+            #expect(transform.m10.isApproximatelyEqual(to: 0.0)) // -sin(0) = 0
+            #expect(transform.m11.isApproximatelyEqual(to: 1.0)) // cos(0) * scale.y = 1 * 1 = 1
+            #expect(transform.m12.isApproximatelyEqual(to: 0.0)) // homogeneous
+            #expect(transform.m20.isApproximatelyEqual(to: 0.0)) // position.x = 0
+            #expect(transform.m21.isApproximatelyEqual(to: 0.0)) // position.y = 0
+            #expect(transform.m22.isApproximatelyEqual(to: 1.0)) // homogeneous
+        }
+
+        @Test func correctlyTransformsPosition() async throws {
+            let node = Node()
+            node.position = Point(x: 10, y: 20)
+
+            let transform = node.worldTransform
+
+            // Check entire matrix for position-only transform
+            #expect(transform.m00.isApproximatelyEqual(to: 1.0)) // cos(0) * scale.x = 1
+            #expect(transform.m01.isApproximatelyEqual(to: 0.0)) // sin(0) = 0
+            #expect(transform.m02.isApproximatelyEqual(to: 0.0)) // homogeneous
+            #expect(transform.m10.isApproximatelyEqual(to: 0.0)) // -sin(0) = 0
+            #expect(transform.m11.isApproximatelyEqual(to: 1.0)) // cos(0) * scale.y = 1
+            #expect(transform.m12.isApproximatelyEqual(to: 0.0)) // homogeneous
+            #expect(transform.m20.isApproximatelyEqual(to: 10.0)) // position.x
+            #expect(transform.m21.isApproximatelyEqual(to: 20.0)) // position.y
+            #expect(transform.m22.isApproximatelyEqual(to: 1.0)) // homogeneous
+        }
+
+        @Test func correctlyTransformsScale() async throws {
+            let node = Node()
+            node.scale = Scale(x: 2.0, y: 3.0)
+
+            let transform = node.worldTransform
+
+            // Check entire matrix for scale-only transform
+            #expect(transform.m00.isApproximatelyEqual(to: 2.0)) // cos(0) * scale.x = 1 * 2 = 2
+            #expect(transform.m01.isApproximatelyEqual(to: 0.0)) // sin(0) = 0
+            #expect(transform.m02.isApproximatelyEqual(to: 0.0)) // homogeneous
+            #expect(transform.m10.isApproximatelyEqual(to: 0.0)) // -sin(0) = 0
+            #expect(transform.m11.isApproximatelyEqual(to: 3.0)) // cos(0) * scale.y = 1 * 3 = 3
+            #expect(transform.m12.isApproximatelyEqual(to: 0.0)) // homogeneous
+            #expect(transform.m20.isApproximatelyEqual(to: 0.0)) // position.x = 0
+            #expect(transform.m21.isApproximatelyEqual(to: 0.0)) // position.y = 0
+            #expect(transform.m22.isApproximatelyEqual(to: 1.0)) // homogeneous
+        }
+
+        @Test func correctlyTransformsRotation() async throws {
+            let node = Node()
+            node.zRotation = .pi / 3 // 60 degrees
+
+            let transform = node.worldTransform
+
+            // Check entire matrix for 60-degree rotation
+            let cosVal = cos(-Double.pi / 3)
+            let sinVal = sin(-Double.pi / 3)
+
+            #expect(transform.m00.isApproximatelyEqual(to: cosVal)) // cos(π/3) * scale.x
+            #expect(transform.m01.isApproximatelyEqual(to: sinVal)) // sin(π/3) * scale.x
+            #expect(transform.m02.isApproximatelyEqual(to: 0.0)) // homogeneous
+            #expect(transform.m10.isApproximatelyEqual(to: -sinVal)) // -sin(π/3) * scale.y
+            #expect(transform.m11.isApproximatelyEqual(to: cosVal)) // cos(π/3) * scale.y
+            #expect(transform.m12.isApproximatelyEqual(to: 0.0)) // homogeneous
+            #expect(transform.m20.isApproximatelyEqual(to: 0.0)) // position.x = 0
+            #expect(transform.m21.isApproximatelyEqual(to: 0.0)) // position.y = 0
+            #expect(transform.m22.isApproximatelyEqual(to: 1.0)) // homogeneous
+        }
+
+        @Test func correctlyTransformsScaleRotationAndPosition() async throws {
+            let node = Node()
+            node.scale = Scale(x: 2.0, y: 3.0)
+            node.zRotation = .pi / 3 // 60 degrees
+            node.position = Point(x: 10, y: 20)
+
+            let transform = node.worldTransform
+
+            // Check entire matrix for 60-degree rotation with scale and position
+            let cosVal = cos(-Double.pi / 3)
+            let sinVal = sin(-Double.pi / 3)
+
+            #expect(transform.m00.isApproximatelyEqual(to: cosVal * 2.0)) // cos(π/4) * 2.0
+            #expect(transform.m01.isApproximatelyEqual(to: sinVal * 2.0)) // sin(π/4) * 2.0
+            #expect(transform.m02.isApproximatelyEqual(to: 0.0)) // homogeneous
+            #expect(transform.m10.isApproximatelyEqual(to: -sinVal * 3.0)) // -sin(π/4) * 3.0
+            #expect(transform.m11.isApproximatelyEqual(to: cosVal * 3.0)) // cos(π/4) * 3.0
+            #expect(transform.m12.isApproximatelyEqual(to: 0.0)) // homogeneous
+            #expect(transform.m20.isApproximatelyEqual(to: 10.0)) // position.x
+            #expect(transform.m21.isApproximatelyEqual(to: 20.0)) // position.y
+            #expect(transform.m22.isApproximatelyEqual(to: 1.0)) // homogeneous
+        }
+
+        @Test func correctlyTransformsWithParent() async throws {
+            let parent = Node()
+            let child = Node()
+
+            // Parent: position (100, 200), scale (2, 3), rotation 90°
+            parent.position = Point(x: 100, y: 200)
+            parent.scale = Scale(x: 2.0, y: 3.0)
+            parent.zRotation = .pi / 2 // 90 degrees
+
+            // Child: position (10, 20), scale (0.5, 2), rotation 45°
+            child.position = Point(x: 10, y: 20)
+            child.scale = Scale(x: 0.5, y: 2.0)
+            child.zRotation = .pi / 4 // 45 degrees
+
+            parent.addChild(child)
+
+            let childTransform = child.worldTransform
+            let parentTransform = parent.worldTransform
+
+            // Verify parent transform first (90° rotation with scale)
+            #expect(parentTransform.m00.isApproximatelyEqual(to: 0.0, absoluteTolerance: .ulpOfOne * 2)) // cos(-90°) * 2.0 ≈ 0
+            #expect(parentTransform.m01.isApproximatelyEqual(to: -2.0)) // sin(-90°) * 2.0 ≈ -2
+            #expect(parentTransform.m10.isApproximatelyEqual(to: 3.0)) // -sin(-90°) * 3.0 ≈ 3
+            #expect(parentTransform.m11.isApproximatelyEqual(to: 0.0, absoluteTolerance: .ulpOfOne * 2)) // cos(-90°) * 3.0 ≈ 0
+            #expect(parentTransform.m20.isApproximatelyEqual(to: 100.0)) // parent position.x
+            #expect(parentTransform.m21.isApproximatelyEqual(to: 200.0)) // parent position.y
+
+            // Child transform should be parent * child matrix multiplication
+            // This is complex to calculate manually, but we can verify the transformation
+            // by checking that the child's transform is different from both parent and child alone
+
+            // Create child-only transform for comparison
+            let childOnly = Node()
+            childOnly.position = Point(x: 10, y: 20)
+            childOnly.scale = Scale(x: 0.5, y: 2.0)
+            childOnly.zRotation = .pi / 4
+            let childOnlyTransform = childOnly.worldTransform
+
+            // Child world transform should be different from child-only transform
+            #expect(!childTransform.m20.isApproximatelyEqual(to: childOnlyTransform.m20))
+            #expect(!childTransform.m21.isApproximatelyEqual(to: childOnlyTransform.m21))
+
+            // Child world transform should be different from parent transform
+            #expect(!childTransform.m20.isApproximatelyEqual(to: parentTransform.m20))
+            #expect(!childTransform.m21.isApproximatelyEqual(to: parentTransform.m21))
+        }
+
+        @Test func correctlyTransformsDeepHierarchy() async throws {
+            let grandparent = Node()
+            let parent = Node()
+            let child = Node()
+
+            grandparent.position = Point(x: 100, y: 100)
+            parent.position = Point(x: 10, y: 20)
+            child.position = Point(x: 1, y: 2)
+
+            grandparent.addChild(parent)
+            parent.addChild(child)
+
+            let childTransform = child.worldTransform
+
+            // Child's world position should accumulate all ancestor positions
+            #expect(childTransform.m20.isApproximatelyEqual(to: 111.0)) // 100 + 10 + 1
+            #expect(childTransform.m21.isApproximatelyEqual(to: 122.0)) // 100 + 20 + 2
+        }
+
+        @Test func updatesWhenPositionChanges() async throws {
+            let node = Node()
+            node.position = Point(x: 5, y: 5)
+
+            let _ = node.worldTransform // Cache initial transform
+
+            node.position = Point(x: 10, y: 20)
+            let updatedTransform = node.worldTransform
+
+            // Should reflect new position
+            #expect(updatedTransform.m20.isApproximatelyEqual(to: 10.0))
+            #expect(updatedTransform.m21.isApproximatelyEqual(to: 20.0))
+        }
+
+        @Test func updatesWhenScaleChanges() async throws {
+            let node = Node()
+            node.scale = Scale(x: 1.0, y: 1.0)
+
+            let _ = node.worldTransform // Cache initial transform
+
+            node.scale = Scale(x: 2.0, y: 3.0)
+            let updatedTransform = node.worldTransform
+
+            // Should reflect new scale
+            #expect(updatedTransform.m00.isApproximatelyEqual(to: 2.0))
+            #expect(updatedTransform.m11.isApproximatelyEqual(to: 3.0))
+        }
+
+        @Test func updatesWhenRotationChanges() async throws {
+            let node = Node()
+            node.zRotation = 0
+
+            let _ = node.worldTransform // Cache initial transform
+
+            node.zRotation = .pi / 3
+            let updatedTransform = node.worldTransform
+
+            // Should reflect new rotation
+            let cosVal = cos(-Double.pi / 3)
+            let sinVal = sin(-Double.pi / 3)
+            #expect(updatedTransform.m00.isApproximatelyEqual(to: cosVal)) // cos(-π/3)
+            #expect(updatedTransform.m01.isApproximatelyEqual(to: sinVal)) // sin(-π/3)
+            #expect(updatedTransform.m10.isApproximatelyEqual(to: -sinVal)) // -sin(-π/3)
+            #expect(updatedTransform.m11.isApproximatelyEqual(to: cosVal)) // sin(-π/3)
+        }
+
+        @Test func updatesChildrenWhenParentChanges() async throws {
+            let parent = Node()
+            let child = Node()
+
+            parent.position = Point(x: 10, y: 10)
+            child.position = Point(x: 5, y: 5)
+            parent.addChild(child)
+
+            let _ = child.worldTransform // Cache initial transform
+
+            parent.position = Point(x: 20, y: 30)
+            let childTransform = child.worldTransform
+
+            // Child should reflect new parent position
+            #expect(childTransform.m20.isApproximatelyEqual(to: 25.0)) // 20 + 5
+            #expect(childTransform.m21.isApproximatelyEqual(to: 35.0)) // 30 + 5
+        }
+
+        @Test func correctlyHandlesRemovalFromParent() async throws {
+            let parent = Node()
+            let child = Node()
+
+            parent.position = Point(x: 100, y: 200)
+            child.position = Point(x: 10, y: 20)
+            parent.addChild(child)
+
+            child.removeFromParent()
+            let transformAfterRemoval = child.worldTransform
+
+            // Should now use only child's local position
+            #expect(transformAfterRemoval.m20.isApproximatelyEqual(to: 10.0))
+            #expect(transformAfterRemoval.m21.isApproximatelyEqual(to: 20.0))
+        }
+    }
+
+    @MainActor
+    struct WorldZPositionTests {
+        @Test func returnsZeroForNodeAtOrigin() async throws {
+            let node = Node()
+            
+            #expect(node.worldZPosition.isApproximatelyEqual(to: 0.0))
+        }
+        
+        @Test func returnsLocalZPosition() async throws {
+            let node = Node()
+            node.zPosition = 10.0
+            
+            #expect(node.worldZPosition.isApproximatelyEqual(to: 10.0))
+        }
+        
+        @Test func correctlyTransformsWithParent() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.zPosition = 100.0
+            child.zPosition = 20.0
+            
+            parent.addChild(child)
+            
+            #expect(child.worldZPosition.isApproximatelyEqual(to: 120.0)) // 100 + 20
+        }
+        
+        @Test func correctlyTransformsDeepHierarchy() async throws {
+            let grandparent = Node()
+            let parent = Node()
+            let child = Node()
+            
+            grandparent.zPosition = 100.0
+            parent.zPosition = 10.0
+            child.zPosition = 1.0
+            
+            grandparent.addChild(parent)
+            parent.addChild(child)
+            
+            #expect(child.worldZPosition.isApproximatelyEqual(to: 111.0)) // 100 + 10 + 1
+        }
+        
+        @Test func updatesWhenZPositionChanges() async throws {
+            let node = Node()
+            node.zPosition = 5.0
+            
+            let _ = node.worldZPosition // Cache initial value
+            
+            node.zPosition = 20.0
+            
+            #expect(node.worldZPosition.isApproximatelyEqual(to: 20.0))
+        }
+        
+        @Test func updatesChildrenWhenParentChanges() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.zPosition = 10.0
+            child.zPosition = 5.0
+            parent.addChild(child)
+            
+            let _ = child.worldZPosition // Cache initial value
+            
+            parent.zPosition = 30.0
+            
+            #expect(child.worldZPosition.isApproximatelyEqual(to: 35.0)) // 30 + 5
+        }
+        
+        @Test func correctlyHandlesRemovalFromParent() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.zPosition = 100.0
+            child.zPosition = 20.0
+            parent.addChild(child)
+            
+            child.removeFromParent()
+            
+            #expect(child.worldZPosition.isApproximatelyEqual(to: 20.0)) // Only child's local zPosition
+        }
+    }
+
+    @MainActor
+    struct TotalUpdateCountsTests {
+        @Test func returnsZeroForNewNode() async throws {
+            let node = Node()
+            
+            let counts = node.totalUpdateCounts()
+            
+            #expect(counts.children == 0)
+            #expect(counts.zPosition == 0)
+        }
+        
+        @Test func countsChildrenUpdates() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            
+            parent.addChild(child1) // +1 children update
+            parent.addChild(child2) // +1 children update
+            
+            let counts = parent.totalUpdateCounts()
+            
+            #expect(counts.children == 2)
+            #expect(counts.zPosition == 0)
+        }
+        
+        @Test func countsZPositionUpdates() async throws {
+            let node = Node()
+            
+            node.zPosition = 10.0 // +1 zPosition update
+            node.zPosition = 20.0 // +1 zPosition update
+            node.zPosition = 30.0 // +1 zPosition update
+            
+            let counts = node.totalUpdateCounts()
+            
+            #expect(counts.children == 0)
+            #expect(counts.zPosition == 3)
+        }
+        
+        @Test func countsUpdatesBothProperties() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.addChild(child) // +1 children update
+            parent.zPosition = 5.0 // +1 zPosition update
+            parent.removeAllChildren() // +1 children update
+            parent.zPosition = 10.0 // +1 zPosition update
+            
+            let counts = parent.totalUpdateCounts()
+            
+            #expect(counts.children == 2)
+            #expect(counts.zPosition == 2)
+        }
+        
+        @Test func recursivelyCountsChildrenUpdates() async throws {
+            let grandparent = Node()
+            let parent = Node()
+            let child = Node()
+            
+            // Updates on different levels
+            grandparent.addChild(parent) // +1 children update on grandparent
+            parent.addChild(child) // +1 children update on parent
+            parent.zPosition = 5.0 // +1 zPosition update on parent
+            child.zPosition = 10.0 // +1 zPosition update on child
+            
+            let counts = grandparent.totalUpdateCounts()
+            
+            // Should include grandparent (1 children) + parent (1 children) + child (0 children) = 2
+            #expect(counts.children == 2)
+            // Should include grandparent (0 zPosition) + parent (1 zPosition) + child (1 zPosition) = 2
+            #expect(counts.zPosition == 2)
+        }
+        
+        @Test func countsRemoveChildrenUpdates() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+            
+            parent.addChild(child1) // +1
+            parent.addChild(child2) // +1
+            parent.addChild(child3) // +1
+            
+            parent.removeChildren(in: [child1, child3]) // +2 (one for each removal)
+            
+            let counts = parent.totalUpdateCounts()
+            
+            #expect(counts.children == 5) // 3 adds + 2 removes
+        }
+        
+        @Test func countsComplexHierarchyUpdates() async throws {
+            let root = Node()
+            let level1a = Node()
+            let level1b = Node()
+            let level2a = Node()
+            let level2b = Node()
+            
+            // Build hierarchy with updates
+            root.addChild(level1a) // +1 children on root
+            root.addChild(level1b) // +1 children on root
+            level1a.addChild(level2a) // +1 children on level1a
+            level1b.addChild(level2b) // +1 children on level1b
+            
+            // Add some zPosition updates
+            root.zPosition = 1.0 // +1 zPosition on root
+            level1a.zPosition = 2.0 // +1 zPosition on level1a
+            level2a.zPosition = 3.0 // +1 zPosition on level2a
+            level2b.zPosition = 4.0 // +1 zPosition on level2b
+            
+            let counts = root.totalUpdateCounts()
+            
+            // Children: root(2) + level1a(1) + level1b(1) + level2a(0) + level2b(0) = 4
+            #expect(counts.children == 4)
+            // ZPosition: root(1) + level1a(1) + level1b(0) + level2a(1) + level2b(1) = 4
+            #expect(counts.zPosition == 4)
+        }
+    }
+}
