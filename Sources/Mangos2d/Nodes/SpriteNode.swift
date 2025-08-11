@@ -5,16 +5,34 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     /// Defines the point in the sprite that corresponds to the node’s position.
     /// - Note: You specify the value for this property in the unit coordinate space. The default value is (0.5,0.5),
     /// which means that the sprite is centered on its position.
-    public var anchorPoint: Point = Point(x: 0.5, y: 0.5)
+    public var anchorPoint: Point = Point(x: 0.5, y: 0.5) {
+        didSet {
+            areRectsDirty = true
+        }
+    }
 
     /// The texture used to draw the sprite.
-    public var texture: Texture?
+    public var texture: Texture? {
+        didSet {
+            areRectsDirty = true
+        }
+    }
 
     /// The sprite’s color.
     public var color: Color
 
     /// The dimensions of the sprite, in points.
-    public var size: Size
+    public var size: Size {
+        didSet {
+            areRectsDirty = true
+        }
+    }
+
+    private var sourceRect: SDL_FRect = SDL_FRect()
+    private var targetRectTopLeft: SDL_FPoint = SDL_FPoint()
+    private var targetRectTopRight: SDL_FPoint = SDL_FPoint()
+    private var targetRectBottomLeft: SDL_FPoint = SDL_FPoint()
+    private var areRectsDirty: Bool = true
 
     /// Initializes a textured sprite in color using an existing texture object.
     /// - Parameters:
@@ -44,37 +62,36 @@ open class SpriteNode: Node, @MainActor DrawableNode {
 
     public func render<R: Renderer>(with renderer: R) {
         guard let texture else { return }
-        let transform = texture.transform.map { self.worldTransform * $0 } ?? self.worldTransform
-        let sourceRect = texture.frame?.sdlRect
 
-        let targetRect = Rect(
-            x: -anchorPoint.x * size.width,
-            y: -anchorPoint.y * size.height,
-            width: size.width,
-            height: size.height
-        )
+        if areRectsDirty {
+            let textureSize = texture.size()
+            sourceRect = texture.frame?.sdlRect ?? SDL_FRect(x: 0, y: 0, w: Float(textureSize.width), h: Float(textureSize.height))
 
-        var targetTopLeft = (transform * targetRect.topLeft).sdlPoint
-        var targetTopRight = (transform * targetRect.topRight).sdlPoint
-        var targetBottomLeft = (transform * targetRect.bottomLeft).sdlPoint
-
-        withOptionalPointer(sourceRect) { sourceRect in
-            renderer.renderTexture(
-                texture.texture(with: renderer),
-                sourceRect: sourceRect,
-                targetTopLeft: &targetTopLeft,
-                targetTopRight: &targetTopRight,
-                targetBottomLeft: &targetBottomLeft
+            let targetRect = Rect(
+                x: -anchorPoint.x * size.width,
+                y: -anchorPoint.y * size.height,
+                width: size.width,
+                height: size.height
             )
-        }
-    }
-}
 
-@inline(__always)
-internal func withOptionalPointer<T>(_ value: T?, callback: (UnsafePointer<T>?) -> Void) {
-    if var value {
-        callback(&value)
-    } else {
-        callback(nil)
+            let transform = texture.transform.map { self.worldTransform * $0 } ?? self.worldTransform
+            targetRectTopLeft = (transform * targetRect.topLeft).sdlPoint
+            targetRectTopRight = (transform * targetRect.topRight).sdlPoint
+            targetRectBottomLeft = (transform * targetRect.bottomLeft).sdlPoint
+            areRectsDirty = false
+        }
+
+        renderer.renderTexture(
+            texture.texture(with: renderer),
+            sourceRect: &sourceRect,
+            targetTopLeft: &targetRectTopLeft,
+            targetTopRight: &targetRectTopRight,
+            targetBottomLeft: &targetRectBottomLeft
+        )
+    }
+
+    internal override func setWorldTransformDirty() {
+        super.setWorldTransformDirty()
+        areRectsDirty = true
     }
 }

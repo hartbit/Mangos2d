@@ -142,6 +142,13 @@ open class Node {
             child.onExit()
         }
     }
+
+    internal func setWorldTransformDirty() {
+        isWorldTransformDirty = true
+        for child in children {
+            child.setWorldTransformDirty()
+        }
+    }
 }
 
 // MARK: - Node Hierarchy
@@ -518,13 +525,6 @@ extension Node {
                 children: acc.children + childCounts.children,
                 zPosition: acc.zPosition + childCounts.zPosition
             )
-        }
-    }
-
-    private func setWorldTransformDirty() {
-        isWorldTransformDirty = true
-        for child in children {
-            child.setWorldTransformDirty()
         }
     }
 
