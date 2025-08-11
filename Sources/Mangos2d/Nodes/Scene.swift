@@ -29,7 +29,9 @@ extension Scene {
 
         // Render all drawable nodes.
         for node in drawableNodes {
-            node.render(with: renderer)
+            if !node.hasInheritedHidden {
+                node.render(with: renderer)
+            }
         }
 
         renderer.present()

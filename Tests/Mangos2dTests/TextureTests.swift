@@ -57,7 +57,7 @@ struct TextureTests {
             let texture = Texture(path: "ready.png")
 
             // Get the texture to transition to ready state
-            _ = texture.texture(with: mockRenderer)
+            _ = texture.sdlTexture(with: mockRenderer)
             
             let size = texture.size()
             
@@ -119,7 +119,7 @@ struct TextureTests {
             sdl = mockSDL
             let texture = Texture(path: "pending_texture.png")
 
-            let result = texture.texture(with: mockRenderer)
+            let result = texture.sdlTexture(with: mockRenderer)
             
             verify(mockSDL).loadImage(at: .value("pending_texture.png")).called(1)
             verify(mockRenderer).createTexture(from: .any).called(1)
@@ -143,7 +143,7 @@ struct TextureTests {
             // Load first
             texture.preload()
             
-            let result = texture.texture(with: mockRenderer)
+            let result = texture.sdlTexture(with: mockRenderer)
             
             verify(mockRenderer).createTexture(from: .any).called(1)
             #expect(result == mockTexture)
@@ -164,10 +164,10 @@ struct TextureTests {
             let texture = Texture(path: "ready_texture.png")
 
             // Create texture first time
-            let result1 = texture.texture(with: mockRenderer)
+            let result1 = texture.sdlTexture(with: mockRenderer)
             
             // Get texture second time - should return existing
-            let result2 = texture.texture(with: mockRenderer)
+            let result2 = texture.sdlTexture(with: mockRenderer)
             
             verify(mockRenderer).createTexture(from: .any).called(1)
             #expect(result1 == mockTexture)
@@ -196,12 +196,12 @@ struct TextureTests {
             verify(mockSDL).loadImage(at: .any).called(1)
             
             // Now in loaded state - trigger texture creation
-            let textureResult = texture.texture(with: mockRenderer)
+            let textureResult = texture.sdlTexture(with: mockRenderer)
             #expect(textureResult == mockTexture)
             verify(mockRenderer).createTexture(from: .any).called(1)
             
             // Now in ready state - subsequent calls should not create new texture
-            let textureResult2 = texture.texture(with: mockRenderer)
+            let textureResult2 = texture.sdlTexture(with: mockRenderer)
             #expect(textureResult2 == mockTexture)
             verify(mockRenderer).createTexture(from: .any).called(1) // Still only called once
         }
@@ -263,7 +263,7 @@ struct TextureTests {
             
             do {
                 let texture = Texture(path: "ready.png")
-                _ = texture.texture(with: mockRenderer) // Moves to ready state
+                _ = texture.sdlTexture(with: mockRenderer) // Moves to ready state
             } // texture is deallocated here
             
             // Texture should be destroyed, but not surface (surface was destroyed during state transition)

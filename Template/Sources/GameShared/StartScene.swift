@@ -2,6 +2,7 @@ import Mangos2d
 
 final class StartScene: Scene {
     let sprite: SpriteNode
+    var isReducingAlpha = true
 
     override init() {
         sprite = SpriteNode(imagePath: "Assets/Logo.png")
@@ -10,11 +11,22 @@ final class StartScene: Scene {
             x: winSize.width / 2,
             y: winSize.height / 2
         )
+        sprite.color = Color(red: 1, green: 0, blue: 0, alpha: 1)
         super.init()
         addChild(sprite)
     }
 
     override func update(deltaTime: Double) {
-        sprite.zRotation += .pi * deltaTime
+        if isReducingAlpha {
+            sprite.alpha -= deltaTime * 0.5
+            if sprite.alpha < 0 {
+                isReducingAlpha = false
+            }
+        } else {
+            sprite.alpha += deltaTime * 0.5
+            if sprite.alpha > 1 {
+                isReducingAlpha = true
+            }
+        }
     }
 }

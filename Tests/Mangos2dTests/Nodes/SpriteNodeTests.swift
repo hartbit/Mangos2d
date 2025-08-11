@@ -51,7 +51,8 @@ struct SpriteNodeTests {
             sprite = SpriteNode(texture: Texture(path: "test_sprite.png"))
 
             given(mockRenderer).createTexture(from: .any).willReturn(mockTexture)
-            given(mockRenderer).setDrawColor(.any).willReturn()
+            given(mockRenderer).setTextureColor(.any, color: .any).willReturn()
+            given(mockRenderer).setTextureAlpha(.any, alpha: .any).willReturn()
             given(mockRenderer)
                 .renderTexture(.any, sourceRect: .any, targetTopLeft: .any, targetTopRight: .any, targetBottomLeft: .any)
                 .willProduce({ [weak self] texture, sourceRect, targetTopLeft, targetTopRight, targetBottomLeft in
@@ -284,6 +285,56 @@ struct SpriteNodeTests {
             #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 452.005157, y: 1348.53076)) ?? false)
             #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 722.005126, y: 880.877014)) ?? false)
             #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 573.248718, y: 1418.53076)) ?? false)
+        }
+
+        @Test
+        func setsTextureColorBeforeRendering() async throws {
+            let customColor = Color(red: 0.8, green: 0.6, blue: 0.4, alpha: 1.0)
+            sprite.color = customColor
+            sprite.position = Point(x: 100, y: 200)
+
+            sprite.render(with: mockRenderer)
+
+            verify(mockRenderer).setTextureColor(.value(mockTexture), color: .value(customColor)).called(1)
+            verify(mockRenderer).renderTexture(
+                .value(mockTexture),
+                sourceRect: .any,
+                targetTopLeft: .any,
+                targetTopRight: .any,
+                targetBottomLeft: .any
+            ).called(1)
+        }
+
+        @Test
+        func setsTextureColorWithDefaultWhite() async throws {
+            sprite.position = Point(x: 100, y: 200)
+
+            sprite.render(with: mockRenderer)
+
+            verify(mockRenderer).setTextureColor(.value(mockTexture), color: .value(Color.white)).called(1)
+        }
+
+        @Test
+        func setsTextureAlphaWithInheritedAlpha() async throws {
+            sprite.alpha = 0.8
+            sprite.position = Point(x: 100, y: 200)
+
+            sprite.render(with: mockRenderer)
+
+            verify(mockRenderer).setTextureAlpha(.value(mockTexture), alpha: .value(0.8)).called(1)
+        }
+
+        @Test
+        func setsTextureAlphaWithParentInheritedAlpha() async throws {
+            let parent = Node()
+            parent.alpha = 0.6
+            sprite.alpha = 0.5
+            sprite.position = Point(x: 100, y: 200)
+
+            parent.addChild(sprite)
+            sprite.render(with: mockRenderer)
+
+            verify(mockRenderer).setTextureAlpha(.value(mockTexture), alpha: .value(0.3)).called(1) // 0.6 * 0.5
         }
     }
 }

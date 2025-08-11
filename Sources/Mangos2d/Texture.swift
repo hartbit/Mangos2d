@@ -92,18 +92,18 @@ public extension Texture {
 }
 
 internal extension Texture {
-    func texture<R: Renderer>(with renderer: R) -> UnsafeMutablePointer<SDL_Texture> {
+    func sdlTexture<R: Renderer>(with renderer: R) -> UnsafeMutablePointer<SDL_Texture> {
         switch state {
         case .pending:
             load()
-            return texture(with: renderer)
+            return sdlTexture(with: renderer)
         case .loaded:
             createTexture(with: renderer)
-            return texture(with: renderer)
+            return sdlTexture(with: renderer)
         case .ready(texture: let texture):
             return texture
         case .reference(other: let other):
-            return other.texture(with: renderer)
+            return other.sdlTexture(with: renderer)
         }
     }
 }

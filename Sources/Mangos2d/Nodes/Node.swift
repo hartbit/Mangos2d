@@ -6,10 +6,18 @@ open class Node {
     public var name: String? = nil
 
     /// The opacity of the node relative to its parent node.
-    public var alpha: Double = 1.0
+    public var alpha: Double = 1.0 {
+        didSet {
+            setInheritedAlphaDirty()
+        }
+    }
 
     /// Whether the node is hidden or not.
-    public var isHidden: Bool = false
+    public var isHidden: Bool = false {
+        didSet {
+            setInheritedHiddenDirty()
+        }
+    }
 
     /// Whether actions on the node and its descendants are processed.
     public var isPaused: Bool = false
@@ -93,6 +101,18 @@ open class Node {
 
     /// The total number of udpates made to the zPosition property.
     private var zPositionUpdateCount: UInt64 = 0
+
+    /// The cached inherited alpha value, taking into account the alpha of all ancestors.
+    private var inheritedAlphaCache: Double = 1
+
+    /// Whether the cached inherited alpha value is dirty.
+    private var isInheritedAlphaDirty: Bool = true
+
+    /// The cached inherited hidden state, taking into account the hidden state of all ancestors.
+    private var hasInheritedHiddenCache: Bool = false
+
+    /// Whether the cached inherited hidden state is dirty.
+    private var isInheritedHiddenDirty: Bool = true
 
     public init() {}
 
@@ -202,6 +222,8 @@ extension Node {
         node.parent = self
         node.setWorldTransformDirty()
         node.setWorldZPositionDirty()
+        node.setInheritedAlphaDirty()
+        node.setInheritedHiddenDirty()
 
         if inActiveScene {
             node.onEnter()
@@ -432,6 +454,8 @@ extension Node {
         parent = nil
         setWorldTransformDirty()
         setWorldZPositionDirty()
+        setInheritedAlphaDirty()
+        setInheritedHiddenDirty()
     }
 }
 
@@ -514,6 +538,24 @@ extension Node {
         return worldZPositionCache
     }
 
+    internal var inheritedAlpha: Double {
+        if isInheritedAlphaDirty {
+            inheritedAlphaCache = parent.map { $0.inheritedAlpha * alpha } ?? alpha
+            isInheritedAlphaDirty = false
+        }
+
+        return inheritedAlphaCache
+    }
+
+    internal var hasInheritedHidden: Bool {
+        if isInheritedHiddenDirty {
+            hasInheritedHiddenCache = parent.map { $0.hasInheritedHidden || isHidden } ?? isHidden
+            isInheritedHiddenDirty = false
+        }
+
+        return hasInheritedHiddenCache
+    }
+
     /// The total number of updates for the `children` and `zPosition` properties over this node and all its children.
     /// - Returns: A tuple with:
     ///     - children: the total number of updates to the `children` property over this node and all its children.
@@ -532,6 +574,20 @@ extension Node {
         isWorldZPositionDirty = true
         for child in children {
             child.setWorldZPositionDirty()
+        }
+    }
+
+    private func setInheritedAlphaDirty() {
+        isInheritedAlphaDirty = true
+        for child in children {
+            child.setInheritedAlphaDirty()
+        }
+    }
+
+    private func setInheritedHiddenDirty() {
+        isInheritedHiddenDirty = true
+        for child in children {
+            child.setInheritedHiddenDirty()
         }
     }
 }

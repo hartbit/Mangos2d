@@ -81,8 +81,11 @@ open class SpriteNode: Node, @MainActor DrawableNode {
             areRectsDirty = false
         }
 
+        let sdlTexture = texture.sdlTexture(with: renderer)
+        renderer.setTextureColor(sdlTexture, color: color)
+        renderer.setTextureAlpha(sdlTexture, alpha: inheritedAlpha)
         renderer.renderTexture(
-            texture.texture(with: renderer),
+            sdlTexture,
             sourceRect: &sourceRect,
             targetTopLeft: &targetRectTopLeft,
             targetTopRight: &targetRectTopRight,

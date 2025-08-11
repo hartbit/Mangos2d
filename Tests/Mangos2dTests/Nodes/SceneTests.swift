@@ -168,6 +168,57 @@ struct SceneTests {
             verify(mockRenderer).present().called(1)
             #expect(callOrder == ["setDrawColor", "clear", "nodeRender", "present"])
         }
+
+        @Test
+        func hiddenNodesAreNotRendered() throws {
+            let scene = Scene()
+            var renderOrder: [String] = []
+
+            let visibleNode = MockDrawableNode(id: "visible", zPosition: 1) { renderOrder.append($0) }
+            let hiddenNode = MockDrawableNode(id: "hidden", zPosition: 2) { renderOrder.append($0) }
+            
+            visibleNode.isHidden = false
+            hiddenNode.isHidden = true
+
+            scene.addChild(visibleNode)
+            scene.addChild(hiddenNode)
+
+            let renderer = MockRenderer()
+            given(renderer).setDrawColor(.any).willReturn()
+            given(renderer).clear().willReturn()
+            given(renderer).present().willReturn()
+
+            scene.render(with: renderer)
+
+            #expect(renderOrder == ["visible"]) // Only visible node should render
+        }
+
+        @Test
+        func nodesWithHiddenParentsAreNotRendered() throws {
+            let scene = Scene()
+            var renderOrder: [String] = []
+
+            let hiddenParent = Node()
+            let visibleChild = MockDrawableNode(id: "child", zPosition: 1) { renderOrder.append($0) }
+            let visibleSibling = MockDrawableNode(id: "sibling", zPosition: 2) { renderOrder.append($0) }
+            
+            hiddenParent.isHidden = true
+            visibleChild.isHidden = false
+            visibleSibling.isHidden = false
+
+            scene.addChild(hiddenParent)
+            scene.addChild(visibleSibling)
+            hiddenParent.addChild(visibleChild)
+
+            let renderer = MockRenderer()
+            given(renderer).setDrawColor(.any).willReturn()
+            given(renderer).clear().willReturn()
+            given(renderer).present().willReturn()
+
+            scene.render(with: renderer)
+
+            #expect(renderOrder == ["sibling"]) // Only sibling should render, child is hidden by parent
+        }
     }
 }
 

@@ -2667,4 +2667,318 @@ struct NodeTests {
             #expect(counts.zPosition == 4)
         }
     }
+
+    @MainActor
+    struct InheritedAlphaTests {
+        @Test
+        func returnsSelfAlphaWhenNodeHasNoParent() async throws {
+            let node = Node()
+            node.alpha = 0.7
+            
+            #expect(node.inheritedAlpha.isApproximatelyEqual(to: 0.7))
+        }
+        
+        @Test
+        func returnsOneForDefaultAlpha() async throws {
+            let node = Node()
+            
+            #expect(node.inheritedAlpha.isApproximatelyEqual(to: 1.0))
+        }
+        
+        @Test
+        func multipliesParentAndChildAlpha() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.alpha = 0.8
+            child.alpha = 0.5
+            
+            parent.addChild(child)
+            
+            #expect(child.inheritedAlpha.isApproximatelyEqual(to: 0.4)) // 0.8 * 0.5
+            #expect(parent.inheritedAlpha.isApproximatelyEqual(to: 0.8))
+        }
+        
+        @Test
+        func calculatesCorrectlyInDeepHierarchy() async throws {
+            let root = Node()
+            let level1 = Node()
+            let level2 = Node()
+            let level3 = Node()
+            
+            root.alpha = 0.8
+            level1.alpha = 0.5
+            level2.alpha = 0.6
+            level3.alpha = 0.4
+            
+            root.addChild(level1)
+            level1.addChild(level2)
+            level2.addChild(level3)
+            
+            #expect(root.inheritedAlpha.isApproximatelyEqual(to: 0.8))
+            #expect(level1.inheritedAlpha.isApproximatelyEqual(to: 0.4)) // 0.8 * 0.5
+            #expect(level2.inheritedAlpha.isApproximatelyEqual(to: 0.24)) // 0.8 * 0.5 * 0.6
+            #expect(level3.inheritedAlpha.isApproximatelyEqual(to: 0.096)) // 0.8 * 0.5 * 0.6 * 0.4
+        }
+        
+        @Test
+        func updatesWhenParentAlphaChanges() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.alpha = 0.8
+            child.alpha = 0.5
+            
+            parent.addChild(child)
+            
+            #expect(child.inheritedAlpha.isApproximatelyEqual(to: 0.4))
+            
+            parent.alpha = 0.6
+            
+            #expect(child.inheritedAlpha.isApproximatelyEqual(to: 0.3)) // 0.6 * 0.5
+        }
+        
+        @Test
+        func updatesWhenOwnAlphaChanges() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.alpha = 0.8
+            child.alpha = 0.5
+            
+            parent.addChild(child)
+            
+            #expect(child.inheritedAlpha.isApproximatelyEqual(to: 0.4))
+            
+            child.alpha = 0.25
+            
+            #expect(child.inheritedAlpha.isApproximatelyEqual(to: 0.2)) // 0.8 * 0.25
+        }
+        
+        @Test
+        func updatesWhenNodeMovesToNewParent() async throws {
+            let parent1 = Node()
+            let parent2 = Node()
+            let child = Node()
+            
+            parent1.alpha = 0.8
+            parent2.alpha = 0.6
+            child.alpha = 0.5
+            
+            parent1.addChild(child)
+            #expect(child.inheritedAlpha.isApproximatelyEqual(to: 0.4)) // 0.8 * 0.5
+            
+            child.move(toParent: parent2)
+            #expect(child.inheritedAlpha.isApproximatelyEqual(to: 0.3)) // 0.6 * 0.5
+        }
+        
+        @Test
+        func updatesWhenNodeRemovedFromParent() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.alpha = 0.8
+            child.alpha = 0.5
+            
+            parent.addChild(child)
+            #expect(child.inheritedAlpha.isApproximatelyEqual(to: 0.4))
+            
+            child.removeFromParent()
+            #expect(child.inheritedAlpha.isApproximatelyEqual(to: 0.5)) // Only its own alpha
+        }
+        
+        @Test
+        func updatesWhenSubtreeMovesToNewParent() async throws {
+            let root1 = Node()
+            let root2 = Node()
+            let level1 = Node()
+            let level2 = Node()
+            
+            root1.alpha = 0.8
+            root2.alpha = 0.4
+            level1.alpha = 0.5
+            level2.alpha = 0.6
+            
+            root1.addChild(level1)
+            level1.addChild(level2)
+            
+            #expect(level2.inheritedAlpha.isApproximatelyEqual(to: 0.24)) // 0.8 * 0.5 * 0.6
+            
+            // Move level1 (with level2 as child) to root2
+            level1.move(toParent: root2)
+            
+            #expect(level2.inheritedAlpha.isApproximatelyEqual(to: 0.12)) // 0.4 * 0.5 * 0.6
+        }
+    }
+
+    @MainActor
+    struct InheritedHiddenTests {
+        @Test
+        func returnsSelfHiddenWhenNodeHasNoParent() async throws {
+            let node = Node()
+            node.isHidden = true
+            
+            #expect(node.hasInheritedHidden == true)
+        }
+        
+        @Test
+        func returnsFalseForDefaultHidden() async throws {
+            let node = Node()
+            
+            #expect(node.hasInheritedHidden == false)
+        }
+        
+        @Test
+        func returnsParentHiddenWhenChildVisible() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.isHidden = true
+            child.isHidden = false
+            
+            parent.addChild(child)
+            
+            #expect(child.hasInheritedHidden == true)
+            #expect(parent.hasInheritedHidden == true)
+        }
+        
+        @Test
+        func returnsTrueWhenChildHiddenButParentVisible() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.isHidden = false
+            child.isHidden = true
+            
+            parent.addChild(child)
+            
+            #expect(child.hasInheritedHidden == true)
+            #expect(parent.hasInheritedHidden == false)
+        }
+        
+        @Test
+        func returnsTrueWhenBothParentAndChildHidden() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.isHidden = true
+            child.isHidden = true
+            
+            parent.addChild(child)
+            
+            #expect(child.hasInheritedHidden == true)
+            #expect(parent.hasInheritedHidden == true)
+        }
+        
+        @Test
+        func calculatesCorrectlyInDeepHierarchy() async throws {
+            let root = Node()
+            let level1 = Node()
+            let level2 = Node()
+            let level3 = Node()
+            
+            root.isHidden = false
+            level1.isHidden = false
+            level2.isHidden = true
+            level3.isHidden = false
+            
+            root.addChild(level1)
+            level1.addChild(level2)
+            level2.addChild(level3)
+            
+            #expect(root.hasInheritedHidden == false)
+            #expect(level1.hasInheritedHidden == false)
+            #expect(level2.hasInheritedHidden == true)
+            #expect(level3.hasInheritedHidden == true) // Inherits from level2 being hidden
+        }
+        
+        @Test
+        func updatesWhenParentHiddenChanges() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.isHidden = false
+            child.isHidden = false
+            
+            parent.addChild(child)
+            
+            #expect(child.hasInheritedHidden == false)
+            
+            parent.isHidden = true
+            
+            #expect(child.hasInheritedHidden == true)
+        }
+        
+        @Test
+        func updatesWhenOwnHiddenChanges() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.isHidden = false
+            child.isHidden = false
+            
+            parent.addChild(child)
+            
+            #expect(child.hasInheritedHidden == false)
+            
+            child.isHidden = true
+            
+            #expect(child.hasInheritedHidden == true)
+        }
+        
+        @Test
+        func updatesWhenNodeMovesToNewParent() async throws {
+            let parent1 = Node()
+            let parent2 = Node()
+            let child = Node()
+            
+            parent1.isHidden = true
+            parent2.isHidden = false
+            child.isHidden = false
+            
+            parent1.addChild(child)
+            #expect(child.hasInheritedHidden == true)
+            
+            child.move(toParent: parent2)
+            #expect(child.hasInheritedHidden == false)
+        }
+        
+        @Test
+        func updatesWhenNodeRemovedFromParent() async throws {
+            let parent = Node()
+            let child = Node()
+            
+            parent.isHidden = true
+            child.isHidden = false
+            
+            parent.addChild(child)
+            #expect(child.hasInheritedHidden == true)
+            
+            child.removeFromParent()
+            #expect(child.hasInheritedHidden == false) // Only its own hidden state
+        }
+        
+        @Test
+        func updatesWhenSubtreeMovesToNewParent() async throws {
+            let root1 = Node()
+            let root2 = Node()
+            let level1 = Node()
+            let level2 = Node()
+            
+            root1.isHidden = true
+            root2.isHidden = false
+            level1.isHidden = false
+            level2.isHidden = false
+            
+            root1.addChild(level1)
+            level1.addChild(level2)
+            
+            #expect(level2.hasInheritedHidden == true) // Inherits from root1 being hidden
+            
+            // Move level1 (with level2 as child) to root2
+            level1.move(toParent: root2)
+            
+            #expect(level2.hasInheritedHidden == false) // Now inherits from root2 being visible
+        }
+    }
 }
