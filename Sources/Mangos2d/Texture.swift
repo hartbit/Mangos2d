@@ -10,10 +10,17 @@ public final class Texture {
         case reference(other: Texture)
     }
 
+    /// Gets a rectangle (in pixels) that defines the portion of the texture used to render its image.
+    /// - Note: The default value is `nil` and covers the entire texture. You cannot set this value directly; to use
+    /// only a portion of a texture, use the init(texture:frame:transform:) method to create a new texture.
+    public let frame: Rect?
+
+    /// Gets the transformation matrix to apply to the texture before it is rendered.
+    /// - Note: The default value is `nil` and corresponds to no transformation. You cannot set this value directly; to
+    /// apply a transformation to a texture, use the init(texture:frame:transform:) method to create a new texture.
+    public let transform: Matrix?
+
     private var state: State
-    internal let rect: Rect
-    internal let transform: Matrix?
-    private var frameCache: Rect?
 
     /// Create a new texture object from an image file stored in the assets.
     /// - Parameter path: The path to the image file.
@@ -21,13 +28,21 @@ public final class Texture {
     /// case.
     public init(path: String) {
         self.state = .pending(path: path)
-        self.rect = Rect(origin: .zero, size: Size(width: 1, height: 1))
+        self.frame = nil
         self.transform = nil
     }
 
-    internal init(texture: Texture, rect: Rect, transform: Matrix) {
+    /// Creates a new texture from a sub-rectangle of an existing texture and/or by applying a transformation to an
+    /// existing texture.
+    /// - Parameters:
+    ///     - texture: The texture to create the new texture from.
+    ///     - frame: A rectangle in pixels that specifies the portion of the texture to use, or `nil` to use the whole
+    ///     texture.
+    ///     - transform: The transformation matrix to apply to the texture before rendering it, or `nil` to apply no
+    ///     transformation.
+    public init(texture: Texture, frame: Rect?, transform: Matrix?) {
         self.state = .reference(other: texture)
-        self.rect = rect
+        self.frame = frame
         self.transform = transform
     }
 
@@ -77,26 +92,6 @@ public extension Texture {
 }
 
 internal extension Texture {
-    func frame() -> Rect {
-        if let frameCache {
-            return frameCache
-        }
-
-        let size = size()
-        let frame = Rect(
-            origin: Point(
-                x: rect.origin.x * size.width,
-                y: rect.origin.y * size.height,
-            ),
-            size: Size(
-                width: rect.size.width * size.width,
-                height: rect.size.height * size.height
-            )
-        )
-        frameCache = frame
-        return frame
-    }
-
     func texture<R: Renderer>(with renderer: R) -> UnsafeMutablePointer<SDL_Texture> {
         switch state {
         case .pending:

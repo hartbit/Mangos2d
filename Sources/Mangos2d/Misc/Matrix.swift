@@ -1,21 +1,21 @@
 import Foundation
 
 /// A 3x3 matrix used to store affine transformations.
-internal struct Matrix: Equatable, Sendable {
-    static let identity = Matrix(m00: 1, m01: 0, m02: 0, m10: 0, m11: 1, m12: 0, m20: 0, m21: 0, m22: 1)
+public struct Matrix: Equatable, Sendable {
+    public static let identity = Matrix(m00: 1, m01: 0, m02: 0, m10: 0, m11: 1, m12: 0, m20: 0, m21: 0, m22: 1)
 
-    var m00: Double
-    var m01: Double
-    var m02: Double
-    var m10: Double
-    var m11: Double
-    var m12: Double
-    var m20: Double
-    var m21: Double
-    var m22: Double
+    public var m00: Double
+    public var m01: Double
+    public var m02: Double
+    public var m10: Double
+    public var m11: Double
+    public var m12: Double
+    public var m20: Double
+    public var m21: Double
+    public var m22: Double
 
     @inline(__always)
-    init(m00: Double, m01: Double, m02: Double, m10: Double, m11: Double, m12: Double, m20: Double, m21: Double, m22: Double) {
+    public init(m00: Double, m01: Double, m02: Double, m10: Double, m11: Double, m12: Double, m20: Double, m21: Double, m22: Double) {
         self.m00 = m00
         self.m01 = m01
         self.m02 = m02
@@ -27,15 +27,23 @@ internal struct Matrix: Equatable, Sendable {
         self.m22 = m22
     }
 
-    /// Creates a matrix representing an affine transform:
-    /// ⎡cos(r)×s_x  -sin(r)×s_y  t_x⎤
-    /// ⎢sin(r)×s_x   cos(r)×s_y  t_y⎥
-    /// ⎣         0            0    1⎦
+    /// Creates a matrix representing an affine transformation of a translation, a rotation, a scale, and an origin
+    /// offset (negative translation).
     /// - Parameters:
     ///     - translation: The translation of the transform.
     ///     - rotation: The rotation of the transform (in radians).
     ///     - scale: The scale of the transform.
-    @inline(__always) init(translation: Point, rotation: Double, scale: Scale) {
+    ///     - offset: The origin offset of the transform.
+    ///
+    /// ```
+    /// translation        rotation           scale        offset
+    /// ⎡1 0 0 t_x⎤   ⎡cos(r) -sin(r) 0⎤   ⎡s_x   0 0⎤   ⎡1 0 -o_x⎤
+    /// ⎢0 1 0 t_y⎥ × ⎢sin(r)  cos(r) 0⎥ × ⎢  0 s_y 0⎥ × ⎢0 1 -o_y⎥
+    /// ⎣0 0 0   1⎦   ⎣     0       0 1⎦   ⎣  0   0 1⎦   ⎣0 0    1⎦
+    /// ```
+    ///
+    @inline(__always)
+    public init(translation: Point, rotation: Double, scale: Scale, offset: Point) {
         // Rotation is negated because we are in a right-handed coordinate system (y-axis points down).
         let cos = cos(-rotation)
         let sin = sin(-rotation)
@@ -45,13 +53,13 @@ internal struct Matrix: Equatable, Sendable {
         m10 = -sin * scale.y
         m11 = cos * scale.y
         m12 = 0
-        m20 = translation.x
-        m21 = translation.y
+        m20 = translation.x - offset.x * m00 - offset.y * m10
+        m21 = translation.y - offset.x * m01 - offset.y * m11
         m22 = 1
     }
 
     @inline(__always)
-    static func * (lhs: Matrix, rhs: Matrix) -> Matrix {
+    public static func * (lhs: Matrix, rhs: Matrix) -> Matrix {
         return Matrix(
             m00: lhs.m00 * rhs.m00 + lhs.m10 * rhs.m01 + lhs.m20 * rhs.m02,
             m01: lhs.m01 * rhs.m00 + lhs.m11 * rhs.m01 + lhs.m21 * rhs.m02,
@@ -66,7 +74,7 @@ internal struct Matrix: Equatable, Sendable {
     }
 
     @inline(__always)
-    static func * (lhs: Matrix, rhs: Point) -> Point {
+    public static func * (lhs: Matrix, rhs: Point) -> Point {
         return Point(
             x: lhs.m00 * rhs.x + lhs.m10 * rhs.y + lhs.m20,
             y: lhs.m01 * rhs.x + lhs.m11 * rhs.y + lhs.m21

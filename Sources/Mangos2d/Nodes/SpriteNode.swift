@@ -7,17 +7,35 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     /// which means that the sprite is centered on its position.
     public var anchorPoint: Point = Point(x: 0.5, y: 0.5)
 
-    private let texture: Texture
+    /// The texture used to draw the sprite.
+    public var texture: Texture?
+
+    /// The sprite’s color.
+    public var color: Color
 
     /// The dimensions of the sprite, in points.
-    public var size: Size {
-        return texture.size()
-    }
+    public var size: Size
 
-    public init(texture: Texture) {
+    /// Initializes a textured sprite in color using an existing texture object.
+    /// - Parameters:
+    ///     - texture: A texture to apply to the sprite.
+    ///     - color: The color for the new sprite.
+    ///     - size: The size for the new sprite.
+    public init(texture: Texture?, color: Color, size: Size) {
         self.texture = texture
+        self.color = color
+        self.size = size
     }
 
+    /// Initializes a textured sprite using an existing texture object.
+    /// - Note: The size property of the sprite is set to the dimensions of the texture. The color property is set to
+    /// white with an alpha of one (1.0, 1.0, 1.0, 1.0).
+    public convenience init(texture: Texture?) {
+        let size = texture.map { $0.frame?.size ?? $0.size() } ?? .zero
+        self.init(texture: texture, color: .white, size: size)
+    }
+
+    /// Initialized a textured sprite by loading its texture from the texture or texture atlas cache.
     public convenience init(imagePath: String) {
         let cache = TextureCache.shared
         let texture = cache.texture(forKey: imagePath) ?? cache.addTexture(atPath: imagePath)
@@ -25,28 +43,38 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     }
 
     public func render<R: Renderer>(with renderer: R) {
+        guard let texture else { return }
         let transform = texture.transform.map { self.worldTransform * $0 } ?? self.worldTransform
-        let frame = texture.frame()
-        var sourceRect = frame.sdlRect
+        let sourceRect = texture.frame?.sdlRect
 
         let targetRect = Rect(
-            x: -anchorPoint.x * frame.width,
-            y: -anchorPoint.y * frame.height,
-            width: frame.width,
-            height: frame.height
+            x: -anchorPoint.x * size.width,
+            y: -anchorPoint.y * size.height,
+            width: size.width,
+            height: size.height
         )
 
         var targetTopLeft = (transform * targetRect.topLeft).sdlPoint
         var targetTopRight = (transform * targetRect.topRight).sdlPoint
         var targetBottomLeft = (transform * targetRect.bottomLeft).sdlPoint
 
-        renderer.setDrawColor(.white)
-        renderer.renderTexture(
-            texture.texture(with: renderer),
-            sourceRect: &sourceRect,
-            targetTopLeft: &targetTopLeft,
-            targetTopRight: &targetTopRight,
-            targetBottomLeft: &targetBottomLeft
-        )
+        withOptionalPointer(sourceRect) { sourceRect in
+            renderer.renderTexture(
+                texture.texture(with: renderer),
+                sourceRect: sourceRect,
+                targetTopLeft: &targetTopLeft,
+                targetTopRight: &targetTopRight,
+                targetBottomLeft: &targetBottomLeft
+            )
+        }
+    }
+}
+
+@inline(__always)
+internal func withOptionalPointer<T>(_ value: T?, callback: (UnsafePointer<T>?) -> Void) {
+    if var value {
+        callback(&value)
+    } else {
+        callback(nil)
     }
 }

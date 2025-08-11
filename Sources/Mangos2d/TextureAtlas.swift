@@ -6,7 +6,7 @@ let imageScale = 1.0
 
 public final class TextureAtlas {
     private let texture: Texture
-    private let textures: [String : Texture]
+    private let textures: [String: Texture]
 
     public init(path: String) {
         let data = sdl.loadFile(at: path)
@@ -19,7 +19,7 @@ public final class TextureAtlas {
         textures = definition.frames.mapValues { frame in
             let scaledTrimmedWidth = frame.frame.w / imageScale
             let scaledTrimmedHeight = frame.frame.h / imageScale
-            let rect = Rect(
+            let textureFrame = Rect(
                 origin: Point(
                     x: frame.frame.x / imageScale,
                     y: frame.frame.y / imageScale
@@ -30,33 +30,34 @@ public final class TextureAtlas {
                 )
             )
 
-            let transform: Matrix
+            var transform: Matrix? = nil
             if frame.rotated || frame.trimmed {
-                // let scaledOffsetX = frame.spriteSourceSize.w / imageScale
-                // let scaledOffsetY = frame.spriteSourceSize.h / imageScale
-                transform = .identity
-//                transform = love.math.newTransform(
-//                    scaledOffsetX,
-//                    scaledOffsetY,
-//                    isRotated and -math.pi / 2 or 0,
-//                    1,
-//                    1,
-//                    (isRotated and scaledTrimmedHeight or 0),
-//                    0
-//                )
-            } else {
-                transform = .identity
+                 let scaledOffsetX = frame.spriteSourceSize.w / imageScale
+                 let scaledOffsetY = frame.spriteSourceSize.h / imageScale
+                transform = Matrix(
+                    translation: Point(x: scaledOffsetX, y: scaledOffsetY),
+                    rotation: frame.rotated ? -Double.pi * 2 : 0,
+                    scale: .identity,
+                    offset: Point(x: frame.rotated ? scaledTrimmedHeight : 0, y: 0)
+                )
             }
 
-            return Texture(texture: texture, rect: rect, transform: transform)
+            return Texture(texture: texture, frame: textureFrame, transform: transform)
         }
     }
 }
 
 public extension TextureAtlas {
-//    func textureNamed(_ name: String) -> Texture {
-//
-//    }
+    var textureNames: [String] {
+        return Array(textures.keys)
+    }
+
+    func textureNamed(_ name: String) -> Texture {
+        guard let texture = textures[name] else {
+            preconditionFailure("No texture named \(name)")
+        }
+        return texture
+    }
 
     func preload() {
         texture.preload()

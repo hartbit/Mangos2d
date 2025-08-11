@@ -44,12 +44,12 @@ internal class SDLRenderer: Renderer {
     }
 
     func setDrawColor(_ color: Color) {
-        try! sdlCall(SDL_SetRenderDrawColor(
+        try! sdlCall(SDL_SetRenderDrawColorFloat(
             renderer,
-            toByte(color.red),
-            toByte(color.green),
-            toByte(color.blue),
-            toByte(color.alpha)
+            Float(color.red),
+            Float(color.green),
+            Float(color.blue),
+            Float(color.alpha)
         ))
     }
     
@@ -81,9 +81,4 @@ internal class SDLRenderer: Renderer {
             targetBottomLeft
         )
     }
-}
-
-@inline(__always)
-fileprivate func toByte(_ component: Double) -> UInt8 {
-    return UInt8(min(max(component * 255, 0), 255))
 }

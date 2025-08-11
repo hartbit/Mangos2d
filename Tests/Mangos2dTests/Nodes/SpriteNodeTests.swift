@@ -109,7 +109,6 @@ struct SpriteNodeTests {
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).setDrawColor(.value(.white)).called(1)
             verify(mockRenderer).renderTexture(
                 .value(mockTexture),
                 sourceRect: .any,
