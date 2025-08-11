@@ -15,12 +15,15 @@ public final class Texture {
     /// only a portion of a texture, use the init(texture:frame:transform:) method to create a new texture.
     public let frame: Rect?
 
-    /// Gets the transformation matrix to apply to the texture before it is rendered.
-    /// - Note: The default value is `nil` and corresponds to no transformation. You cannot set this value directly; to
-    /// apply a transformation to a texture, use the init(texture:frame:transform:) method to create a new texture.
-    public let transform: Matrix?
+    /// Gets the intended rendering size for the texture.
+    /// - Note: The default value is `nil` and uses the texture's actual size. For atlas textures, this represents
+    /// the original sprite size before packing. You cannot set this value directly; to specify a target size,
+    /// use the init(texture:frame:transform:targetSize:) method to create a new texture.
+    public let targetSize: Size?
 
     private var state: State
+    private let rotated: Bool
+    private let trimOffset: Point
 
     /// Create a new texture object from an image file stored in the assets.
     /// - Parameter path: The path to the image file.
@@ -29,7 +32,9 @@ public final class Texture {
     public init(path: String) {
         self.state = .pending(path: path)
         self.frame = nil
-        self.transform = nil
+        self.targetSize = nil
+        self.rotated = false
+        self.trimOffset = .zero
     }
 
     /// Creates a new texture from a sub-rectangle of an existing texture and/or by applying a transformation to an
@@ -38,12 +43,33 @@ public final class Texture {
     ///     - texture: The texture to create the new texture from.
     ///     - frame: A rectangle in pixels that specifies the portion of the texture to use, or `nil` to use the whole
     ///     texture.
-    ///     - transform: The transformation matrix to apply to the texture before rendering it, or `nil` to apply no
-    ///     transformation.
-    public init(texture: Texture, frame: Rect?, transform: Matrix?) {
+    ///     - targetSize: The intended rendering size for the texture, or `nil` to use the texture's actual size.
+    public init(texture: Texture, frame: Rect?, targetSize: Size? = nil, rotated: Bool, trimOffset: Point) {
         self.state = .reference(other: texture)
         self.frame = frame
-        self.transform = transform
+        self.targetSize = targetSize
+        self.rotated = rotated
+        self.trimOffset = trimOffset
+    }
+
+    func getTransform(size: Size) -> Matrix? {
+        let frameSize = frame?.size ?? self.size()
+        let targetSize = self.targetSize ?? self.size()
+        let scale = Scale(x: size.width / targetSize.width, y: size.height / targetSize.height)
+        return Matrix(
+            translation: rotated ?
+                Point(
+                    x: (frameSize.height - size.width) / 2 + trimOffset.x,
+                    y: (frameSize.width - size.height) / 2 + trimOffset.y,
+                ) :
+                Point(
+                    x: ((scale.x * frameSize.width) - size.width) / 2 + (scale.x * trimOffset.x),
+                    y: ((scale.x * frameSize.height) - size.height) / 2 + (scale.x * trimOffset.y),
+                ),
+            rotation: rotated ? Double.pi / 2 : 0,
+            scale: rotated ? Scale(x: scale.y, y: scale.x) : scale,
+            offset: .zero
+        )
     }
 
     deinit {

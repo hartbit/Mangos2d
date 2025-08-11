@@ -19,6 +19,14 @@
 ///
 /// // Add a texture with a custom key
 /// TextureCache.shared.addTexture(myTexture, forKey: "custom_key")
+///
+/// // Add all frames from a texture atlas
+/// let atlas = TextureCache.shared.addTexturesFromAtlas(atPath: "sprites.json", withKeyPrefix: "player")
+/// // Now you can create sprites using atlas frame names:
+/// let sprite = SpriteNode(imagePath: "player.idle")
+///
+/// // Remove all atlas textures when done
+/// TextureCache.shared.removeTexturesFromAtlas(atlas, withKeyPrefix: "player")
 /// ```
 @MainActor
 public final class TextureCache {
@@ -91,6 +99,57 @@ public extension TextureCache {
     /// in the application.
     func removeAllTextures() {
         textures.removeAll()
+    }
+
+    /// Adds all textures from a texture atlas to the cache.
+    ///
+    /// Each frame from the atlas is registered in the cache using its frame name as the key.
+    /// If a prefix is provided, the key format will be "prefix.frameName", otherwise
+    /// just "frameName" is used. This allows multiple atlases to coexist without
+    /// naming conflicts.
+    ///
+    /// - Parameters:
+    ///   - atlas: The texture atlas containing frames to add
+    ///   - prefix: Optional prefix to prepend to frame names to prevent collisions
+    func addTexturesFromAtlas(_ atlas: TextureAtlas, withKeyPrefix prefix: String? = nil) {
+        for frameName in atlas.textureNames {
+            let cacheKey = prefix.map { "\($0).\(frameName)" } ?? frameName
+            let texture = atlas.textureNamed(frameName)
+            addTexture(texture, forKey: cacheKey)
+        }
+    }
+
+    /// Creates a texture atlas from a file path and adds all its textures to the cache.
+    ///
+    /// This is a convenience method that loads a texture atlas from the specified path
+    /// and immediately adds all its frames to the cache using the frame names as keys.
+    /// If a prefix is provided, it will be prepended to all frame names.
+    ///
+    /// - Parameters:
+    ///   - path: The file path to the texture atlas definition
+    ///   - prefix: Optional prefix to prepend to frame names to prevent collisions
+    /// - Returns: The newly created texture atlas
+    @discardableResult
+    func addTexturesFromAtlas(atPath path: String, withKeyPrefix prefix: String? = nil) -> TextureAtlas {
+        let atlas = TextureAtlas(path: path)
+        addTexturesFromAtlas(atlas, withKeyPrefix: prefix)
+        return atlas
+    }
+
+    /// Removes all textures from a texture atlas from the cache.
+    ///
+    /// This method removes all frame textures that were previously added from the specified
+    /// atlas using the same key prefix. If no prefix was used when adding the atlas,
+    /// pass nil for the prefix parameter.
+    ///
+    /// - Parameters:
+    ///   - atlas: The texture atlas whose frames should be removed from the cache
+    ///   - prefix: The same prefix that was used when adding the atlas textures, or nil if no prefix was used
+    func removeTexturesFromAtlas(_ atlas: TextureAtlas, withKeyPrefix prefix: String? = nil) {
+        for frameName in atlas.textureNames {
+            let cacheKey = prefix.map { "\($0).\(frameName)" } ?? frameName
+            removeTexture(forKey: cacheKey)
+        }
     }
 }
 

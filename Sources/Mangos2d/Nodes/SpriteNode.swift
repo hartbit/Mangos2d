@@ -49,7 +49,7 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     /// - Note: The size property of the sprite is set to the dimensions of the texture. The color property is set to
     /// white with an alpha of one (1.0, 1.0, 1.0, 1.0).
     public convenience init(texture: Texture?) {
-        let size = texture.map { $0.frame?.size ?? $0.size() } ?? .zero
+        let size = texture.map { $0.targetSize ?? $0.frame?.size ?? $0.size() } ?? .zero
         self.init(texture: texture, color: .white, size: size)
     }
 
@@ -67,17 +67,35 @@ open class SpriteNode: Node, @MainActor DrawableNode {
             let textureSize = texture.size()
             sourceRect = texture.frame?.sdlRect ?? SDL_FRect(x: 0, y: 0, w: Float(textureSize.width), h: Float(textureSize.height))
 
-            let targetRect = Rect(
-                x: -anchorPoint.x * size.width,
-                y: -anchorPoint.y * size.height,
-                width: size.width,
-                height: size.height
+            // Start with a center-origin rectangle for texture transformations.
+            let centerRect = Rect(
+                x: -(texture.frame?.width ?? textureSize.width) / 2,
+                y: -(texture.frame?.height ?? textureSize.height) / 2,
+                width: texture.frame?.width ?? textureSize.width,
+                height: texture.frame?.height ?? textureSize.height
             )
+            var targetTopLeft = centerRect.topLeft
+            var targetTopRight = centerRect.topRight
+            var targetBottomLeft = centerRect.bottomLeft
+            
+            // Apply texture transform first (if any).
+            if let textureTransform = texture.getTransform(size: size) {
+                targetTopLeft = textureTransform * targetTopLeft
+                targetTopRight = textureTransform * targetTopRight
+                targetBottomLeft = textureTransform * targetBottomLeft
+            }
+            
+            // Offset based on anchorPoint.
+            let anchorOffset = Point(x: (0.5 - anchorPoint.x) * size.width, y: (0.5 - anchorPoint.y) * size.height)
+            targetTopLeft += anchorOffset
+            targetTopRight += anchorOffset
+            targetBottomLeft += anchorOffset
+            
+            // Then apply world transformation.
+            targetRectTopLeft = (worldTransform * targetTopLeft).sdlPoint
+            targetRectTopRight = (worldTransform * targetTopRight).sdlPoint
+            targetRectBottomLeft = (worldTransform * targetBottomLeft).sdlPoint
 
-            let transform = texture.transform.map { self.worldTransform * $0 } ?? self.worldTransform
-            targetRectTopLeft = (transform * targetRect.topLeft).sdlPoint
-            targetRectTopRight = (transform * targetRect.topRight).sdlPoint
-            targetRectBottomLeft = (transform * targetRect.bottomLeft).sdlPoint
             areRectsDirty = false
         }
 

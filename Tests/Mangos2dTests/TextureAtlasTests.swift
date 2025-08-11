@@ -166,7 +166,7 @@ private let validAtlasData = """
                 "frame": {"x": 0, "y": 0, "w": 32, "h": 32},
                 "rotated": false,
                 "trimmed": false,
-                "spriteSourceSize": {"w": 32, "h": 32}
+                "spriteSourceSize": {"x": 0, "y": 0, "w": 32, "h": 32}
             }
         }
     }

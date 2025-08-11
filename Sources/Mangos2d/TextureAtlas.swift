@@ -2,8 +2,6 @@ import Foundation
 import SDL
 import System
 
-let imageScale = 1.0
-
 public final class TextureAtlas {
     private let texture: Texture
     private let textures: [String: Texture]
@@ -17,32 +15,24 @@ public final class TextureAtlas {
         let texture = Texture(path: imagePath)
         self.texture = texture
         textures = definition.frames.mapValues { frame in
-            let scaledTrimmedWidth = frame.frame.w / imageScale
-            let scaledTrimmedHeight = frame.frame.h / imageScale
+            let scaledTrimmedWidth = frame.frame.w
+            let scaledTrimmedHeight = frame.frame.h
             let textureFrame = Rect(
                 origin: Point(
-                    x: frame.frame.x / imageScale,
-                    y: frame.frame.y / imageScale
+                    x: frame.frame.x,
+                    y: frame.frame.y
                 ),
                 size: Size(
+                    // The width and height in the Texture Packer JSON format are the un-rotated size, so to get the
+                    // frame of the rotated sprite in the texture, we need to flip them when rotated.
                     width: frame.rotated ? scaledTrimmedHeight : scaledTrimmedWidth,
                     height: frame.rotated ? scaledTrimmedWidth : scaledTrimmedHeight
                 )
             )
 
-            var transform: Matrix? = nil
-            if frame.rotated || frame.trimmed {
-                 let scaledOffsetX = frame.spriteSourceSize.w / imageScale
-                 let scaledOffsetY = frame.spriteSourceSize.h / imageScale
-                transform = Matrix(
-                    translation: Point(x: scaledOffsetX, y: scaledOffsetY),
-                    rotation: frame.rotated ? -Double.pi * 2 : 0,
-                    scale: .identity,
-                    offset: Point(x: frame.rotated ? scaledTrimmedHeight : 0, y: 0)
-                )
-            }
-
-            return Texture(texture: texture, frame: textureFrame, transform: transform)
+            let targetSize = Size(width: frame.sourceSize.w, height: frame.sourceSize.h)
+            let trimOffset = Point(x: frame.spriteSourceSize.x, y: frame.spriteSourceSize.y)
+            return Texture(texture: texture, frame: textureFrame, targetSize: targetSize, rotated: frame.rotated, trimOffset: trimOffset)
         }
     }
 }
@@ -93,7 +83,7 @@ fileprivate struct AtlasFrame: Codable {
     let frame: AtlasRect
     let rotated: Bool
     let trimmed: Bool
-    let spriteSourceSize: AtlasSize
+    let spriteSourceSize: AtlasRect
 }
 
 fileprivate struct AtlasRect: Codable {
