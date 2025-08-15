@@ -52,26 +52,6 @@ public final class Texture {
         self.trimOffset = trimOffset
     }
 
-    func getTransform(size: Size) -> Matrix? {
-        let frameSize = frame?.size ?? self.size()
-        let targetSize = self.targetSize ?? self.size()
-        let scale = Scale(x: size.width / targetSize.width, y: size.height / targetSize.height)
-        return Matrix(
-            translation: rotated ?
-                Point(
-                    x: (frameSize.height - size.width) / 2 + trimOffset.x,
-                    y: (frameSize.width - size.height) / 2 + trimOffset.y,
-                ) :
-                Point(
-                    x: ((scale.x * frameSize.width) - size.width) / 2 + (scale.x * trimOffset.x),
-                    y: ((scale.x * frameSize.height) - size.height) / 2 + (scale.x * trimOffset.y),
-                ),
-            rotation: rotated ? Double.pi / 2 : 0,
-            scale: rotated ? Scale(x: scale.y, y: scale.x) : scale,
-            offset: .zero
-        )
-    }
-
     deinit {
         switch state {
         case .pending, .reference:
@@ -131,6 +111,23 @@ internal extension Texture {
         case .reference(other: let other):
             return other.sdlTexture(with: renderer)
         }
+    }
+
+    func getTransform(size: Size, anchorPoint: Point) -> Matrix {
+        let targetSize = self.targetSize ?? self.size()
+        let scale = Scale(x: size.width / targetSize.width, y: size.height / targetSize.height)
+        let rotation = rotated ? Double.pi / 2 : 0
+        let frameSize = frame?.size ?? self.size()
+        let rotatedFrameSize = rotated ? Size(width: frameSize.height, height: frameSize.width) : frameSize
+        let translation = Point(
+            x: (rotatedFrameSize.width - targetSize.width) / 2 + trimOffset.x,
+            y: (rotatedFrameSize.height - targetSize.height) / 2 + trimOffset.y,
+        )
+        let anchorOffset = Point(x: (0.5 - anchorPoint.x) * size.width, y: (0.5 - anchorPoint.y) * size.height)
+        return Matrix(translation: anchorOffset, rotation: 0, scale: .identity, offset: .zero) *
+            Matrix(translation: .zero, rotation: 0, scale: scale, offset: .zero) *
+            Matrix(translation: translation, rotation: 0, scale: .identity, offset: .zero) *
+            Matrix(translation: .zero, rotation: rotation, scale: .identity, offset: .zero)
     }
 }
 

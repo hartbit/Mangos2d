@@ -78,18 +78,11 @@ open class SpriteNode: Node, @MainActor DrawableNode {
             var targetTopRight = centerRect.topRight
             var targetBottomLeft = centerRect.bottomLeft
             
-            // Apply texture transform first (if any).
-            if let textureTransform = texture.getTransform(size: size) {
-                targetTopLeft = textureTransform * targetTopLeft
-                targetTopRight = textureTransform * targetTopRight
-                targetBottomLeft = textureTransform * targetBottomLeft
-            }
-            
-            // Offset based on anchorPoint.
-            let anchorOffset = Point(x: (0.5 - anchorPoint.x) * size.width, y: (0.5 - anchorPoint.y) * size.height)
-            targetTopLeft += anchorOffset
-            targetTopRight += anchorOffset
-            targetBottomLeft += anchorOffset
+            // Apply texture transform first.
+            let textureTransform = texture.getTransform(size: size, anchorPoint: anchorPoint)
+            targetTopLeft = textureTransform * targetTopLeft
+            targetTopRight = textureTransform * targetTopRight
+            targetBottomLeft = textureTransform * targetBottomLeft
             
             // Then apply world transformation.
             targetRectTopLeft = (worldTransform * targetTopLeft).sdlPoint

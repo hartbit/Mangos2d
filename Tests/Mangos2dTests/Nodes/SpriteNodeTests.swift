@@ -714,7 +714,7 @@ struct SpriteNodeTests {
                 frame: Rect(x: 100, y: 200, width: 32, height: 48), // Rotated and trimmed size
                 targetSize: Size(width: 64, height: 48), // Original sprite size
                 rotated: true,
-                spriteSourceSize: Rect(x: 8, y: 8, width: 48, height: 32) // Trimmed area position
+                spriteSourceSize: Rect(x: 2, y: 10, width: 48, height: 32) // Trimmed area position
             )
             let sprite = SpriteNode(texture: atlasTexture)
             sprite.position = Point(x: 300, y: 400)
@@ -731,9 +731,9 @@ struct SpriteNodeTests {
             // Source should match the rotated and trimmed frame rectangle in atlas
             #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 32, h: 48)) ?? false)
             // Target should account for both rotation and trimming transformations combined
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 276, y: 416)) ?? false)    
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 276, y: 384)) ?? false)   
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 324, y: 416)) ?? false) 
+            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 270, y: 418)) ?? false)
+            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 270, y: 386)) ?? false)
+            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 318, y: 418)) ?? false) 
         }
     }
 }
