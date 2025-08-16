@@ -72,16 +72,16 @@ struct SpriteNodeTests {
         }
 
         @Test
-        func findsAtlasFrame() throws {
+        func findsSpriteSheetFrame() throws {
             let mockSDL = MockSDL()
             given(mockSDL).destroy(surface: .any).willReturn()
             given(mockSDL).destroy(texture: .any).willReturn()
 
             sdl = mockSDL
             let cache = TextureCache.shared
-            let atlas = createMockAtlasForSpriteTests(frameNames: ["player_idle"])
+            let spriteSheet = createMockSpriteSheetForSpriteTests(frameNames: ["player_idle"])
 
-            cache.addTexturesFromAtlas(atlas)
+            cache.addTexturesFromSpriteSheet(spriteSheet)
 
             let sprite = SpriteNode(imagePath: "player_idle")
 
@@ -90,16 +90,16 @@ struct SpriteNodeTests {
         }
 
         @Test
-        func findsPrefixedAtlasFrame() throws {
+        func findsPrefixedSpriteSheetFrame() throws {
             let mockSDL = MockSDL()
             given(mockSDL).destroy(surface: .any).willReturn()
             given(mockSDL).destroy(texture: .any).willReturn()
 
             sdl = mockSDL
             let cache = TextureCache.shared
-            let atlas = createMockAtlasForSpriteTests(frameNames: ["walk_01", "walk_02"])
+            let spriteSheet = createMockSpriteSheetForSpriteTests(frameNames: ["walk_01", "walk_02"])
 
-            cache.addTexturesFromAtlas(atlas, withKeyPrefix: "character")
+            cache.addTexturesFromSpriteSheet(spriteSheet, withKeyPrefix: "character")
 
             let sprite = SpriteNode(imagePath: "character.walk_01")
 
@@ -484,7 +484,7 @@ struct SpriteNodeTests {
     }
 
     @MainActor
-    class AtlasTransformationRenderTests {
+    class SpriteSheetTransformationRenderTests {
         let mockRenderer: MockRenderer
         let mockTexture: UnsafeMutablePointer<SDL_Texture>
         let baseTexture: Texture
@@ -495,7 +495,7 @@ struct SpriteNodeTests {
 
         init() {
             let mockSDL = MockSDL()
-            let mockSurface = createMockSurface(width: 512, height: 512) // Atlas texture
+            let mockSurface = createMockSurface(width: 512, height: 512) // SpriteSheet texture
             given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
             given(mockSDL).destroy(surface: .any).willReturn()
             given(mockSDL).destroy(texture: .any).willReturn()
@@ -503,7 +503,7 @@ struct SpriteNodeTests {
 
             mockRenderer = MockRenderer()
             mockTexture = createMockTexture(width: 512, height: 512)
-            baseTexture = Texture(path: "atlas.png")
+            baseTexture = Texture(path: "spriteSheet.png")
 
             given(mockRenderer).createTexture(from: .any).willReturn(mockTexture)
             given(mockRenderer).setTextureColor(.any, color: .any).willReturn()
@@ -521,15 +521,15 @@ struct SpriteNodeTests {
 
         @Test
         func rendersUnrotatedUntrimmedFrame() async throws {
-            // Simple atlas frame extraction - no transformations
+            // Simple spriteSheet frame extraction - no transformations
             let spriteFrame = SpriteFrame(
                 frame: Rect(x: 100, y: 200, width: 64, height: 48),
                 originalSize: Size(width: 64, height: 48),
                 rotated: false,
                 topLeftTrim: .zero
             )
-            let atlasTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
-            let sprite = SpriteNode(texture: atlasTexture)
+            let spriteSheetTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
+            let sprite = SpriteNode(texture: spriteSheetTexture)
             sprite.position = Point(x: 300, y: 400)
 
             sprite.render(with: mockRenderer)
@@ -541,7 +541,7 @@ struct SpriteNodeTests {
                 targetTopRight: .any,
                 targetBottomLeft: .any
             ).called(1)
-            // Source should match the frame rectangle in atlas
+            // Source should match the frame rectangle in spriteSheet
             #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 64, h: 48)) ?? false)
             // Target should be positioned based on sprite size with no transformations
             #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 268, y: 376)) ?? false)    // 300-32, 400-24
@@ -551,15 +551,15 @@ struct SpriteNodeTests {
 
         @Test
         func rendersUnrotatedUntrimmedFrameWithCustomSize() async throws {
-            // Simple atlas frame extraction - no transformations
+            // Simple spriteSheet frame extraction - no transformations
             let spriteFrame = SpriteFrame(
                 frame: Rect(x: 100, y: 200, width: 64, height: 48),
                 originalSize: Size(width: 64, height: 48),
                 rotated: false,
                 topLeftTrim: .zero
             )
-            let atlasTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
-            let sprite = SpriteNode(texture: atlasTexture)
+            let spriteSheetTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
+            let sprite = SpriteNode(texture: spriteSheetTexture)
             sprite.position = Point(x: 300, y: 400)
             sprite.size = Size(width: 128, height: 200)
 
@@ -572,7 +572,7 @@ struct SpriteNodeTests {
                 targetTopRight: .any,
                 targetBottomLeft: .any
             ).called(1)
-            // Source should match the frame rectangle in atlas
+            // Source should match the frame rectangle in spriteSheet
             #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 64, h: 48)) ?? false)
             // Target should be positioned based on sprite size with no transformations
             #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 236, y: 300)) ?? false)    // 300-64, 400-100
@@ -582,15 +582,15 @@ struct SpriteNodeTests {
 
         @Test
         func rendersRotatedUntrimmedFrame() async throws {
-            // Atlas frame rotated 90 degrees but not trimmed
+            // SpriteSheet frame rotated 90 degrees but not trimmed
             let spriteFrame = SpriteFrame(
                 frame: Rect(x: 100, y: 200, width: 48, height: 64), // Frame is rotated (width/height swapped)
                 originalSize: Size(width: 64, height: 48), // Original sprite size
                 rotated: true,
                 topLeftTrim: .zero
             )
-            let atlasTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
-            let sprite = SpriteNode(texture: atlasTexture)
+            let spriteSheetTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
+            let sprite = SpriteNode(texture: spriteSheetTexture)
             sprite.position = Point(x: 300, y: 400)
 
             sprite.render(with: mockRenderer)
@@ -602,7 +602,7 @@ struct SpriteNodeTests {
                 targetTopRight: .any,
                 targetBottomLeft: .any
             ).called(1)
-            // Source should match the rotated frame rectangle in atlas
+            // Source should match the rotated frame rectangle in spriteSheet
             #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 48, h: 64)) ?? false)
             // Target should account for 90-degree rotation transformation
             #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 268, y: 424)) ?? false)    // 300-32, 400+24
@@ -612,15 +612,15 @@ struct SpriteNodeTests {
 
         @Test
         func rendersRotatedUntrimmedFrameWithCustomSize() async throws {
-            // Atlas frame rotated 90 degrees but not trimmed
+            // SpriteSheet frame rotated 90 degrees but not trimmed
             let spriteFrame = SpriteFrame(
                 frame: Rect(x: 100, y: 200, width: 48, height: 64), // Frame is rotated (width/height swapped)
                 originalSize: Size(width: 64, height: 48), // Original sprite size
                 rotated: true,
                 topLeftTrim: .zero
             )
-            let atlasTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
-            let sprite = SpriteNode(texture: atlasTexture)
+            let spriteSheetTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
+            let sprite = SpriteNode(texture: spriteSheetTexture)
             sprite.position = Point(x: 300, y: 400)
             sprite.size = Size(width: 128, height: 200)
 
@@ -633,7 +633,7 @@ struct SpriteNodeTests {
                 targetTopRight: .any,
                 targetBottomLeft: .any
             ).called(1)
-            // Source should match the rotated frame rectangle in atlas
+            // Source should match the rotated frame rectangle in spriteSheet
             #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 48, h: 64)) ?? false)
             // Target should account for 90-degree rotation transformation
             #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 236, y: 500)) ?? false)    // 300-64, 400+100
@@ -643,15 +643,15 @@ struct SpriteNodeTests {
 
         @Test  
         func rendersUnrotatedTrimmedFrame() async throws {
-            // Atlas frame with trimming but no rotation
+            // SpriteSheet frame with trimming but no rotation
             let spriteFrame = SpriteFrame(
                 frame: Rect(x: 100, y: 200, width: 48, height: 32), // Trimmed size
                 originalSize: Size(width: 64, height: 48), // Original sprite size
                 rotated: false,
                 topLeftTrim: Point(x: 2, y: 10) // Trimmed area position
             )
-            let atlasTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
-            let sprite = SpriteNode(texture: atlasTexture)
+            let spriteSheetTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
+            let sprite = SpriteNode(texture: spriteSheetTexture)
             sprite.position = Point(x: 300, y: 400)
 
             sprite.render(with: mockRenderer)
@@ -663,7 +663,7 @@ struct SpriteNodeTests {
                 targetTopRight: .any,
                 targetBottomLeft: .any
             ).called(1)
-            // Source should match the trimmed frame rectangle in atlas
+            // Source should match the trimmed frame rectangle in spriteSheet
             #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 48, h: 32)) ?? false)
             // Target should account for trimming translation offset
             #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 270, y: 386)) ?? false)    // 300-32+2, 400-24+10
@@ -673,15 +673,15 @@ struct SpriteNodeTests {
 
         @Test
         func rendersUnrotatedTrimmedFrameWithCustomSize() async throws {
-            // Atlas frame with trimming but no rotation
+            // SpriteSheet frame with trimming but no rotation
             let spriteFrame = SpriteFrame(
                 frame: Rect(x: 100, y: 200, width: 48, height: 32), // Trimmed size
                 originalSize: Size(width: 64, height: 48), // Original sprite size
                 rotated: false,
                 topLeftTrim: Point(x: 2, y: 10) // Trimmed area position
             )
-            let atlasTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
-            let sprite = SpriteNode(texture: atlasTexture)
+            let spriteSheetTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
+            let sprite = SpriteNode(texture: spriteSheetTexture)
             sprite.position = Point(x: 300, y: 400)
             sprite.size = Size(width: 128, height: 192)
 
@@ -694,7 +694,7 @@ struct SpriteNodeTests {
                 targetTopRight: .any,
                 targetBottomLeft: .any
             ).called(1)
-            // Source should match the trimmed frame rectangle in atlas
+            // Source should match the trimmed frame rectangle in spriteSheet
             #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 48, h: 32)) ?? false)
             // Target should account for trimming translation offset
             #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 240, y: 344)) ?? false)    // 300-64+4, 400-96+40
@@ -703,16 +703,16 @@ struct SpriteNodeTests {
         }
 
         @Test
-        func rendersRotatedAndTrimmedAtlasSprite() async throws {
-            // Atlas frame with both rotation and trimming
+        func rendersRotatedAndTrimmedSpriteSheetSprite() async throws {
+            // SpriteSheet frame with both rotation and trimming
             let spriteFrame = SpriteFrame(
                 frame: Rect(x: 100, y: 200, width: 32, height: 48), // Rotated and trimmed size
                 originalSize: Size(width: 64, height: 48), // Original sprite size
                 rotated: true,
                 topLeftTrim: Point(x: 2, y: 10) // Trimmed area position
             )
-            let atlasTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
-            let sprite = SpriteNode(texture: atlasTexture)
+            let spriteSheetTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
+            let sprite = SpriteNode(texture: spriteSheetTexture)
             sprite.position = Point(x: 300, y: 400)
 
             sprite.render(with: mockRenderer)
@@ -724,7 +724,7 @@ struct SpriteNodeTests {
                 targetTopRight: .any,
                 targetBottomLeft: .any
             ).called(1)
-            // Source should match the rotated and trimmed frame rectangle in atlas
+            // Source should match the rotated and trimmed frame rectangle in spriteSheet
             #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 32, h: 48)) ?? false)
             // Target should account for both rotation and trimming transformations combined
             #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 270, y: 418)) ?? false)
@@ -734,11 +734,11 @@ struct SpriteNodeTests {
     }
 }
 
-private func createMockAtlasForSpriteTests(frameNames: [String]) -> TextureAtlas {
-    // Create mock atlas data and load it through the regular TextureAtlas init
+private func createMockSpriteSheetForSpriteTests(frameNames: [String]) -> SpriteSheet {
+    // Create mock spriteSheet data and load it through the regular SpriteSheet init
     let mockSDL = sdl as! MockSDL
-    given(mockSDL).loadFile(at: .value("sprite_atlas.json")).willReturn(createMockAtlasData(frameNames: frameNames, imageName: "sprite_atlas.png", originalSize: (width: 40, height: 42)))
-    given(mockSDL).loadImage(at: .value("sprite_atlas.png")).willReturn(createMockSurface(width: 512, height: 512))
+    given(mockSDL).loadFile(at: .value("sprite_spriteSheet.json")).willReturn(createMockSpriteSheetData(frameNames: frameNames, imageName: "sprite_spriteSheet.png", originalSize: (width: 40, height: 42)))
+    given(mockSDL).loadImage(at: .value("sprite_spriteSheet.png")).willReturn(createMockSurface(width: 512, height: 512))
     
-    return TextureAtlas(path: "sprite_atlas.json")
+    return SpriteSheet(path: "sprite_spriteSheet.json")
 }

@@ -101,52 +101,52 @@ public extension TextureCache {
         textures.removeAll()
     }
 
-    /// Adds all textures from a texture atlas to the cache.
+    /// Adds all textures from a sprite sheet to the cache.
     ///
-    /// Each frame from the atlas is registered in the cache using its frame name as the key.
+    /// Each frame from the sprite sheet is registered in the cache using its frame name as the key.
     /// If a prefix is provided, the key format will be "prefix.frameName", otherwise
-    /// just "frameName" is used. This allows multiple atlases to coexist without
+    /// just "frameName" is used. This allows multiple sprite sheets to coexist without
     /// naming conflicts.
     ///
     /// - Parameters:
-    ///   - atlas: The texture atlas containing frames to add
+    ///   - spriteSheet: The sprite sheet containing frames to add
     ///   - prefix: Optional prefix to prepend to frame names to prevent collisions
-    func addTexturesFromAtlas(_ atlas: TextureAtlas, withKeyPrefix prefix: String? = nil) {
-        for frameName in atlas.textureNames {
+    func addTexturesFromSpriteSheet(_ spriteSheet: SpriteSheet, withKeyPrefix prefix: String? = nil) {
+        for frameName in spriteSheet.textureNames {
             let cacheKey = prefix.map { "\($0).\(frameName)" } ?? frameName
-            let texture = atlas.textureNamed(frameName)
+            let texture = spriteSheet.textureNamed(frameName)
             addTexture(texture, forKey: cacheKey)
         }
     }
 
-    /// Creates a texture atlas from a file path and adds all its textures to the cache.
+    /// Creates a sprite sheet from a file path and adds all its textures to the cache.
     ///
-    /// This is a convenience method that loads a texture atlas from the specified path
+    /// This is a convenience method that loads a sprite sheet from the specified path
     /// and immediately adds all its frames to the cache using the frame names as keys.
     /// If a prefix is provided, it will be prepended to all frame names.
     ///
     /// - Parameters:
-    ///   - path: The file path to the texture atlas definition
+    ///   - path: The file path to the sprite sheet definition
     ///   - prefix: Optional prefix to prepend to frame names to prevent collisions
-    /// - Returns: The newly created texture atlas
+    /// - Returns: The newly created sprite sheet
     @discardableResult
-    func addTexturesFromAtlas(atPath path: String, withKeyPrefix prefix: String? = nil) -> TextureAtlas {
-        let atlas = TextureAtlas(path: path)
-        addTexturesFromAtlas(atlas, withKeyPrefix: prefix)
-        return atlas
+    func addTexturesFromSpriteSheet(atPath path: String, withKeyPrefix prefix: String? = nil) -> SpriteSheet {
+        let spriteSheet = SpriteSheet(path: path)
+        addTexturesFromSpriteSheet(spriteSheet, withKeyPrefix: prefix)
+        return spriteSheet
     }
 
-    /// Removes all textures from a texture atlas from the cache.
+    /// Removes all textures from a sprite sheet from the cache.
     ///
     /// This method removes all frame textures that were previously added from the specified
-    /// atlas using the same key prefix. If no prefix was used when adding the atlas,
+    /// sprite sheet using the same key prefix. If no prefix was used when adding the sprite sheet,
     /// pass nil for the prefix parameter.
     ///
     /// - Parameters:
-    ///   - atlas: The texture atlas whose frames should be removed from the cache
-    ///   - prefix: The same prefix that was used when adding the atlas textures, or nil if no prefix was used
-    func removeTexturesFromAtlas(_ atlas: TextureAtlas, withKeyPrefix prefix: String? = nil) {
-        for frameName in atlas.textureNames {
+    ///   - spriteSheet: The sprite sheet whose frames should be removed from the cache
+    ///   - prefix: The same prefix that was used when adding the sprite sheet textures, or nil if no prefix was used
+    func removeTexturesFromSpriteSheet(_ spriteSheet: SpriteSheet, withKeyPrefix prefix: String? = nil) {
+        for frameName in spriteSheet.textureNames {
             let cacheKey = prefix.map { "\($0).\(frameName)" } ?? frameName
             removeTexture(forKey: cacheKey)
         }

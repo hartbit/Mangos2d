@@ -178,16 +178,16 @@ struct TextureCacheTests {
     @MainActor
     struct AtlasIntegrationTests {
         @Test
-        func addTexturesFromAtlasRegistersAllFrames() throws {
+        func addTexturesFromSpriteSheetRegistersAllFrames() throws {
             let mockSDL = MockSDL()
             given(mockSDL).destroy(surface: .any).willReturn()
             given(mockSDL).destroy(texture: .any).willReturn()
             
             sdl = mockSDL
             let cache = TextureCache.shared
-            let atlas = createMockAtlas(frameNames: ["frame1", "frame2", "frame3"])
+            let spriteSheet = createMockSpriteSheet(frameNames: ["frame1", "frame2", "frame3"])
             
-            cache.addTexturesFromAtlas(atlas)
+            cache.addTexturesFromSpriteSheet(spriteSheet)
             
             #expect(cache.texture(forKey: "frame1") != nil)
             #expect(cache.texture(forKey: "frame2") != nil) 
@@ -195,16 +195,16 @@ struct TextureCacheTests {
         }
         
         @Test
-        func addTexturesFromAtlasWithPrefixUsesPrefixedKeys() throws {
+        func addTexturesFromSpriteSheetWithPrefixUsesPrefixedKeys() throws {
             let mockSDL = MockSDL()
             given(mockSDL).destroy(surface: .any).willReturn()
             given(mockSDL).destroy(texture: .any).willReturn()
             
             sdl = mockSDL
             let cache = TextureCache.shared
-            let atlas = createMockAtlas(frameNames: ["sword", "shield"])
+            let spriteSheet = createMockSpriteSheet(frameNames: ["sword", "shield"])
             
-            cache.addTexturesFromAtlas(atlas, withKeyPrefix: "weapons")
+            cache.addTexturesFromSpriteSheet(spriteSheet, withKeyPrefix: "weapons")
             
             #expect(cache.texture(forKey: "weapons.sword") != nil)
             #expect(cache.texture(forKey: "weapons.shield") != nil)
@@ -213,32 +213,32 @@ struct TextureCacheTests {
         }
         
         @Test
-        func addTexturesFromAtlasWithoutPrefixUsesFrameNamesDirectly() throws {
+        func addTexturesFromSpriteSheetWithoutPrefixUsesFrameNamesDirectly() throws {
             let mockSDL = MockSDL()
             given(mockSDL).destroy(surface: .any).willReturn()
             given(mockSDL).destroy(texture: .any).willReturn()
             
             sdl = mockSDL
             let cache = TextureCache.shared
-            let atlas = createMockAtlas(frameNames: ["player", "enemy"])
+            let spriteSheet = createMockSpriteSheet(frameNames: ["player", "enemy"])
             
-            cache.addTexturesFromAtlas(atlas, withKeyPrefix: nil)
+            cache.addTexturesFromSpriteSheet(spriteSheet, withKeyPrefix: nil)
             
             #expect(cache.texture(forKey: "player") != nil)
             #expect(cache.texture(forKey: "enemy") != nil)
         }
         
         @Test
-        func addTexturesFromAtlasUsesWeakReferences() throws {
+        func addTexturesFromSpriteSheetUsesWeakReferences() throws {
             let mockSDL = MockSDL()
             given(mockSDL).destroy(surface: .any).willReturn()
             given(mockSDL).destroy(texture: .any).willReturn()
             
             sdl = mockSDL
             let cache = TextureCache.shared
-            let atlas = createMockAtlas(frameNames: ["weak_test"])
+            let spriteSheet = createMockSpriteSheet(frameNames: ["weak_test"])
             
-            cache.addTexturesFromAtlas(atlas)
+            cache.addTexturesFromSpriteSheet(spriteSheet)
             
             // Get reference to texture
             var texture = cache.texture(forKey: "weak_test")
@@ -247,51 +247,51 @@ struct TextureCacheTests {
             // Release strong reference
             texture = nil
             
-            // Since we're using a mock atlas that keeps strong references,
+            // Since we're using a mock spriteSheet that keeps strong references,
             // the texture should still be available through the weak reference
             // This tests that the cache properly uses weak references
             #expect(cache.texture(forKey: "weak_test") != nil)
         }
         
         @Test
-        func addTexturesFromAtlasFilePathLoadsAndRegistersAtlas() throws {
+        func addTexturesFromSpriteSheetFilePathLoadsAndRegistersAtlas() throws {
             let mockSDL = MockSDL()
             given(mockSDL).destroy(surface: .any).willReturn()
             given(mockSDL).destroy(texture: .any).willReturn()
             
-            // Mock file loading for atlas
-            given(mockSDL).loadFile(at: .value("test_atlas.json")).willReturn(createMockAtlasData(frameNames: ["sprite1", "sprite2"], imageName: "test_atlas.png"))
-            given(mockSDL).loadImage(at: .value("test_atlas.png")).willReturn(createMockSurface(width: 512, height: 512))
+            // Mock file loading for spriteSheet
+            given(mockSDL).loadFile(at: .value("test_spriteSheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["sprite1", "sprite2"], imageName: "test_spriteSheet.png"))
+            given(mockSDL).loadImage(at: .value("test_spriteSheet.png")).willReturn(createMockSurface(width: 512, height: 512))
             
             sdl = mockSDL
             let cache = TextureCache.shared
             
-            let atlas = cache.addTexturesFromAtlas(atPath: "test_atlas.json")
+            let spriteSheet = cache.addTexturesFromSpriteSheet(atPath: "test_spriteSheet.json")
             
-            #expect(atlas.textureNames.contains("sprite1"))
-            #expect(atlas.textureNames.contains("sprite2"))
+            #expect(spriteSheet.textureNames.contains("sprite1"))
+            #expect(spriteSheet.textureNames.contains("sprite2"))
             #expect(cache.texture(forKey: "sprite1") != nil)
             #expect(cache.texture(forKey: "sprite2") != nil)
         }
         
         @Test
-        func addTexturesFromAtlasFilePathWithPrefixUsesPrefixedKeys() throws {
+        func addTexturesFromSpriteSheetFilePathWithPrefixUsesPrefixedKeys() throws {
             let mockSDL = MockSDL()
             given(mockSDL).destroy(surface: .any).willReturn()
             given(mockSDL).destroy(texture: .any).willReturn()
             
-            // Mock file loading for atlas - use "animations.png" as the image name
-            given(mockSDL).loadFile(at: .value("animations.json")).willReturn(createMockAtlasData(frameNames: ["walk1", "walk2"], imageName: "animations.png"))
+            // Mock file loading for spriteSheet - use "animations.png" as the image name
+            given(mockSDL).loadFile(at: .value("animations.json")).willReturn(createMockSpriteSheetData(frameNames: ["walk1", "walk2"], imageName: "animations.png"))
             given(mockSDL).loadImage(at: .value("animations.png")).willReturn(createMockSurface(width: 512, height: 512))
             
             sdl = mockSDL
             let cache = TextureCache.shared
             
-            let atlas = cache.addTexturesFromAtlas(atPath: "animations.json", withKeyPrefix: "player")
+            let spriteSheet = cache.addTexturesFromSpriteSheet(atPath: "animations.json", withKeyPrefix: "player")
             
-            // Debug: Check what frame names are in the atlas
-            #expect(atlas.textureNames.contains("walk1"))
-            #expect(atlas.textureNames.contains("walk2"))
+            // Debug: Check what frame names are in the spriteSheet
+            #expect(spriteSheet.textureNames.contains("walk1"))
+            #expect(spriteSheet.textureNames.contains("walk2"))
             
             #expect(cache.texture(forKey: "player.walk1") != nil)
             #expect(cache.texture(forKey: "player.walk2") != nil)
@@ -307,11 +307,11 @@ struct TextureCacheTests {
             
             sdl = mockSDL
             let cache = TextureCache.shared
-            let atlas1 = createMockAtlas(frameNames: ["idle", "walk"])
-            let atlas2 = createMockAtlas(frameNames: ["idle", "walk"])
+            let spriteSheet1 = createMockSpriteSheet(frameNames: ["idle", "walk"])
+            let spriteSheet2 = createMockSpriteSheet(frameNames: ["idle", "walk"])
             
-            cache.addTexturesFromAtlas(atlas1, withKeyPrefix: "player")
-            cache.addTexturesFromAtlas(atlas2, withKeyPrefix: "enemy")
+            cache.addTexturesFromSpriteSheet(spriteSheet1, withKeyPrefix: "player")
+            cache.addTexturesFromSpriteSheet(spriteSheet2, withKeyPrefix: "enemy")
             
             let playerIdle = cache.texture(forKey: "player.idle")
             let enemyIdle = cache.texture(forKey: "enemy.idle")
@@ -334,54 +334,54 @@ struct TextureCacheTests {
             
             sdl = mockSDL
             let cache = TextureCache.shared
-            let emptyAtlas = createMockAtlas(frameNames: [])
+            let emptyAtlas = createMockSpriteSheet(frameNames: [])
             
-            cache.addTexturesFromAtlas(emptyAtlas, withKeyPrefix: "empty")
+            cache.addTexturesFromSpriteSheet(emptyAtlas, withKeyPrefix: "empty")
             
             // Should not have added any textures
             #expect(cache.texture(forKey: "empty.anything") == nil)
         }
         
         @Test
-        func removeTexturesFromAtlasRemovesAllFrames() throws {
+        func removeTexturesFromSpriteSheetRemovesAllFrames() throws {
             let mockSDL = MockSDL()
             given(mockSDL).destroy(surface: .any).willReturn()
             given(mockSDL).destroy(texture: .any).willReturn()
             
             sdl = mockSDL
             let cache = TextureCache.shared
-            let atlas = createMockAtlas(frameNames: ["frame1", "frame2", "frame3"])
+            let spriteSheet = createMockSpriteSheet(frameNames: ["frame1", "frame2", "frame3"])
             
-            // Add atlas frames
-            cache.addTexturesFromAtlas(atlas)
+            // Add spriteSheet frames
+            cache.addTexturesFromSpriteSheet(spriteSheet)
             #expect(cache.texture(forKey: "frame1") != nil)
             #expect(cache.texture(forKey: "frame2") != nil)
             #expect(cache.texture(forKey: "frame3") != nil)
             
-            // Remove atlas frames
-            cache.removeTexturesFromAtlas(atlas)
+            // Remove spriteSheet frames
+            cache.removeTexturesFromSpriteSheet(spriteSheet)
             #expect(cache.texture(forKey: "frame1") == nil)
             #expect(cache.texture(forKey: "frame2") == nil)
             #expect(cache.texture(forKey: "frame3") == nil)
         }
         
         @Test
-        func removeTexturesFromAtlasWithPrefixRemovesPrefixedFrames() throws {
+        func removeTexturesFromSpriteSheetWithPrefixRemovesPrefixedFrames() throws {
             let mockSDL = MockSDL()
             given(mockSDL).destroy(surface: .any).willReturn()
             given(mockSDL).destroy(texture: .any).willReturn()
             
             sdl = mockSDL
             let cache = TextureCache.shared
-            let atlas = createMockAtlas(frameNames: ["idle", "run"])
+            let spriteSheet = createMockSpriteSheet(frameNames: ["idle", "run"])
             
-            // Add atlas frames with prefix
-            cache.addTexturesFromAtlas(atlas, withKeyPrefix: "player")
+            // Add spriteSheet frames with prefix
+            cache.addTexturesFromSpriteSheet(spriteSheet, withKeyPrefix: "player")
             #expect(cache.texture(forKey: "player.idle") != nil)
             #expect(cache.texture(forKey: "player.run") != nil)
             
-            // Remove atlas frames with same prefix
-            cache.removeTexturesFromAtlas(atlas, withKeyPrefix: "player")
+            // Remove spriteSheet frames with same prefix
+            cache.removeTexturesFromSpriteSheet(spriteSheet, withKeyPrefix: "player")
             #expect(cache.texture(forKey: "player.idle") == nil)
             #expect(cache.texture(forKey: "player.run") == nil)
             
@@ -391,46 +391,46 @@ struct TextureCacheTests {
         }
         
         @Test
-        func removeTexturesFromAtlasDoesNotAffectOtherTextures() throws {
+        func removeTexturesFromSpriteSheetDoesNotAffectOtherTextures() throws {
             let mockSDL = MockSDL()
             given(mockSDL).destroy(surface: .any).willReturn()
             given(mockSDL).destroy(texture: .any).willReturn()
             
             sdl = mockSDL
             let cache = TextureCache.shared
-            let atlas = createMockAtlas(frameNames: ["atlas_frame"])
+            let spriteSheet = createMockSpriteSheet(frameNames: ["spriteSheet_frame"])
             
-            // Add individual texture and atlas frame
+            // Add individual texture and spriteSheet frame
             let individualTexture = cache.addTexture(atPath: "individual.png")
-            cache.addTexturesFromAtlas(atlas)
+            cache.addTexturesFromSpriteSheet(spriteSheet)
             
             #expect(cache.texture(forKey: "individual.png") != nil)
-            #expect(cache.texture(forKey: "atlas_frame") != nil)
+            #expect(cache.texture(forKey: "spriteSheet_frame") != nil)
             
-            // Remove atlas frames
-            cache.removeTexturesFromAtlas(atlas)
+            // Remove spriteSheet frames
+            cache.removeTexturesFromSpriteSheet(spriteSheet)
             
-            // Individual texture should remain, atlas frame should be removed
+            // Individual texture should remain, spriteSheet frame should be removed
             #expect(cache.texture(forKey: "individual.png") === individualTexture)
-            #expect(cache.texture(forKey: "atlas_frame") == nil)
+            #expect(cache.texture(forKey: "spriteSheet_frame") == nil)
         }
         
         @Test
-        func removeTexturesFromAtlasWithWrongPrefixDoesNotRemoveTextures() throws {
+        func removeTexturesFromSpriteSheetWithWrongPrefixDoesNotRemoveTextures() throws {
             let mockSDL = MockSDL()
             given(mockSDL).destroy(surface: .any).willReturn()
             given(mockSDL).destroy(texture: .any).willReturn()
             
             sdl = mockSDL
             let cache = TextureCache.shared
-            let atlas = createMockAtlas(frameNames: ["test_frame"])
+            let spriteSheet = createMockSpriteSheet(frameNames: ["test_frame"])
             
-            // Add atlas frames with one prefix
-            cache.addTexturesFromAtlas(atlas, withKeyPrefix: "correct")
+            // Add spriteSheet frames with one prefix
+            cache.addTexturesFromSpriteSheet(spriteSheet, withKeyPrefix: "correct")
             #expect(cache.texture(forKey: "correct.test_frame") != nil)
             
             // Try to remove with different prefix
-            cache.removeTexturesFromAtlas(atlas, withKeyPrefix: "wrong")
+            cache.removeTexturesFromSpriteSheet(spriteSheet, withKeyPrefix: "wrong")
             
             // Texture should still be there
             #expect(cache.texture(forKey: "correct.test_frame") != nil)
@@ -444,20 +444,20 @@ struct TextureCacheTests {
             
             sdl = mockSDL
             let cache = TextureCache.shared
-            let atlas1 = createMockAtlasWithPath(frameNames: ["walk", "run"], atlasPath: "player_atlas.json", imagePath: "player_atlas.png")
-            let atlas2 = createMockAtlasWithPath(frameNames: ["idle", "jump"], atlasPath: "enemy_atlas.json", imagePath: "enemy_atlas.png")
+            let spriteSheet1 = createMockSpriteSheetWithPath(frameNames: ["walk", "run"], spriteSheetPath: "player_spriteSheet.json", imagePath: "player_spriteSheet.png")
+            let spriteSheet2 = createMockSpriteSheetWithPath(frameNames: ["idle", "jump"], spriteSheetPath: "enemy_spriteSheet.json", imagePath: "enemy_spriteSheet.png")
             
-            // Add both atlases with different prefixes
-            cache.addTexturesFromAtlas(atlas1, withKeyPrefix: "player")
-            cache.addTexturesFromAtlas(atlas2, withKeyPrefix: "enemy")
+            // Add both spriteSheetes with different prefixes
+            cache.addTexturesFromSpriteSheet(spriteSheet1, withKeyPrefix: "player")
+            cache.addTexturesFromSpriteSheet(spriteSheet2, withKeyPrefix: "enemy")
             
             #expect(cache.texture(forKey: "player.walk") != nil)
             #expect(cache.texture(forKey: "player.run") != nil)
             #expect(cache.texture(forKey: "enemy.idle") != nil)
             #expect(cache.texture(forKey: "enemy.jump") != nil)
             
-            // Remove only player atlas
-            cache.removeTexturesFromAtlas(atlas1, withKeyPrefix: "player")
+            // Remove only player spriteSheet
+            cache.removeTexturesFromSpriteSheet(spriteSheet1, withKeyPrefix: "player")
             
             // Player frames should be removed, enemy frames should remain
             #expect(cache.texture(forKey: "player.walk") == nil)
@@ -474,11 +474,11 @@ struct TextureCacheTests {
             
             sdl = mockSDL
             let cache = TextureCache.shared
-            let emptyAtlas = createMockAtlas(frameNames: [])
+            let emptyAtlas = createMockSpriteSheet(frameNames: [])
             let individualTexture = cache.addTexture(atPath: "keep.png")
             
-            // Remove from empty atlas should not affect anything
-            cache.removeTexturesFromAtlas(emptyAtlas, withKeyPrefix: "prefix")
+            // Remove from empty spriteSheet should not affect anything
+            cache.removeTexturesFromSpriteSheet(emptyAtlas, withKeyPrefix: "prefix")
             
             #expect(cache.texture(forKey: "keep.png") === individualTexture)
         }
@@ -550,16 +550,16 @@ struct TextureCacheTests {
 }
 
 // MARK: - Mock Helpers for Atlas Testing
-private func createMockAtlas(frameNames: [String]) -> TextureAtlas {
-    return createMockAtlasWithPath(frameNames: frameNames, atlasPath: "mock_atlas.json", imagePath: "mock_atlas.png")
+private func createMockSpriteSheet(frameNames: [String]) -> SpriteSheet {
+    return createMockSpriteSheetWithPath(frameNames: frameNames, spriteSheetPath: "mock_spriteSheet.json", imagePath: "mock_spriteSheet.png")
 }
 
-private func createMockAtlasWithPath(frameNames: [String], atlasPath: String, imagePath: String) -> TextureAtlas {
-    // Create mock atlas data and load it through the regular TextureAtlas init
+private func createMockSpriteSheetWithPath(frameNames: [String], spriteSheetPath: String, imagePath: String) -> SpriteSheet {
+    // Create mock spriteSheet data and load it through the regular SpriteSheet init
     let mockSDL = sdl as! MockSDL
-    given(mockSDL).loadFile(at: .value(atlasPath)).willReturn(createMockAtlasData(frameNames: frameNames, imageName: imagePath))
+    given(mockSDL).loadFile(at: .value(spriteSheetPath)).willReturn(createMockSpriteSheetData(frameNames: frameNames, imageName: imagePath))
     given(mockSDL).loadImage(at: .value(imagePath)).willReturn(createMockSurface(width: 512, height: 512))
     
-    return TextureAtlas(path: atlasPath)
+    return SpriteSheet(path: spriteSheetPath)
 }
 

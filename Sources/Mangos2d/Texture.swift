@@ -57,7 +57,6 @@ public final class Texture {
 public extension Texture {
     /// Returns the size of the texture.
     /// - Note: If the texture is not yet loaded into memory, this call will load it.
-    /// - Note: The applied texture might be smaller than this when coming from a TextureAtlas.
     func size() -> Size {
         switch state {
         case .pending:
@@ -146,8 +145,4 @@ private extension Texture {
         let texture = renderer.createTexture(from: surface)
         state = .ready(texture: texture)
     }
-}
-
-public struct TextureNotFoundError: Error, Equatable {
-    let path: String
 }

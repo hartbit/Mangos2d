@@ -2,7 +2,7 @@ import Foundation
 import SDL
 import System
 
-public final class TextureAtlas {
+public final class SpriteSheet {
     private let texture: Texture
     private let textures: [String: Texture]
 
@@ -25,7 +25,7 @@ public final class TextureAtlas {
     }
 }
 
-public extension TextureAtlas {
+public extension SpriteSheet {
     var textureNames: [String] {
         return Array(textures.keys)
     }
@@ -40,17 +40,6 @@ public extension TextureAtlas {
     func preload() {
         texture.preload()
     }
-}
-
-public struct TextureAtlasNotFoundError: Error, Equatable {
-    let path: String
-}
-
-public struct TextureAtlasDecodingError: Error {
-    let decodingError: Error
-}
-
-public struct TextureAtlasInvalidFormatError: Error {
 }
 
 fileprivate let decoder = JSONDecoder()

@@ -67,9 +67,9 @@ extension SDL_FPoint {
     }
 }
 
-// MARK: - Texture Atlas Test Helpers
+// MARK: - Sprite Sheet Test Helpers
 
-func createMockAtlasData(
+func createMockSpriteSheetData(
     frameNames: [String],
     imageName: String = "test-atlas.png",
     frameSize: (width: Int, height: Int) = (32, 32),
@@ -89,7 +89,7 @@ func createMockAtlasData(
         ]
     }
     
-    let atlasDefinition: [String: Any] = [
+    let spriteSheetDefinition: [String: Any] = [
         "version": 1,
         "metadata": [
             "image": imageName,
@@ -99,5 +99,5 @@ func createMockAtlasData(
         "sprites": sprites
     ]
     
-    return try! JSONSerialization.data(withJSONObject: atlasDefinition, options: [])
+    return try! JSONSerialization.data(withJSONObject: spriteSheetDefinition, options: [])
 }

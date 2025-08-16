@@ -4,7 +4,7 @@ import SDL
 import Mockable
 @testable import Mangos2d
 
-struct TextureAtlasTests {
+struct SpriteSheetTests {
     struct InitializationTests {
         @Test
         func failsWhenJSONIsInvalid() async throws {
@@ -15,7 +15,7 @@ struct TextureAtlasTests {
                 given(mockSDL).loadFile(at: .any).willReturn(invalidJSON.data(using: .utf8)!)
                 sdl = mockSDL
 
-                _ = TextureAtlas(path: "/test/invalid.json")
+                _ = SpriteSheet(path: "/test/invalid.json")
             }
         }
         
@@ -38,17 +38,17 @@ struct TextureAtlasTests {
                 given(mockSDL).loadFile(at: .any).willReturn(invalidData)
                 sdl = mockSDL
 
-                _ = TextureAtlas(path: "/test/invalid.json")
+                _ = SpriteSheet(path: "/test/invalid.json")
             }
         }
 
         @Test
         func initializesWithValidAtlasFile() throws {
             let mockSDL = MockSDL()
-            given(mockSDL).loadFile(at: .any).willReturn(createMockAtlasData(frameNames: ["some-frame"], imageName: "test-atlas.png"))
+            given(mockSDL).loadFile(at: .any).willReturn(createMockSpriteSheetData(frameNames: ["some-frame"], imageName: "test-atlas.png"))
             sdl = mockSDL
 
-            let _ = TextureAtlas(path: "/test/atlas.json")
+            let _ = SpriteSheet(path: "/test/atlas.json")
 
             verify(mockSDL).loadFile(at: .value("/test/atlas.json")).called(1)
         }
@@ -57,12 +57,12 @@ struct TextureAtlasTests {
         func constructsCorrectImagePath() throws {
             let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 100, height: 100)
-            given(mockSDL).loadFile(at: .any).willReturn(createMockAtlasData(frameNames: [], imageName: "sprites.png"))
+            given(mockSDL).loadFile(at: .any).willReturn(createMockSpriteSheetData(frameNames: [], imageName: "sprites.png"))
             given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
             given(mockSDL).destroy(surface: .any).willReturn()
             sdl = mockSDL
 
-            let atlas = TextureAtlas(path: "path/to/atlas.json")
+            let atlas = SpriteSheet(path: "path/to/atlas.json")
             atlas.preload()
 
             // Verify the image was loaded from the correct relative path
@@ -72,13 +72,13 @@ struct TextureAtlasTests {
         @Test
         func handlesImagePathInSubdirectory() throws {
             let mockSDL = MockSDL()
-            given(mockSDL).loadFile(at: .any).willReturn(createMockAtlasData(frameNames: [], imageName: "images/game-atlas.png"))
+            given(mockSDL).loadFile(at: .any).willReturn(createMockSpriteSheetData(frameNames: [], imageName: "images/game-atlas.png"))
             let mockSurface = createMockSurface(width: 200, height: 200)
             given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
             given(mockSDL).destroy(surface: .any).willReturn()
             sdl = mockSDL
 
-            let atlas = TextureAtlas(path: "assets/atlas.json")
+            let atlas = SpriteSheet(path: "assets/atlas.json")
             atlas.preload()
 
             verify(mockSDL).loadImage(at: .value("assets/images/game-atlas.png")).called(1)
@@ -90,7 +90,7 @@ struct TextureAtlasTests {
             let mockSurface = createMockSurface(width: 512, height: 512)
             
             // Create atlas data with a rotated frame that has 48x64 dimensions in the atlas
-            let atlasData = createMockAtlasData(
+            let atlasData = createMockSpriteSheetData(
                 frameNames: ["rotated_sprite"],
                 imageName: "atlas.png",
                 frameSize: (width: 48, height: 64), // Frame dimensions as stored in atlas
@@ -103,7 +103,7 @@ struct TextureAtlasTests {
             given(mockSDL).destroy(surface: .any).willReturn()
             sdl = mockSDL
 
-            let atlas = TextureAtlas(path: "/test/atlas.json")
+            let atlas = SpriteSheet(path: "/test/atlas.json")
             let texture = atlas.textureNamed("rotated_sprite")
             
             // The frame should maintain the original dimensions from the atlas definition (48x64)
@@ -120,12 +120,12 @@ struct TextureAtlasTests {
         func preloadCanBeCalledMultipleTimes() throws {
             let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 300, height: 300)
-            given(mockSDL).loadFile(at: .any).willReturn(createMockAtlasData(frameNames: ["some-frame"], imageName: "test-atlas.png"))
+            given(mockSDL).loadFile(at: .any).willReturn(createMockSpriteSheetData(frameNames: ["some-frame"], imageName: "test-atlas.png"))
             given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
             given(mockSDL).destroy(surface: .any).willReturn()
             sdl = mockSDL
 
-            let atlas = TextureAtlas(path: "/test/atlas.json")
+            let atlas = SpriteSheet(path: "/test/atlas.json")
             
             // Multiple preload calls should be safe
             atlas.preload()
