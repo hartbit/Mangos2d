@@ -520,7 +520,7 @@ extension Node {
     /// The world transform matrix of this node.
     internal var worldTransform: Matrix {
         if isWorldTransformDirty {
-            let localTransform = Matrix(translation: position, rotation: zRotation, scale: scale, offset: .zero)
+            let localTransform = Matrix(translation: position, rotation: zRotation, scale: scale)
             worldTransformCache = parent.map { $0.worldTransform * localTransform } ?? localTransform
             isWorldTransformDirty = false
         }

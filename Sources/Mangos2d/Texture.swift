@@ -101,29 +101,24 @@ internal extension Texture {
         }
     }
 
-    func getTransform(size: Size, anchorPoint: Point) -> Matrix {
-        let anchorOffset = Point(x: (0.5 - anchorPoint.x) * size.width, y: (0.5 - anchorPoint.y) * size.height)
-        let targetSize = spriteFrame?.originalSize ?? self.size()
-        let scale = Scale(x: size.width / targetSize.width, y: size.height / targetSize.height)
-        let transform = Matrix(translation: anchorOffset, rotation: 0, scale: .identity, offset: .zero) *
-            Matrix(translation: .zero, rotation: 0, scale: scale, offset: .zero)
+    func computeRenderGeometry(renderingSize: Size, anchorPoint: Point) -> (sourceRect: Rect, targetQuad: Quad) {
+        let textureSize = self.size()
+        let sourceSize = spriteFrame?.frame.size ?? textureSize
+        let targetSize = spriteFrame?.originalSize ?? textureSize
 
-        if let spriteFrame = self.spriteFrame {
-            // Atlas texture with sprite frame information
-            let targetSize = spriteFrame.originalSize
-            let rotation = spriteFrame.rotated ? Double.pi / 2 : 0
-            let frameSize = spriteFrame.frame.size
-            let rotatedFrameSize = spriteFrame.rotated ? Size(width: frameSize.height, height: frameSize.width) : frameSize
-            let translation = Point(
-                x: (rotatedFrameSize.width - targetSize.width) / 2 + spriteFrame.topLeftTrim.x,
-                y: (rotatedFrameSize.height - targetSize.height) / 2 + spriteFrame.topLeftTrim.y,
-            )
-            return transform *
-                Matrix(translation: translation, rotation: 0, scale: .identity, offset: .zero) *
-                Matrix(translation: .zero, rotation: rotation, scale: .identity, offset: .zero)
-        } else {
-            return transform
-        }
+        let sourceRect = spriteFrame?.frame ?? Rect(origin: .zero, size: textureSize)
+        let targetRect = Rect(x: -sourceSize.width / 2, y: -sourceSize.height / 2, width: sourceSize.width, height: sourceSize.height)
+
+        let textureTransform = computeTextureTransform(
+            sourceSize: sourceSize,
+            targetSize: targetSize,
+            renderingSize: renderingSize,
+            anchorPoint: anchorPoint
+        )
+
+        let targetQuad = textureTransform * targetRect
+
+        return (sourceRect: sourceRect, targetQuad: targetQuad)
     }
 }
 
@@ -144,5 +139,34 @@ private extension Texture {
 
         let texture = renderer.createTexture(from: surface)
         state = .ready(texture: texture)
+    }
+
+    func computeTextureTransform(
+        sourceSize: Size,
+        targetSize: Size,
+        renderingSize: Size,
+        anchorPoint: Point
+    ) -> Matrix {
+        let anchorOffset = Point(x: (0.5 - anchorPoint.x) * renderingSize.width, y: (0.5 - anchorPoint.y) * renderingSize.height)
+        let scale = Scale(x: renderingSize.width / targetSize.width, y: renderingSize.height / targetSize.height)
+        var trimOffset: Point = .zero
+        var rotation: Double = 0
+
+        if let spriteFrame = self.spriteFrame {
+            // Atlas texture with sprite frame information
+            rotation = spriteFrame.rotated ? Double.pi / 2 : 0
+            let rotatedSourceSize = spriteFrame.rotated ? Size(width: sourceSize.height, height: sourceSize.width) : sourceSize
+            trimOffset = Point(
+                x: (rotatedSourceSize.width - targetSize.width) / 2 + spriteFrame.topLeftTrim.x,
+                y: (rotatedSourceSize.height - targetSize.height) / 2 + spriteFrame.topLeftTrim.y,
+            )
+        }
+
+        return Matrix(
+            translation1: anchorOffset,
+            scale: scale,
+            translation2: trimOffset,
+            rotation: rotation
+        )
     }
 }

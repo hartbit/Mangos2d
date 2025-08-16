@@ -7,14 +7,14 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     /// which means that the sprite is centered on its position.
     public var anchorPoint: Point = Point(x: 0.5, y: 0.5) {
         didSet {
-            areRectsDirty = true
+            isRenderingGeometryDirty = true
         }
     }
 
     /// The texture used to draw the sprite.
     public var texture: Texture? {
         didSet {
-            areRectsDirty = true
+            isRenderingGeometryDirty = true
         }
     }
 
@@ -24,15 +24,15 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     /// The dimensions of the sprite, in points.
     public var size: Size {
         didSet {
-            areRectsDirty = true
+            isRenderingGeometryDirty = true
         }
     }
 
     private var sourceRect: SDL_FRect = SDL_FRect()
-    private var targetRectTopLeft: SDL_FPoint = SDL_FPoint()
-    private var targetRectTopRight: SDL_FPoint = SDL_FPoint()
-    private var targetRectBottomLeft: SDL_FPoint = SDL_FPoint()
-    private var areRectsDirty: Bool = true
+    private var targetTopLeft: SDL_FPoint = SDL_FPoint()
+    private var targetTopRight: SDL_FPoint = SDL_FPoint()
+    private var targetBottomLeft: SDL_FPoint = SDL_FPoint()
+    private var isRenderingGeometryDirty: Bool = true
 
     /// Initializes a textured sprite in color using an existing texture object.
     /// - Parameters:
@@ -63,33 +63,14 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     public func render<R: Renderer>(with renderer: R) {
         guard let texture else { return }
 
-        if areRectsDirty {
-            let textureSize = texture.size()
-            sourceRect = texture.frame?.sdlRect ?? SDL_FRect(x: 0, y: 0, w: Float(textureSize.width), h: Float(textureSize.height))
-
-            // Start with a center-origin rectangle for texture transformations.
-            let centerRect = Rect(
-                x: -(texture.frame?.width ?? textureSize.width) / 2,
-                y: -(texture.frame?.height ?? textureSize.height) / 2,
-                width: texture.frame?.width ?? textureSize.width,
-                height: texture.frame?.height ?? textureSize.height
-            )
-            var targetTopLeft = centerRect.topLeft
-            var targetTopRight = centerRect.topRight
-            var targetBottomLeft = centerRect.bottomLeft
-            
-            // Apply texture transform first.
-            let textureTransform = texture.getTransform(size: size, anchorPoint: anchorPoint)
-            targetTopLeft = textureTransform * targetTopLeft
-            targetTopRight = textureTransform * targetTopRight
-            targetBottomLeft = textureTransform * targetBottomLeft
-            
-            // Then apply world transformation.
-            targetRectTopLeft = (worldTransform * targetTopLeft).sdlPoint
-            targetRectTopRight = (worldTransform * targetTopRight).sdlPoint
-            targetRectBottomLeft = (worldTransform * targetBottomLeft).sdlPoint
-
-            areRectsDirty = false
+        if isRenderingGeometryDirty {
+            let geometry = texture.computeRenderGeometry(renderingSize: size, anchorPoint: anchorPoint)
+            sourceRect = geometry.sourceRect.sdlRect
+            let targetQuad = worldTransform * geometry.targetQuad
+            targetTopLeft = targetQuad.topLeft.sdlPoint
+            targetTopRight = targetQuad.topRight.sdlPoint
+            targetBottomLeft = targetQuad.bottomLeft.sdlPoint
+            isRenderingGeometryDirty = false
         }
 
         let sdlTexture = texture.sdlTexture(with: renderer)
@@ -98,14 +79,14 @@ open class SpriteNode: Node, @MainActor DrawableNode {
         renderer.renderTexture(
             sdlTexture,
             sourceRect: &sourceRect,
-            targetTopLeft: &targetRectTopLeft,
-            targetTopRight: &targetRectTopRight,
-            targetBottomLeft: &targetRectBottomLeft
+            targetTopLeft: &targetTopLeft,
+            targetTopRight: &targetTopRight,
+            targetBottomLeft: &targetBottomLeft
         )
     }
 
     internal override func setWorldTransformDirty() {
         super.setWorldTransformDirty()
-        areRectsDirty = true
+        isRenderingGeometryDirty = true
     }
 }

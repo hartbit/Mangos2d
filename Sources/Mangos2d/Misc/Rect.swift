@@ -78,5 +78,9 @@ internal extension Rect {
     var sdlRect: SDL_FRect {
         SDL_FRect(x: Float(origin.x), y: Float(origin.y), w: Float(size.width), h: Float(size.height))
     }
+
+    var quad: Quad {
+        Quad(topLeft: topLeft, topRight: topRight, bottomLeft: bottomLeft)
+    }
 }
 

@@ -43,8 +43,7 @@ struct MatrixTests {
             let matrix = Matrix(
                 translation: Point.zero,
                 rotation: 0.0,
-                scale: Scale.identity,
-                offset: .zero
+                scale: Scale.identity
             )
             
             #expect(matrix.m00.isApproximatelyEqual(to: 1.0))
@@ -63,8 +62,7 @@ struct MatrixTests {
             let matrix = Matrix(
                 translation: Point(x: 10.0, y: 20.0),
                 rotation: 0.0,
-                scale: Scale.identity,
-                offset: .zero
+                scale: Scale.identity
             )
             
             #expect(matrix.m00.isApproximatelyEqual(to: 1.0))
@@ -83,8 +81,7 @@ struct MatrixTests {
             let matrix = Matrix(
                 translation: Point.zero,
                 rotation: 0.0,
-                scale: Scale(x: 2.0, y: 3.0),
-                offset: .zero
+                scale: Scale(x: 2.0, y: 3.0)
             )
             
             #expect(matrix.m00.isApproximatelyEqual(to: 2.0))
@@ -103,8 +100,7 @@ struct MatrixTests {
             let matrix = Matrix(
                 translation: Point.zero,
                 rotation: .pi / 2,
-                scale: Scale.identity,
-                offset: .zero
+                scale: Scale.identity
             )
             
             #expect(matrix.m00.isApproximatelyEqual(to: 0.0, absoluteTolerance: 1e-15))
@@ -123,8 +119,7 @@ struct MatrixTests {
             let matrix = Matrix(
                 translation: Point.zero,
                 rotation: .pi,
-                scale: Scale.identity,
-                offset: .zero
+                scale: Scale.identity
             )
             
             #expect(matrix.m00.isApproximatelyEqual(to: -1.0))
@@ -139,32 +134,11 @@ struct MatrixTests {
         }
 
         @Test
-        func offsetOnly() {
-            let matrix = Matrix(
-                translation: Point.zero,
-                rotation: 0.0,
-                scale: .identity,
-                offset: Point(x: 5, y: 10)
-            )
-
-            #expect(matrix.m00.isApproximatelyEqual(to: 1.0))
-            #expect(matrix.m01.isApproximatelyEqual(to: 0.0))
-            #expect(matrix.m02.isApproximatelyEqual(to: 0.0))
-            #expect(matrix.m10.isApproximatelyEqual(to: 0.0))
-            #expect(matrix.m11.isApproximatelyEqual(to: 1.0))
-            #expect(matrix.m12.isApproximatelyEqual(to: 0.0))
-            #expect(matrix.m20.isApproximatelyEqual(to: -5.0))
-            #expect(matrix.m21.isApproximatelyEqual(to: -10.0))
-            #expect(matrix.m22.isApproximatelyEqual(to: 1.0))
-        }
-
-        @Test
         func combinedTransform() {
             let matrix = Matrix(
                 translation: Point(x: 5.0, y: 10.0),
                 rotation: .pi / 4,
-                scale: Scale(x: 2.0, y: 3.0),
-                offset: Point(x: 5, y: 10)
+                scale: Scale(x: 2.0, y: 3.0)
             )
             
             #expect(matrix.m00.isApproximatelyEqual(to: 1.4142135623730951))
@@ -173,8 +147,8 @@ struct MatrixTests {
             #expect(matrix.m10.isApproximatelyEqual(to: 2.1213203435596424))
             #expect(matrix.m11.isApproximatelyEqual(to: 2.121320343559643))
             #expect(matrix.m12.isApproximatelyEqual(to: 0.0))
-            #expect(matrix.m20.isApproximatelyEqual(to: -23.2842712474619))
-            #expect(matrix.m21.isApproximatelyEqual(to: -4.142135623730951))
+            #expect(matrix.m20.isApproximatelyEqual(to: 5.0))
+            #expect(matrix.m21.isApproximatelyEqual(to: 10.0))
             #expect(matrix.m22.isApproximatelyEqual(to: 1.0))
         }
     }
@@ -259,8 +233,7 @@ struct MatrixTests {
             let matrix = Matrix(
                 translation: Point(x: 10.0, y: 20.0),
                 rotation: 0.0,
-                scale: Scale.identity,
-                offset: .zero
+                scale: Scale.identity
             )
             
             let point = Point(x: 5.0, y: 8.0)
@@ -275,8 +248,7 @@ struct MatrixTests {
             let matrix = Matrix(
                 translation: Point.zero,
                 rotation: 0.0,
-                scale: Scale(x: 2.0, y: 3.0),
-                offset: .zero
+                scale: Scale(x: 2.0, y: 3.0)
             )
             
             let point = Point(x: 4.0, y: 6.0)
@@ -291,8 +263,7 @@ struct MatrixTests {
             let matrix = Matrix(
                 translation: Point.zero,
                 rotation: .pi / 2,
-                scale: Scale.identity,
-                offset: .zero
+                scale: Scale.identity
             )
             
             let point = Point(x: 1.0, y: 0.0)
@@ -307,8 +278,7 @@ struct MatrixTests {
             let matrix = Matrix(
                 translation: Point(x: 10.0, y: 20.0),
                 rotation: .pi / 4,
-                scale: Scale(x: 2.0, y: 1.0),
-                offset: .zero
+                scale: Scale(x: 2.0, y: 1.0)
             )
             
             let point = Point(x: 1.0, y: 1.0)
@@ -327,8 +297,7 @@ struct MatrixTests {
             let matrix = Matrix(
                 translation: Point(x: 5.0, y: 10.0),
                 rotation: .pi / 2,
-                scale: Scale(x: 2.0, y: 3.0),
-                offset: .zero
+                scale: Scale(x: 2.0, y: 3.0)
             )
             
             let result = matrix * Point.zero
