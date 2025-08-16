@@ -38,13 +38,13 @@ struct SpriteNodeTests {
             sdl = mockSDL
 
             let baseTexture = Texture(path: "test_sprite.png")
-            let textureWithTargetSize = Texture(
-                texture: baseTexture,
+            let spriteFrame = SpriteFrame(
                 frame: Rect(x: 0, y: 0, width: 32, height: 32),
-                targetSize: Size(width: 64, height: 48),
+                originalSize: Size(width: 64, height: 48),
                 rotated: false,
-                trimOffset: .zero
+                topLeftTrim: .zero
             )
+            let textureWithTargetSize = Texture(texture: baseTexture, spriteFrame: spriteFrame)
             let sprite = SpriteNode(texture: textureWithTargetSize)
 
             #expect(sprite.size.width.isApproximatelyEqual(to: 64))
@@ -519,29 +519,16 @@ struct SpriteNodeTests {
                 })
         }
 
-        func createAtlasTexture(
-            frame: Rect,
-            targetSize: Size,
-            rotated: Bool = false,
-            spriteSourceSize: Rect? = nil
-        ) -> Texture {
-            return Texture(
-                texture: baseTexture,
-                frame: frame,
-                targetSize: targetSize,
-                rotated: rotated,
-                trimOffset: spriteSourceSize?.origin ?? .zero
-            )
-        }
-
         @Test
         func rendersUnrotatedUntrimmedFrame() async throws {
             // Simple atlas frame extraction - no transformations
-            let atlasTexture = createAtlasTexture(
+            let spriteFrame = SpriteFrame(
                 frame: Rect(x: 100, y: 200, width: 64, height: 48),
-                targetSize: Size(width: 64, height: 48),
-                rotated: false
+                originalSize: Size(width: 64, height: 48),
+                rotated: false,
+                topLeftTrim: .zero
             )
+            let atlasTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
             let sprite = SpriteNode(texture: atlasTexture)
             sprite.position = Point(x: 300, y: 400)
 
@@ -565,11 +552,13 @@ struct SpriteNodeTests {
         @Test
         func rendersUnrotatedUntrimmedFrameWithCustomSize() async throws {
             // Simple atlas frame extraction - no transformations
-            let atlasTexture = createAtlasTexture(
+            let spriteFrame = SpriteFrame(
                 frame: Rect(x: 100, y: 200, width: 64, height: 48),
-                targetSize: Size(width: 64, height: 48),
-                rotated: false
+                originalSize: Size(width: 64, height: 48),
+                rotated: false,
+                topLeftTrim: .zero
             )
+            let atlasTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
             let sprite = SpriteNode(texture: atlasTexture)
             sprite.position = Point(x: 300, y: 400)
             sprite.size = Size(width: 128, height: 200)
@@ -594,11 +583,13 @@ struct SpriteNodeTests {
         @Test
         func rendersRotatedUntrimmedFrame() async throws {
             // Atlas frame rotated 90 degrees but not trimmed
-            let atlasTexture = createAtlasTexture(
+            let spriteFrame = SpriteFrame(
                 frame: Rect(x: 100, y: 200, width: 48, height: 64), // Frame is rotated (width/height swapped)
-                targetSize: Size(width: 64, height: 48), // Original sprite size
-                rotated: true
+                originalSize: Size(width: 64, height: 48), // Original sprite size
+                rotated: true,
+                topLeftTrim: .zero
             )
+            let atlasTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
             let sprite = SpriteNode(texture: atlasTexture)
             sprite.position = Point(x: 300, y: 400)
 
@@ -622,11 +613,13 @@ struct SpriteNodeTests {
         @Test
         func rendersRotatedUntrimmedFrameWithCustomSize() async throws {
             // Atlas frame rotated 90 degrees but not trimmed
-            let atlasTexture = createAtlasTexture(
+            let spriteFrame = SpriteFrame(
                 frame: Rect(x: 100, y: 200, width: 48, height: 64), // Frame is rotated (width/height swapped)
-                targetSize: Size(width: 64, height: 48), // Original sprite size
-                rotated: true
+                originalSize: Size(width: 64, height: 48), // Original sprite size
+                rotated: true,
+                topLeftTrim: .zero
             )
+            let atlasTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
             let sprite = SpriteNode(texture: atlasTexture)
             sprite.position = Point(x: 300, y: 400)
             sprite.size = Size(width: 128, height: 200)
@@ -651,12 +644,13 @@ struct SpriteNodeTests {
         @Test  
         func rendersUnrotatedTrimmedFrame() async throws {
             // Atlas frame with trimming but no rotation
-            let atlasTexture = createAtlasTexture(
+            let spriteFrame = SpriteFrame(
                 frame: Rect(x: 100, y: 200, width: 48, height: 32), // Trimmed size
-                targetSize: Size(width: 64, height: 48), // Original sprite size
+                originalSize: Size(width: 64, height: 48), // Original sprite size
                 rotated: false,
-                spriteSourceSize: Rect(x: 2, y: 10, width: 48, height: 32) // Trimmed area position
+                topLeftTrim: Point(x: 2, y: 10) // Trimmed area position
             )
+            let atlasTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
             let sprite = SpriteNode(texture: atlasTexture)
             sprite.position = Point(x: 300, y: 400)
 
@@ -680,12 +674,13 @@ struct SpriteNodeTests {
         @Test
         func rendersUnrotatedTrimmedFrameWithCustomSize() async throws {
             // Atlas frame with trimming but no rotation
-            let atlasTexture = createAtlasTexture(
+            let spriteFrame = SpriteFrame(
                 frame: Rect(x: 100, y: 200, width: 48, height: 32), // Trimmed size
-                targetSize: Size(width: 64, height: 48), // Original sprite size
+                originalSize: Size(width: 64, height: 48), // Original sprite size
                 rotated: false,
-                spriteSourceSize: Rect(x: 2, y: 10, width: 48, height: 32) // Trimmed area position
+                topLeftTrim: Point(x: 2, y: 10) // Trimmed area position
             )
+            let atlasTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
             let sprite = SpriteNode(texture: atlasTexture)
             sprite.position = Point(x: 300, y: 400)
             sprite.size = Size(width: 128, height: 192)
@@ -710,12 +705,13 @@ struct SpriteNodeTests {
         @Test
         func rendersRotatedAndTrimmedAtlasSprite() async throws {
             // Atlas frame with both rotation and trimming
-            let atlasTexture = createAtlasTexture(
+            let spriteFrame = SpriteFrame(
                 frame: Rect(x: 100, y: 200, width: 32, height: 48), // Rotated and trimmed size
-                targetSize: Size(width: 64, height: 48), // Original sprite size
+                originalSize: Size(width: 64, height: 48), // Original sprite size
                 rotated: true,
-                spriteSourceSize: Rect(x: 2, y: 10, width: 48, height: 32) // Trimmed area position
+                topLeftTrim: Point(x: 2, y: 10) // Trimmed area position
             )
+            let atlasTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
             let sprite = SpriteNode(texture: atlasTexture)
             sprite.position = Point(x: 300, y: 400)
 
@@ -737,7 +733,7 @@ struct SpriteNodeTests {
         }
     }
 }
-  
+
 private func createMockAtlasForSpriteTests(frameNames: [String]) -> TextureAtlas {
     // Create mock atlas data and load it through the regular TextureAtlas init
     let mockSDL = sdl as! MockSDL

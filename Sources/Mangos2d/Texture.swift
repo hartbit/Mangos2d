@@ -10,20 +10,18 @@ public final class Texture {
         case reference(other: Texture)
     }
 
+    /// Gets the sprite frame information for atlas textures.
+    /// - Note: The default value is `nil` for standalone textures. For atlas textures, contains frame, size, rotation, and trim information.
+    public let spriteFrame: SpriteFrame?
+    
     /// Gets a rectangle (in pixels) that defines the portion of the texture used to render its image.
     /// - Note: The default value is `nil` and covers the entire texture. You cannot set this value directly; to use
-    /// only a portion of a texture, use the init(texture:frame:transform:) method to create a new texture.
-    public let frame: Rect?
-
-    /// Gets the intended rendering size for the texture.
-    /// - Note: The default value is `nil` and uses the texture's actual size. For atlas textures, this represents
-    /// the original sprite size before packing. You cannot set this value directly; to specify a target size,
-    /// use the init(texture:frame:transform:targetSize:) method to create a new texture.
-    public let targetSize: Size?
+    /// only a portion of a texture, use the init(texture:spriteFrame:) method to create a new texture.
+    public var frame: Rect? {
+        return spriteFrame?.frame
+    }
 
     private var state: State
-    private let rotated: Bool
-    private let trimOffset: Point
 
     /// Create a new texture object from an image file stored in the assets.
     /// - Parameter path: The path to the image file.
@@ -31,25 +29,16 @@ public final class Texture {
     /// case.
     public init(path: String) {
         self.state = .pending(path: path)
-        self.frame = nil
-        self.targetSize = nil
-        self.rotated = false
-        self.trimOffset = .zero
+        self.spriteFrame = nil
     }
 
-    /// Creates a new texture from a sub-rectangle of an existing texture and/or by applying a transformation to an
-    /// existing texture.
+    /// Creates a new texture from a sub-rectangle of an existing texture with sprite frame information.
     /// - Parameters:
     ///     - texture: The texture to create the new texture from.
-    ///     - frame: A rectangle in pixels that specifies the portion of the texture to use, or `nil` to use the whole
-    ///     texture.
-    ///     - targetSize: The intended rendering size for the texture, or `nil` to use the texture's actual size.
-    public init(texture: Texture, frame: Rect?, targetSize: Size? = nil, rotated: Bool, trimOffset: Point) {
+    ///     - spriteFrame: The sprite frame information describing how to extract and render the texture.
+    public init(texture: Texture, spriteFrame: SpriteFrame) {
         self.state = .reference(other: texture)
-        self.frame = frame
-        self.targetSize = targetSize
-        self.rotated = rotated
-        self.trimOffset = trimOffset
+        self.spriteFrame = spriteFrame
     }
 
     deinit {
@@ -114,20 +103,28 @@ internal extension Texture {
     }
 
     func getTransform(size: Size, anchorPoint: Point) -> Matrix {
-        let targetSize = self.targetSize ?? self.size()
-        let scale = Scale(x: size.width / targetSize.width, y: size.height / targetSize.height)
-        let rotation = rotated ? Double.pi / 2 : 0
-        let frameSize = frame?.size ?? self.size()
-        let rotatedFrameSize = rotated ? Size(width: frameSize.height, height: frameSize.width) : frameSize
-        let translation = Point(
-            x: (rotatedFrameSize.width - targetSize.width) / 2 + trimOffset.x,
-            y: (rotatedFrameSize.height - targetSize.height) / 2 + trimOffset.y,
-        )
         let anchorOffset = Point(x: (0.5 - anchorPoint.x) * size.width, y: (0.5 - anchorPoint.y) * size.height)
-        return Matrix(translation: anchorOffset, rotation: 0, scale: .identity, offset: .zero) *
-            Matrix(translation: .zero, rotation: 0, scale: scale, offset: .zero) *
-            Matrix(translation: translation, rotation: 0, scale: .identity, offset: .zero) *
-            Matrix(translation: .zero, rotation: rotation, scale: .identity, offset: .zero)
+        let targetSize = spriteFrame?.originalSize ?? self.size()
+        let scale = Scale(x: size.width / targetSize.width, y: size.height / targetSize.height)
+        let transform = Matrix(translation: anchorOffset, rotation: 0, scale: .identity, offset: .zero) *
+            Matrix(translation: .zero, rotation: 0, scale: scale, offset: .zero)
+
+        if let spriteFrame = self.spriteFrame {
+            // Atlas texture with sprite frame information
+            let targetSize = spriteFrame.originalSize
+            let rotation = spriteFrame.rotated ? Double.pi / 2 : 0
+            let frameSize = spriteFrame.frame.size
+            let rotatedFrameSize = spriteFrame.rotated ? Size(width: frameSize.height, height: frameSize.width) : frameSize
+            let translation = Point(
+                x: (rotatedFrameSize.width - targetSize.width) / 2 + spriteFrame.topLeftTrim.x,
+                y: (rotatedFrameSize.height - targetSize.height) / 2 + spriteFrame.topLeftTrim.y,
+            )
+            return transform *
+                Matrix(translation: translation, rotation: 0, scale: .identity, offset: .zero) *
+                Matrix(translation: .zero, rotation: rotation, scale: .identity, offset: .zero)
+        } else {
+            return transform
+        }
     }
 }
 

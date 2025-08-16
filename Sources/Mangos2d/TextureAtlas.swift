@@ -14,13 +14,13 @@ public final class TextureAtlas {
         let texture = Texture(path: imagePath)
         self.texture = texture
         textures = definition.sprites.mapValues { sprite in
-            return Texture(
-                texture: texture,
+            let spriteFrame = SpriteFrame(
                 frame: sprite.frame,
-                targetSize: sprite.originalSize,
+                originalSize: sprite.originalSize,
                 rotated: sprite.rotated,
-                trimOffset: sprite.topLeftTrim
+                topLeftTrim: sprite.topLeftTrim
             )
+            return Texture(texture: texture, spriteFrame: spriteFrame)
         }
     }
 }

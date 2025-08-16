@@ -49,7 +49,7 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     /// - Note: The size property of the sprite is set to the dimensions of the texture. The color property is set to
     /// white with an alpha of one (1.0, 1.0, 1.0, 1.0).
     public convenience init(texture: Texture?) {
-        let size = texture.map { $0.targetSize ?? $0.frame?.size ?? $0.size() } ?? .zero
+        let size = texture.map { $0.spriteFrame?.originalSize ?? $0.size() } ?? .zero
         self.init(texture: texture, color: .white, size: size)
     }
 
