@@ -9,14 +9,13 @@ public final class TextureAtlas {
     public init(path: String) {
         let data = sdl.loadFile(at: path)
         let definition = try! decoder.decode(AtlasDefinition.self, from: data)
-        precondition(definition.meta.app == "https://www.codeandweb.com/texturepacker", "invalid format")
-        precondition(definition.meta.version == "1.0", "invalid format version")
-        let imagePath = FilePath(path).removingLastComponent().appending(definition.meta.image).string
+        precondition(definition.version == 1, "invalid format version")
+        let imagePath = FilePath(path).removingLastComponent().appending(definition.metadata.image).string
         let texture = Texture(path: imagePath)
         self.texture = texture
-        textures = definition.frames.mapValues { frame in
-            let scaledTrimmedWidth = frame.frame.w
-            let scaledTrimmedHeight = frame.frame.h
+        textures = definition.sprites.mapValues { frame in
+            let scaledTrimmedWidth = frame.frame.width
+            let scaledTrimmedHeight = frame.frame.height
             let textureFrame = Rect(
                 origin: Point(
                     x: frame.frame.x,
@@ -30,8 +29,8 @@ public final class TextureAtlas {
                 )
             )
 
-            let targetSize = Size(width: frame.sourceSize.w, height: frame.sourceSize.h)
-            let trimOffset = Point(x: frame.spriteSourceSize.x, y: frame.spriteSourceSize.y)
+            let targetSize = Size(width: frame.originalSize.width, height: frame.originalSize.height)
+            let trimOffset = Point(x: frame.topLeftTrim.x, y: frame.topLeftTrim.y)
             return Texture(texture: texture, frame: textureFrame, targetSize: targetSize, rotated: frame.rotated, trimOffset: trimOffset)
         }
     }
@@ -68,32 +67,37 @@ public struct TextureAtlasInvalidFormatError: Error {
 fileprivate let decoder = JSONDecoder()
 
 fileprivate struct AtlasDefinition: Codable {
-    let meta: AtlasMeta
-    let frames: [String: AtlasFrame]
+    let version: Int
+    let metadata: AtlasMetadata
+    let sprites: [String: AtlasSprite]
 }
 
-fileprivate struct AtlasMeta: Codable {
-    let app: String
-    let version: String
+fileprivate struct AtlasMetadata: Codable {
     let image: String
+    let scale: String
+    let hash: String
+}
+
+fileprivate struct AtlasSprite: Codable {
+    let frame: AtlasFrame
+    let rotated: Bool
+    let topLeftTrim: AtlasPoint
+    let originalSize: AtlasSize
 }
 
 fileprivate struct AtlasFrame: Codable {
-    let sourceSize: AtlasSize
-    let frame: AtlasRect
-    let rotated: Bool
-    let trimmed: Bool
-    let spriteSourceSize: AtlasRect
-}
-
-fileprivate struct AtlasRect: Codable {
     let x: Double
     let y: Double
-    let w: Double
-    let h: Double
+    let width: Double
+    let height: Double
+}
+
+fileprivate struct AtlasPoint: Codable {
+    let x: Double
+    let y: Double
 }
 
 fileprivate struct AtlasSize: Codable {
-    let w: Double
-    let h: Double
+    let width: Double
+    let height: Double
 }

@@ -260,8 +260,7 @@ struct TextureCacheTests {
             given(mockSDL).destroy(texture: .any).willReturn()
             
             // Mock file loading for atlas
-            let atlasData = createMockAtlasData(frameNames: ["sprite1", "sprite2"])
-            given(mockSDL).loadFile(at: .value("test_atlas.json")).willReturn(atlasData)
+            given(mockSDL).loadFile(at: .value("test_atlas.json")).willReturn(createMockAtlasData(frameNames: ["sprite1", "sprite2"], imageName: "test_atlas.png"))
             given(mockSDL).loadImage(at: .value("test_atlas.png")).willReturn(createMockSurface(width: 512, height: 512))
             
             sdl = mockSDL
@@ -282,8 +281,7 @@ struct TextureCacheTests {
             given(mockSDL).destroy(texture: .any).willReturn()
             
             // Mock file loading for atlas - use "animations.png" as the image name
-            let atlasData = createMockAtlasDataWithImage(frameNames: ["walk1", "walk2"], imageName: "animations.png")
-            given(mockSDL).loadFile(at: .value("animations.json")).willReturn(atlasData)
+            given(mockSDL).loadFile(at: .value("animations.json")).willReturn(createMockAtlasData(frameNames: ["walk1", "walk2"], imageName: "animations.png"))
             given(mockSDL).loadImage(at: .value("animations.png")).willReturn(createMockSurface(width: 512, height: 512))
             
             sdl = mockSDL
@@ -558,39 +556,10 @@ private func createMockAtlas(frameNames: [String]) -> TextureAtlas {
 
 private func createMockAtlasWithPath(frameNames: [String], atlasPath: String, imagePath: String) -> TextureAtlas {
     // Create mock atlas data and load it through the regular TextureAtlas init
-    let atlasData = createMockAtlasDataWithImage(frameNames: frameNames, imageName: imagePath)
-    
     let mockSDL = sdl as! MockSDL
-    given(mockSDL).loadFile(at: .value(atlasPath)).willReturn(atlasData)
+    given(mockSDL).loadFile(at: .value(atlasPath)).willReturn(createMockAtlasData(frameNames: frameNames, imageName: imagePath))
     given(mockSDL).loadImage(at: .value(imagePath)).willReturn(createMockSurface(width: 512, height: 512))
     
     return TextureAtlas(path: atlasPath)
 }
 
-private func createMockAtlasData(frameNames: [String]) -> Data {
-    return createMockAtlasDataWithImage(frameNames: frameNames, imageName: "mock_atlas.png")
-}
-
-private func createMockAtlasDataWithImage(frameNames: [String], imageName: String) -> Data {
-    var frames: [String: Any] = [:]
-    for frameName in frameNames {
-        frames[frameName] = [
-            "frame": ["x": 0, "y": 0, "w": 32, "h": 32],
-            "rotated": false,
-            "trimmed": false,
-            "spriteSourceSize": ["x": 0, "y": 0, "w": 32, "h": 32],
-            "sourceSize": ["w": 32, "h": 32]
-        ]
-    }
-    
-    let atlasDefinition: [String: Any] = [
-        "meta": [
-            "app": "https://www.codeandweb.com/texturepacker",
-            "version": "1.0",
-            "image": imageName
-        ],
-        "frames": frames
-    ]
-    
-    return try! JSONSerialization.data(withJSONObject: atlasDefinition, options: [])
-}

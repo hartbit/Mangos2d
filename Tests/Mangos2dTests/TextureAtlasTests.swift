@@ -19,39 +19,19 @@ struct TextureAtlasTests {
             }
         }
 
-        @Test
-        func failsForWrongApp() async throws {
-            await #expect(processExitsWith: .failure) {
-                let invalidData = """
-                    {
-                        "meta": {
-                            "app": "SomeOtherApp",
-                            "version": "1.0",
-                            "image": "test.png"
-                        },
-                        "frames": {}
-                    }
-                    """.data(using: .utf8)!
-
-                let mockSDL = MockSDL()
-                given(mockSDL).loadFile(at: .any).willReturn(invalidData)
-                sdl = mockSDL
-
-                _ = TextureAtlas(path: "/test/invalid.json")
-            }
-        }
         
         @Test
         func failsForWrongVersion() async throws {
             await #expect(processExitsWith: .failure) {
                 let invalidData = """
                     {
-                        "meta": {
-                            "app": "https://www.codeandweb.com/texturepacker",
-                            "version": "2.0",
-                            "image": "test.png"
+                        "version": 2,
+                        "metadata": {
+                            "image": "test.png",
+                            "scale": "1",
+                            "hash": "test"
                         },
-                        "frames": {}
+                        "sprites": {}
                     }
                     """.data(using: .utf8)!
 
@@ -66,7 +46,7 @@ struct TextureAtlasTests {
         @Test
         func initializesWithValidAtlasFile() throws {
             let mockSDL = MockSDL()
-            given(mockSDL).loadFile(at: .any).willReturn(validAtlasData)
+            given(mockSDL).loadFile(at: .any).willReturn(createMockAtlasData(frameNames: ["some-frame"], imageName: "test-atlas.png"))
             sdl = mockSDL
 
             let _ = TextureAtlas(path: "/test/atlas.json")
@@ -76,20 +56,9 @@ struct TextureAtlasTests {
 
         @Test
         func constructsCorrectImagePath() throws {
-            let atlasData = """
-                {
-                    "meta": {
-                        "app": "https://www.codeandweb.com/texturepacker",
-                        "version": "1.0",
-                        "image": "sprites.png"
-                    },
-                    "frames": {}
-                }
-                """.data(using: .utf8)!
-
             let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 100, height: 100)
-            given(mockSDL).loadFile(at: .any).willReturn(atlasData)
+            given(mockSDL).loadFile(at: .any).willReturn(createMockAtlasData(frameNames: [], imageName: "sprites.png"))
             given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
             given(mockSDL).destroy(surface: .any).willReturn()
             sdl = mockSDL
@@ -103,19 +72,8 @@ struct TextureAtlasTests {
         
         @Test
         func handlesImagePathInSubdirectory() throws {
-            let atlasData = """
-                {
-                    "meta": {
-                        "app": "https://www.codeandweb.com/texturepacker",
-                        "version": "1.0",
-                        "image": "images/game-atlas.png"
-                    },
-                    "frames": {}
-                }
-                """
-
             let mockSDL = MockSDL()
-            given(mockSDL).loadFile(at: .any).willReturn(atlasData.data(using: .utf8)!)
+            given(mockSDL).loadFile(at: .any).willReturn(createMockAtlasData(frameNames: [], imageName: "images/game-atlas.png"))
             let mockSurface = createMockSurface(width: 200, height: 200)
             given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
             given(mockSDL).destroy(surface: .any).willReturn()
@@ -133,7 +91,7 @@ struct TextureAtlasTests {
         func preloadCanBeCalledMultipleTimes() throws {
             let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 300, height: 300)
-            given(mockSDL).loadFile(at: .any).willReturn(validAtlasData)
+            given(mockSDL).loadFile(at: .any).willReturn(createMockAtlasData(frameNames: ["some-frame"], imageName: "test-atlas.png"))
             given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
             given(mockSDL).destroy(surface: .any).willReturn()
             sdl = mockSDL
@@ -151,23 +109,3 @@ struct TextureAtlasTests {
     }
 }
 
-// MARK: - Test Helpers
-
-private let validAtlasData = """
-    {
-        "meta": {
-            "app": "https://www.codeandweb.com/texturepacker",
-            "version": "1.0",
-            "image": "test-atlas.png"
-        },
-        "frames": {
-            "some-frame": {
-                "sourceSize": {"w": 32, "h": 32},
-                "frame": {"x": 0, "y": 0, "w": 32, "h": 32},
-                "rotated": false,
-                "trimmed": false,
-                "spriteSourceSize": {"x": 0, "y": 0, "w": 32, "h": 32}
-            }
-        }
-    }
-    """.data(using: .utf8)!

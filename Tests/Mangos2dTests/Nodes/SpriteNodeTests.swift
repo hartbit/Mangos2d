@@ -741,35 +741,9 @@ struct SpriteNodeTests {
 // MARK: - Mock Helpers for SpriteNode Atlas Testing  
 private func createMockAtlasForSpriteTests(frameNames: [String]) -> TextureAtlas {
     // Create mock atlas data and load it through the regular TextureAtlas init
-    let atlasData = createMockAtlasDataForSprites(frameNames: frameNames)
-    
     let mockSDL = sdl as! MockSDL
-    given(mockSDL).loadFile(at: .value("sprite_atlas.json")).willReturn(atlasData)
+    given(mockSDL).loadFile(at: .value("sprite_atlas.json")).willReturn(createMockAtlasData(frameNames: frameNames, imageName: "sprite_atlas.png", originalSize: (width: 40, height: 42)))
     given(mockSDL).loadImage(at: .value("sprite_atlas.png")).willReturn(createMockSurface(width: 512, height: 512))
     
     return TextureAtlas(path: "sprite_atlas.json")
-}
-
-private func createMockAtlasDataForSprites(frameNames: [String]) -> Data {
-    var frames: [String: Any] = [:]
-    for frameName in frameNames {
-        frames[frameName] = [
-            "frame": ["x": 0, "y": 0, "w": 32, "h": 32],
-            "rotated": false,
-            "trimmed": true,
-            "spriteSourceSize": ["x": 0, "y": 0, "w": 40, "h": 42],
-            "sourceSize": ["w": 40, "h": 42]
-        ]
-    }
-    
-    let atlasDefinition: [String: Any] = [
-        "meta": [
-            "app": "https://www.codeandweb.com/texturepacker",
-            "version": "1.0",
-            "image": "sprite_atlas.png"
-        ],
-        "frames": frames
-    ]
-    
-    return try! JSONSerialization.data(withJSONObject: atlasDefinition, options: [])
 }

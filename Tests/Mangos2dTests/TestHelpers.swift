@@ -66,3 +66,38 @@ extension SDL_FPoint {
             y.isApproximatelyEqual(to: other.y)
     }
 }
+
+// MARK: - Texture Atlas Test Helpers
+
+func createMockAtlasData(
+    frameNames: [String],
+    imageName: String = "test-atlas.png",
+    frameSize: (width: Int, height: Int) = (32, 32),
+    originalSize: (width: Int, height: Int)? = nil,
+    rotated: Bool = false,
+    trimOffset: (x: Int, y: Int) = (0, 0)
+) -> Data {
+    var sprites: [String: Any] = [:]
+    let actualOriginalSize = originalSize ?? frameSize
+    
+    for frameName in frameNames {
+        sprites[frameName] = [
+            "frame": ["x": 0, "y": 0, "width": frameSize.width, "height": frameSize.height],
+            "rotated": rotated,
+            "topLeftTrim": ["x": trimOffset.x, "y": trimOffset.y],
+            "originalSize": ["width": actualOriginalSize.width, "height": actualOriginalSize.height]
+        ]
+    }
+    
+    let atlasDefinition: [String: Any] = [
+        "version": 1,
+        "metadata": [
+            "image": imageName,
+            "scale": "1",
+            "hash": "test"
+        ],
+        "sprites": sprites
+    ]
+    
+    return try! JSONSerialization.data(withJSONObject: atlasDefinition, options: [])
+}

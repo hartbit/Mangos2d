@@ -1,0 +1,34 @@
+<exporter version="1.0">
+    <name>mangos2d</name>
+    <displayName>Mangos2d</displayName>
+    <description>Exporter for the Mangos2d Game Framework</description>
+    <version>1.0</version>
+    <files>
+        <file>
+            <name>definition</name>
+            <displayName>JSON Definition</displayName>
+            <fileExtension>json</fileExtension>
+            <description>The JSON definition file</description>
+            <template>definition.json</template>
+            <optional>false</optional>
+            <hasSeparateAutoSDFiles>all</hasSeparateAutoSDFiles>
+            <hasSeparateMultiPackFiles>true</hasSeparateMultiPackFiles>
+        </file>
+    </files>
+    <supportsTrimming>true</supportsTrimming>
+    <supportsRotation>true</supportsRotation>
+    <rotationDirection>cw</rotationDirection>
+    <supportsNPOT>true</supportsNPOT>
+    <supportsPolygonPacking>false</supportsPolygonPacking>
+    <supportsPivotPoint>false</supportsPivotPoint>
+    <supportsTrimSpriteNames>true</supportsTrimSpriteNames>
+    <supportsScale9>false</supportsScale9>    <!-- For now -->
+    <supportsAnimations>false</supportsAnimations>
+    <defaults>
+        <extrude>1</extrude>
+        <shapePadding>2</shapePadding>
+        <borderPadding>2</borderPadding>
+        <trimMode>Trim</trimMode>
+        <sizeConstraints>AnySize</sizeConstraints>
+    </defaults>
+</exporter>
