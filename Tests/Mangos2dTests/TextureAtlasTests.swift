@@ -18,7 +18,6 @@ struct TextureAtlasTests {
                 _ = TextureAtlas(path: "/test/invalid.json")
             }
         }
-
         
         @Test
         func failsForWrongVersion() async throws {
@@ -83,6 +82,36 @@ struct TextureAtlasTests {
             atlas.preload()
 
             verify(mockSDL).loadImage(at: .value("assets/images/game-atlas.png")).called(1)
+        }
+        
+        @Test
+        func passesOriginalFrameDimensionsToTextureWhenRotated() throws {
+            let mockSDL = MockSDL()
+            let mockSurface = createMockSurface(width: 512, height: 512)
+            
+            // Create atlas data with a rotated frame that has 48x64 dimensions in the atlas
+            let atlasData = createMockAtlasData(
+                frameNames: ["rotated_sprite"],
+                imageName: "atlas.png",
+                frameSize: (width: 48, height: 64), // Frame dimensions as stored in atlas
+                originalSize: (width: 64, height: 48), // Original sprite dimensions
+                rotated: true
+            )
+            
+            given(mockSDL).loadFile(at: .value("/test/atlas.json")).willReturn(atlasData)
+            given(mockSDL).loadImage(at: .value("/test/atlas.png")).willReturn(mockSurface)
+            given(mockSDL).destroy(surface: .any).willReturn()
+            sdl = mockSDL
+
+            let atlas = TextureAtlas(path: "/test/atlas.json")
+            let texture = atlas.textureNamed("rotated_sprite")
+            
+            // The frame should maintain the original dimensions from the atlas definition (48x64)
+            // NOT swap them to (64x48) even though rotated=true
+            #expect(texture.frame?.width.isApproximatelyEqual(to: 48) ?? false)
+            #expect(texture.frame?.height.isApproximatelyEqual(to: 64) ?? false)
+            #expect(texture.frame?.x.isApproximatelyEqual(to: 0) ?? false)
+            #expect(texture.frame?.y.isApproximatelyEqual(to: 0) ?? false)
         }
     }
 

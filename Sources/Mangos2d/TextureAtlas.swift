@@ -13,25 +13,14 @@ public final class TextureAtlas {
         let imagePath = FilePath(path).removingLastComponent().appending(definition.metadata.image).string
         let texture = Texture(path: imagePath)
         self.texture = texture
-        textures = definition.sprites.mapValues { frame in
-            let scaledTrimmedWidth = frame.frame.width
-            let scaledTrimmedHeight = frame.frame.height
-            let textureFrame = Rect(
-                origin: Point(
-                    x: frame.frame.x,
-                    y: frame.frame.y
-                ),
-                size: Size(
-                    // The width and height in the Texture Packer JSON format are the un-rotated size, so to get the
-                    // frame of the rotated sprite in the texture, we need to flip them when rotated.
-                    width: frame.rotated ? scaledTrimmedHeight : scaledTrimmedWidth,
-                    height: frame.rotated ? scaledTrimmedWidth : scaledTrimmedHeight
-                )
+        textures = definition.sprites.mapValues { sprite in
+            return Texture(
+                texture: texture,
+                frame: sprite.frame,
+                targetSize: sprite.originalSize,
+                rotated: sprite.rotated,
+                trimOffset: sprite.topLeftTrim
             )
-
-            let targetSize = Size(width: frame.originalSize.width, height: frame.originalSize.height)
-            let trimOffset = Point(x: frame.topLeftTrim.x, y: frame.topLeftTrim.y)
-            return Texture(texture: texture, frame: textureFrame, targetSize: targetSize, rotated: frame.rotated, trimOffset: trimOffset)
         }
     }
 }
@@ -66,38 +55,65 @@ public struct TextureAtlasInvalidFormatError: Error {
 
 fileprivate let decoder = JSONDecoder()
 
-fileprivate struct AtlasDefinition: Codable {
+fileprivate struct AtlasDefinition: Decodable {
     let version: Int
     let metadata: AtlasMetadata
     let sprites: [String: AtlasSprite]
 }
 
-fileprivate struct AtlasMetadata: Codable {
+fileprivate struct AtlasMetadata: Decodable {
     let image: String
     let scale: String
     let hash: String
 }
 
-fileprivate struct AtlasSprite: Codable {
-    let frame: AtlasFrame
+fileprivate struct AtlasSprite: Decodable {
+    let frame: Rect
     let rotated: Bool
-    let topLeftTrim: AtlasPoint
-    let originalSize: AtlasSize
+    let topLeftTrim: Point
+    let originalSize: Size
 }
 
-fileprivate struct AtlasFrame: Codable {
-    let x: Double
-    let y: Double
-    let width: Double
-    let height: Double
+extension Rect: Decodable {
+    private enum CodingKeys: CodingKey {
+        case x, y, width, height
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            x: try values.decode(Double.self, forKey: .x),
+            y: try values.decode(Double.self, forKey: .y),
+            width: try values.decode(Double.self, forKey: .width),
+            height: try values.decode(Double.self, forKey: .height)
+        )
+    }
 }
 
-fileprivate struct AtlasPoint: Codable {
-    let x: Double
-    let y: Double
+extension Point: Decodable {
+    private enum CodingKeys: CodingKey {
+        case x, y
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            x: try values.decode(Double.self, forKey: .x),
+            y: try values.decode(Double.self, forKey: .y)
+        )
+    }
 }
 
-fileprivate struct AtlasSize: Codable {
-    let width: Double
-    let height: Double
+extension Size: Decodable {
+    private enum CodingKeys: CodingKey {
+        case width, height
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            width: try values.decode(Double.self, forKey: .width),
+            height: try values.decode(Double.self, forKey: .height)
+        )
+    }
 }

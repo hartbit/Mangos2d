@@ -737,8 +737,7 @@ struct SpriteNodeTests {
         }
     }
 }
-
-// MARK: - Mock Helpers for SpriteNode Atlas Testing  
+  
 private func createMockAtlasForSpriteTests(frameNames: [String]) -> TextureAtlas {
     // Create mock atlas data and load it through the regular TextureAtlas init
     let mockSDL = sdl as! MockSDL
