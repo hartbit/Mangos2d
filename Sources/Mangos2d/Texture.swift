@@ -4,15 +4,17 @@ import SDLImage
 /// An image, decoded on the GPU, that can be used to render `SpriteNode`s.
 public final class Texture {
     private enum State {
-        case pending(path: String)
+        case pending
         case loaded(surface: UnsafeMutablePointer<SDL_Surface>)
         case ready(texture: UnsafeMutablePointer<SDL_Texture>)
     }
 
+    internal let path: String
     private var state: State
 
     internal init(path: String) {
-        self.state = .pending(path: path)
+        self.path = path
+        state = .pending
     }
 
     deinit {
@@ -80,7 +82,7 @@ internal extension Texture {
 
 private extension Texture {
     func load() {
-        guard case .pending(let path) = state else {
+        guard case .pending = state else {
             preconditionFailure("expected pending state")
         }
 

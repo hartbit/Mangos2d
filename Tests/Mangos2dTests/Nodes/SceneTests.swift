@@ -219,16 +219,197 @@ struct SceneTests {
 
             #expect(renderOrder == ["sibling"]) // Only sibling should render, child is hidden by parent
         }
+
+        @Test
+        func ignoresSiblingOrderHonorsZPositionButGroupsByTexture() throws {
+            let scene = Scene()
+            scene.ignoresSiblingOrder = true
+            var renderOrder: [String] = []
+
+            // Create different textures for grouping
+            let textureA = Texture(path: "textureA.png")
+            let textureB = Texture(path: "textureB.png")
+
+            // Add nodes with same z-position but different textures in mixed order
+            let nodeA1 = MockDrawableNode(id: "A1", zPosition: 1, texture: textureA) { renderOrder.append($0) }
+            let nodeB1 = MockDrawableNode(id: "B1", zPosition: 1, texture: textureB) { renderOrder.append($0) }
+            let nodeA2 = MockDrawableNode(id: "A2", zPosition: 1, texture: textureA) { renderOrder.append($0) }
+            let nodeB2 = MockDrawableNode(id: "B2", zPosition: 1, texture: textureB) { renderOrder.append($0) }
+
+            scene.addChild(nodeA1)
+            scene.addChild(nodeB1)
+            scene.addChild(nodeA2)
+            scene.addChild(nodeB2)
+
+            let renderer = MockRenderer()
+            given(renderer).setDrawColor(.any).willReturn()
+            given(renderer).clear().willReturn()
+            given(renderer).present().willReturn()
+
+            scene.render(with: renderer)
+
+            // Nodes should be grouped by texture (A nodes together, B nodes together)
+            // but within each group, sibling order is preserved
+            let aNodes = renderOrder.filter { $0.hasPrefix("A") }
+            let bNodes = renderOrder.filter { $0.hasPrefix("B") }
+
+            #expect(aNodes == ["A1", "A2"])
+            #expect(bNodes == ["B1", "B2"])
+            // Nodes with the same texture should be consecutive
+            let aConsecutive = renderOrder.firstIndex(of: "A2")! == renderOrder.firstIndex(of: "A1")! + 1
+            let bConsecutive = renderOrder.firstIndex(of: "B2")! == renderOrder.firstIndex(of: "B1")! + 1
+            
+            #expect(aConsecutive && bConsecutive)
+        }
+
+        @Test
+        func ignoresSiblingOrderStillHonorsZPositionDifferences() throws {
+            let scene = Scene()
+            scene.ignoresSiblingOrder = true
+            var renderOrder: [String] = []
+
+            let textureA = Texture(path: "textureA.png")
+            let textureB = Texture(path: "textureB.png")
+
+            // Node with higher z-position but different texture
+            let lowZNodeA = MockDrawableNode(id: "lowA", zPosition: 1, texture: textureA) { renderOrder.append($0) }
+            let highZNodeB = MockDrawableNode(id: "highB", zPosition: 2, texture: textureB) { renderOrder.append($0) }
+            let lowZNodeB = MockDrawableNode(id: "lowB", zPosition: 1, texture: textureB) { renderOrder.append($0) }
+
+            scene.addChild(lowZNodeA)
+            scene.addChild(highZNodeB)
+            scene.addChild(lowZNodeB)
+
+            let renderer = MockRenderer()
+            given(renderer).setDrawColor(.any).willReturn()
+            given(renderer).clear().willReturn()
+            given(renderer).present().willReturn()
+
+            scene.render(with: renderer)
+
+            // Z-position must be honored: low z-position nodes before high z-position nodes
+            let lowZIndex = max(renderOrder.firstIndex(of: "lowA")!, renderOrder.firstIndex(of: "lowB")!)
+            let highZIndex = renderOrder.firstIndex(of: "highB")!
+            
+            #expect(lowZIndex < highZIndex)
+        }
+
+        @Test
+        func ignoresSiblingOrderCanBeToggledDynamically() throws {
+            let scene = Scene()
+            var renderOrder: [String] = []
+
+            let textureA = Texture(path: "textureA.png")
+            let textureB = Texture(path: "textureB.png")
+
+            let nodeA = MockDrawableNode(id: "A", zPosition: 1, texture: textureA) { renderOrder.append($0) }
+            let nodeB = MockDrawableNode(id: "B", zPosition: 1, texture: textureB) { renderOrder.append($0) }
+
+            scene.addChild(nodeA)
+            scene.addChild(nodeB)
+
+            let renderer = MockRenderer()
+            given(renderer).setDrawColor(.any).willReturn()
+            given(renderer).clear().willReturn()
+            given(renderer).present().willReturn()
+
+            // First render with ignoresSiblingOrder = false
+            scene.ignoresSiblingOrder = false
+            scene.render(with: renderer)
+            let normalOrder = renderOrder
+
+            renderOrder.removeAll()
+
+            // Second render with ignoresSiblingOrder = true  
+            scene.ignoresSiblingOrder = true
+            scene.render(with: renderer)
+            let optimizedOrder = renderOrder
+
+            // Both should contain the same nodes
+            #expect(Set(normalOrder) == Set(optimizedOrder))
+            #expect(normalOrder == ["A", "B"]) // Sibling order preserved when false
+        }
+
+        @Test
+        func ignoresSiblingOrderWithSameTexturePreservesSiblingOrder() throws {
+            let scene = Scene()
+            scene.ignoresSiblingOrder = true
+            var renderOrder: [String] = []
+
+            let sharedTexture = Texture(path: "shared.png")
+
+            let node1 = MockDrawableNode(id: "first", zPosition: 1, texture: sharedTexture) { renderOrder.append($0) }
+            let node2 = MockDrawableNode(id: "second", zPosition: 1, texture: sharedTexture) { renderOrder.append($0) }
+            let node3 = MockDrawableNode(id: "third", zPosition: 1, texture: sharedTexture) { renderOrder.append($0) }
+
+            scene.addChild(node1)
+            scene.addChild(node2)
+            scene.addChild(node3)
+
+            let renderer = MockRenderer()
+            given(renderer).setDrawColor(.any).willReturn()
+            given(renderer).clear().willReturn()
+            given(renderer).present().willReturn()
+
+            scene.render(with: renderer)
+
+            // When using same texture, sibling order should be preserved
+            #expect(renderOrder == ["first", "second", "third"])
+        }
+
+        @Test
+        func ignoresSiblingOrderWorksWithHierarchies() throws {
+            let scene = Scene()
+            scene.ignoresSiblingOrder = true
+            var renderOrder: [String] = []
+
+            let textureA = Texture(path: "textureA.png")
+            let textureB = Texture(path: "textureB.png")
+
+            let parent = Node()
+            let childA = MockDrawableNode(id: "childA", zPosition: 1, texture: textureA) { renderOrder.append($0) }
+            let childB = MockDrawableNode(id: "childB", zPosition: 1, texture: textureB) { renderOrder.append($0) }
+            let rootA = MockDrawableNode(id: "rootA", zPosition: 1, texture: textureA) { renderOrder.append($0) }
+
+            scene.addChild(parent)
+            scene.addChild(rootA)
+            parent.addChild(childA)
+            parent.addChild(childB)
+
+            let renderer = MockRenderer()
+            given(renderer).setDrawColor(.any).willReturn()
+            given(renderer).clear().willReturn()
+            given(renderer).present().willReturn()
+
+            scene.render(with: renderer)
+
+            // Nodes with same texture should be grouped together regardless of hierarchy
+            let aNodes = renderOrder.filter { $0.hasSuffix("A") }
+            let bNodes = renderOrder.filter { $0.hasSuffix("B") }
+
+            #expect(aNodes.count == 2)
+            #expect(bNodes.count == 1)
+        }
     }
 }
 
 private class MockDrawableNode: Node, DrawableNode {
+    let texture: Texture
     var anchorPoint: Point = .zero
     let size: Size = Size(width: 10, height: 10)
     private let id: String
     private let onRender: (String) -> Void
     
     init(id: String, zPosition: Double, onRender: @escaping (String) -> Void) {
+        self.texture = Texture(path: "dummy.png")
+        self.id = id
+        self.onRender = onRender
+        super.init()
+        self.zPosition = zPosition
+    }
+    
+    init(id: String, zPosition: Double, texture: Texture, onRender: @escaping (String) -> Void) {
+        self.texture = texture
         self.id = id
         self.onRender = onRender
         super.init()

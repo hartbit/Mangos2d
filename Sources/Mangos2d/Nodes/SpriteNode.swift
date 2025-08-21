@@ -2,12 +2,8 @@ import SDL
 import Foundation
 
 open class SpriteNode: Node, @MainActor DrawableNode {
-    private enum Store {
-        case texture(Texture)
-        case spriteFrame(SpriteFrame)
-    }
-
-    private var underlyingTexture: Texture
+    private var _texture: Texture
+    private var _spriteFrame: SpriteFrame?
 
     /// Defines the point in the sprite that corresponds to the node’s position.
     /// - Note: You specify the value for this property in the unit coordinate space. The default value is (0.5,0.5),
@@ -19,47 +15,30 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     }
 
     public var size: Size {
-        switch store {
-        case .texture(let texture):
-            return texture.size()
-        case .spriteFrame(let spriteFrame):
-            return spriteFrame.originalSize
-        }
+        return _spriteFrame?.originalSize ?? _texture.size()
     }
 
-    /// The texture used to draw the sprite.
-    public var texture: Texture? {
+    /// The `Texture` used to draw the sprite.
+    public var texture: Texture {
         get {
-            switch store {
-            case .texture(let texture):
-                return texture
-            default:
-                return nil
-            }
+            return _texture
         }
         set {
-            if let newValue {
-                store = .texture(newValue)
-                underlyingTexture = newValue
-                isRenderGeometryDirty = true
-            }
+            _texture = newValue
+            _spriteFrame = nil
+            isRenderGeometryDirty = true
         }
     }
     
-    /// The sprite frame used to draw the sprite (if using sprite frames).
+    /// The `SpriteFrame` used to draw the sprite.
     public var spriteFrame: SpriteFrame? {
         get {
-            switch store {
-            case .spriteFrame(let spriteFrame):
-                return spriteFrame
-            default:
-                return nil
-            }
+            return _spriteFrame
         }
         set {
             if let newValue {
-                store = .spriteFrame(newValue)
-                underlyingTexture = newValue.texture
+                _texture = newValue.texture
+                _spriteFrame = newValue
                 isRenderGeometryDirty = true
             }
         }
@@ -68,7 +47,6 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     /// The sprite’s color. Defaults to white.
     public var color: Color = .white
 
-    private var store: Store
     private var sourceRect: SDL_FRect = SDL_FRect()
     private var targetTopLeft: SDL_FPoint = SDL_FPoint()
     private var targetTopRight: SDL_FPoint = SDL_FPoint()
@@ -78,15 +56,15 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     /// Initializes a sprite using an existing `Texture`.
     /// - Parameter texture: The texture to initialize with.
     public init(texture: Texture) {
-        store = .texture(texture)
-        underlyingTexture = texture
+        _texture = texture
+        _spriteFrame = nil
     }
 
     /// Initializes a sprite using an existing `SpriteFrame`.
     /// - Parameter spriteFrame: The `SpriteFrame` to initialize with.
     public init(spriteFrame: SpriteFrame) {
-        store = .spriteFrame(spriteFrame)
-        underlyingTexture = spriteFrame.texture
+        _texture = spriteFrame.texture
+        _spriteFrame = spriteFrame
     }
 
     public func render<R: Renderer>(with renderer: R) {
@@ -99,7 +77,7 @@ open class SpriteNode: Node, @MainActor DrawableNode {
             isRenderGeometryDirty = false
         }
 
-        let sdlTexture = underlyingTexture.sdlTexture(with: renderer)
+        let sdlTexture = texture.sdlTexture(with: renderer)
         renderer.setTextureColor(sdlTexture, color: color)
         renderer.setTextureAlpha(sdlTexture, alpha: inheritedAlpha)
         renderer.renderTexture(
@@ -112,20 +90,10 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     }
 
     func computeRenderGeometry() -> (sourceRect: Rect, targetQuad: Quad) {
-        let sourceSize: Size
-        let targetSize: Size
-        let sourceRect: Rect
-        switch store {
-        case .texture(let texture):
-            let textureSize = texture.size()
-            sourceSize = textureSize
-            targetSize = textureSize
-            sourceRect = Rect(origin: .zero, size: textureSize)
-        case .spriteFrame(let spriteFrame):
-            sourceSize = spriteFrame.frame.size
-            targetSize = spriteFrame.originalSize
-            sourceRect = spriteFrame.frame
-        }
+        let textureSize = texture.size()
+        let sourceRect = spriteFrame?.frame ?? Rect(origin: .zero, size: textureSize)
+        let sourceSize = sourceRect.size
+        let targetSize = spriteFrame?.originalSize ?? textureSize
 
         // Start with a rect the size of the texture frame, centered at origin.
         let targetRect = Rect(
