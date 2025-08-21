@@ -39,90 +39,16 @@ struct SpriteNodeTests {
 
             let baseTexture = Texture(path: "test_sprite.png")
             let spriteFrame = SpriteFrame(
+                texture: baseTexture,
                 frame: Rect(x: 0, y: 0, width: 32, height: 32),
-                originalSize: Size(width: 64, height: 48),
                 rotated: false,
-                topLeftTrim: .zero
+                offset: .zero,
+                originalSize: Size(width: 64, height: 48)
             )
-            let textureWithTargetSize = Texture(texture: baseTexture, spriteFrame: spriteFrame)
-            let sprite = SpriteNode(texture: textureWithTargetSize)
+            let sprite = SpriteNode(spriteFrame: spriteFrame)
 
             #expect(sprite.size.width.isApproximatelyEqual(to: 64))
             #expect(sprite.size.height.isApproximatelyEqual(to: 48))
-        }
-    }
-
-    @MainActor
-    struct ImagePathInitializerTests {
-        @Test
-        func findsCachedTexture() throws {
-            let mockSDL = MockSDL()
-            let mockSurface = createMockSurface(width: 100, height: 50)
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            sdl = mockSDL
-
-            let texture = Texture(path: "test_sprite.png")
-            TextureCache.shared.addTexture(texture, forKey: "mykey")
-
-            let sprite = SpriteNode(imagePath: "mykey")
-
-            #expect(sprite.texture === texture)
-        }
-
-        @Test
-        func findsSpriteSheetFrame() throws {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-
-            sdl = mockSDL
-            let cache = TextureCache.shared
-            let spriteSheet = createMockSpriteSheetForSpriteTests(frameNames: ["player_idle"])
-
-            cache.addTexturesFromSpriteSheet(spriteSheet)
-
-            let sprite = SpriteNode(imagePath: "player_idle")
-
-            #expect(sprite.texture != nil)
-            #expect(sprite.texture === cache.texture(forKey: "player_idle"))
-        }
-
-        @Test
-        func findsPrefixedSpriteSheetFrame() throws {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-
-            sdl = mockSDL
-            let cache = TextureCache.shared
-            let spriteSheet = createMockSpriteSheetForSpriteTests(frameNames: ["walk_01", "walk_02"])
-
-            cache.addTexturesFromSpriteSheet(spriteSheet, withKeyPrefix: "character")
-
-            let sprite = SpriteNode(imagePath: "character.walk_01")
-
-            #expect(sprite.texture != nil)
-            #expect(sprite.texture === cache.texture(forKey: "character.walk_01"))
-        }
-
-        @Test
-        func fallsBackToFileWhenNotInCache() throws {
-            let mockSDL = MockSDL()
-            let mockSurface = createMockSurface(width: 64, height: 64)
-            given(mockSDL).loadImage(at: .value("fallback_texture.png")).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-
-            sdl = mockSDL
-
-            // Don't add anything to cache, force fallback to file loading
-            let sprite = SpriteNode(imagePath: "fallback_texture.png")
-
-            #expect(sprite.texture != nil)
-            #expect(sprite.size.width.isApproximatelyEqual(to: 64))
-            #expect(sprite.size.height.isApproximatelyEqual(to: 64))
         }
     }
 
@@ -434,57 +360,10 @@ struct SpriteNodeTests {
             #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 722.005126, y: 880.877014)) ?? false)
             #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 573.248718, y: 1418.53076)) ?? false)
         }
-
-        @Test
-        func sizeDiffersFromTextureSize() async throws {
-            sprite.position = Point(x: 600, y: 1300)
-            sprite.size = Size(width: 100, height: 50) // Different from texture size (270x280)
-
-            sprite.render(with: mockRenderer)
-
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            // Source rect should still be the full texture
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 0, y: 0, w: 270, h: 280)) ?? true)
-            // Target should be positioned based on sprite size (100x50), not texture size (270x280)
-            // With default anchor point (0.5, 0.5), sprite should be centered at position
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 550, y: 1275)) ?? false)     // 600-50, 1300-25
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 650, y: 1275)) ?? false)    // 600+50, 1300-25  
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 550, y: 1325)) ?? false)  // 600-50, 1300+25
-        }
-
-        @Test
-        func sizeDiffersFromTextureSizeAndNonCenteredAnchorPoint() async throws {
-            sprite.position = Point(x: 600, y: 1300)
-            sprite.size = Size(width: 100, height: 50) // Different from texture size (270x280)
-            sprite.anchorPoint = Point(x: 0, y: 1) // Top-right corner
-
-            sprite.render(with: mockRenderer)
-
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            // Source rect should still be the full texture
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 0, y: 0, w: 270, h: 280)) ?? true)
-            // Target should be positioned based on sprite size (100x50) with anchor at top-right
-            // Anchor (0, 1) means position is at top-right, so sprite extends down and right
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 600, y: 1250)) ?? false)    // 600+0, 1300-50
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 700, y: 1250)) ?? false)   // 600+100, 1300-50
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 600, y: 1300)) ?? false) // 600+0, 1300+0
-        }
     }
 
     @MainActor
-    class SpriteSheetTransformationRenderTests {
+    final class SpriteFrameTransformationRenderTests {
         let mockRenderer: MockRenderer
         let mockTexture: UnsafeMutablePointer<SDL_Texture>
         let baseTexture: Texture
@@ -495,7 +374,7 @@ struct SpriteNodeTests {
 
         init() {
             let mockSDL = MockSDL()
-            let mockSurface = createMockSurface(width: 512, height: 512) // SpriteSheet texture
+            let mockSurface = createMockSurface(width: 512, height: 512) // Base texture
             given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
             given(mockSDL).destroy(surface: .any).willReturn()
             given(mockSDL).destroy(texture: .any).willReturn()
@@ -521,15 +400,15 @@ struct SpriteNodeTests {
 
         @Test
         func rendersUnrotatedUntrimmedFrame() async throws {
-            // Simple spriteSheet frame extraction - no transformations
+            // Simple sprite frame extraction - no transformations
             let spriteFrame = SpriteFrame(
+                texture: baseTexture,
                 frame: Rect(x: 100, y: 200, width: 64, height: 48),
-                originalSize: Size(width: 64, height: 48),
                 rotated: false,
-                topLeftTrim: .zero
+                offset: .zero,
+                originalSize: Size(width: 64, height: 48)
             )
-            let spriteSheetTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
-            let sprite = SpriteNode(texture: spriteSheetTexture)
+            let sprite = SpriteNode(spriteFrame: spriteFrame)
             sprite.position = Point(x: 300, y: 400)
 
             sprite.render(with: mockRenderer)
@@ -550,47 +429,16 @@ struct SpriteNodeTests {
         }
 
         @Test
-        func rendersUnrotatedUntrimmedFrameWithCustomSize() async throws {
-            // Simple spriteSheet frame extraction - no transformations
-            let spriteFrame = SpriteFrame(
-                frame: Rect(x: 100, y: 200, width: 64, height: 48),
-                originalSize: Size(width: 64, height: 48),
-                rotated: false,
-                topLeftTrim: .zero
-            )
-            let spriteSheetTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
-            let sprite = SpriteNode(texture: spriteSheetTexture)
-            sprite.position = Point(x: 300, y: 400)
-            sprite.size = Size(width: 128, height: 200)
-
-            sprite.render(with: mockRenderer)
-
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            // Source should match the frame rectangle in spriteSheet
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 64, h: 48)) ?? false)
-            // Target should be positioned based on sprite size with no transformations
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 236, y: 300)) ?? false)    // 300-64, 400-100
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 364, y: 300)) ?? false)   // 300+64, 400-100
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 236, y: 500)) ?? false) // 300-64, 400+100
-        }
-
-        @Test
         func rendersRotatedUntrimmedFrame() async throws {
-            // SpriteSheet frame rotated 90 degrees but not trimmed
+            // Sprite frame rotated 90 degrees but not trimmed
             let spriteFrame = SpriteFrame(
+                texture: baseTexture,
                 frame: Rect(x: 100, y: 200, width: 48, height: 64), // Frame is rotated (width/height swapped)
-                originalSize: Size(width: 64, height: 48), // Original sprite size
                 rotated: true,
-                topLeftTrim: .zero
+                offset: .zero,
+                originalSize: Size(width: 64, height: 48)
             )
-            let spriteSheetTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
-            let sprite = SpriteNode(texture: spriteSheetTexture)
+            let sprite = SpriteNode(spriteFrame: spriteFrame)
             sprite.position = Point(x: 300, y: 400)
 
             sprite.render(with: mockRenderer)
@@ -602,7 +450,7 @@ struct SpriteNodeTests {
                 targetTopRight: .any,
                 targetBottomLeft: .any
             ).called(1)
-            // Source should match the rotated frame rectangle in spriteSheet
+            // Source should match the rotated frame rectangle
             #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 48, h: 64)) ?? false)
             // Target should account for 90-degree rotation transformation
             #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 268, y: 424)) ?? false)    // 300-32, 400+24
@@ -610,48 +458,17 @@ struct SpriteNodeTests {
             #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 332, y: 424)) ?? false) // 300+32, 400+24
         }
 
-        @Test
-        func rendersRotatedUntrimmedFrameWithCustomSize() async throws {
-            // SpriteSheet frame rotated 90 degrees but not trimmed
-            let spriteFrame = SpriteFrame(
-                frame: Rect(x: 100, y: 200, width: 48, height: 64), // Frame is rotated (width/height swapped)
-                originalSize: Size(width: 64, height: 48), // Original sprite size
-                rotated: true,
-                topLeftTrim: .zero
-            )
-            let spriteSheetTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
-            let sprite = SpriteNode(texture: spriteSheetTexture)
-            sprite.position = Point(x: 300, y: 400)
-            sprite.size = Size(width: 128, height: 200)
-
-            sprite.render(with: mockRenderer)
-
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            // Source should match the rotated frame rectangle in spriteSheet
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 48, h: 64)) ?? false)
-            // Target should account for 90-degree rotation transformation
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 236, y: 500)) ?? false)    // 300-64, 400+100
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 236, y: 300)) ?? false)   // 300-64, 400-100
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 364, y: 500)) ?? false) // 300+64, 400+100
-        }
-
         @Test  
         func rendersUnrotatedTrimmedFrame() async throws {
-            // SpriteSheet frame with trimming but no rotation
+            // Sprite frame with trimming but no rotation
             let spriteFrame = SpriteFrame(
+                texture: baseTexture,
                 frame: Rect(x: 100, y: 200, width: 48, height: 32), // Trimmed size
-                originalSize: Size(width: 64, height: 48), // Original sprite size
                 rotated: false,
-                topLeftTrim: Point(x: 2, y: 10) // Trimmed area position
+                offset: Point(x: 2, y: 10),
+                originalSize: Size(width: 64, height: 48)
             )
-            let spriteSheetTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
-            let sprite = SpriteNode(texture: spriteSheetTexture)
+            let sprite = SpriteNode(spriteFrame: spriteFrame)
             sprite.position = Point(x: 300, y: 400)
 
             sprite.render(with: mockRenderer)
@@ -663,7 +480,7 @@ struct SpriteNodeTests {
                 targetTopRight: .any,
                 targetBottomLeft: .any
             ).called(1)
-            // Source should match the trimmed frame rectangle in spriteSheet
+            // Source should match the trimmed frame rectangle
             #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 48, h: 32)) ?? false)
             // Target should account for trimming translation offset
             #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 270, y: 386)) ?? false)    // 300-32+2, 400-24+10
@@ -672,47 +489,16 @@ struct SpriteNodeTests {
         }
 
         @Test
-        func rendersUnrotatedTrimmedFrameWithCustomSize() async throws {
-            // SpriteSheet frame with trimming but no rotation
+        func rendersRotatedAndTrimmedSpriteFrame() async throws {
+            // Sprite frame with both rotation and trimming
             let spriteFrame = SpriteFrame(
-                frame: Rect(x: 100, y: 200, width: 48, height: 32), // Trimmed size
-                originalSize: Size(width: 64, height: 48), // Original sprite size
-                rotated: false,
-                topLeftTrim: Point(x: 2, y: 10) // Trimmed area position
-            )
-            let spriteSheetTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
-            let sprite = SpriteNode(texture: spriteSheetTexture)
-            sprite.position = Point(x: 300, y: 400)
-            sprite.size = Size(width: 128, height: 192)
-
-            sprite.render(with: mockRenderer)
-
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            // Source should match the trimmed frame rectangle in spriteSheet
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 48, h: 32)) ?? false)
-            // Target should account for trimming translation offset
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 240, y: 344)) ?? false)    // 300-64+4, 400-96+40
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 336, y: 344)) ?? false)   // 300+64-28, 400-96+40
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 240, y: 472)) ?? false) // 300-64+4, 400+96-24
-        }
-
-        @Test
-        func rendersRotatedAndTrimmedSpriteSheetSprite() async throws {
-            // SpriteSheet frame with both rotation and trimming
-            let spriteFrame = SpriteFrame(
+                texture: baseTexture,
                 frame: Rect(x: 100, y: 200, width: 32, height: 48), // Rotated and trimmed size
-                originalSize: Size(width: 64, height: 48), // Original sprite size
                 rotated: true,
-                topLeftTrim: Point(x: 2, y: 10) // Trimmed area position
+                offset: Point(x: 2, y: 10),
+                originalSize: Size(width: 64, height: 48)
             )
-            let spriteSheetTexture = Texture(texture: baseTexture, spriteFrame: spriteFrame)
-            let sprite = SpriteNode(texture: spriteSheetTexture)
+            let sprite = SpriteNode(spriteFrame: spriteFrame)
             sprite.position = Point(x: 300, y: 400)
 
             sprite.render(with: mockRenderer)
@@ -724,7 +510,7 @@ struct SpriteNodeTests {
                 targetTopRight: .any,
                 targetBottomLeft: .any
             ).called(1)
-            // Source should match the rotated and trimmed frame rectangle in spriteSheet
+            // Source should match the rotated and trimmed frame rectangle
             #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 32, h: 48)) ?? false)
             // Target should account for both rotation and trimming transformations combined
             #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 270, y: 418)) ?? false)
@@ -734,11 +520,3 @@ struct SpriteNodeTests {
     }
 }
 
-private func createMockSpriteSheetForSpriteTests(frameNames: [String]) -> SpriteSheet {
-    // Create mock spriteSheet data and load it through the regular SpriteSheet init
-    let mockSDL = sdl as! MockSDL
-    given(mockSDL).loadFile(at: .value("sprite_spriteSheet.json")).willReturn(createMockSpriteSheetData(frameNames: frameNames, imageName: "sprite_spriteSheet.png", originalSize: (width: 40, height: 42)))
-    given(mockSDL).loadImage(at: .value("sprite_spriteSheet.png")).willReturn(createMockSurface(width: 512, height: 512))
-    
-    return SpriteSheet(path: "sprite_spriteSheet.json")
-}

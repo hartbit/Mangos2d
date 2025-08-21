@@ -5,6 +5,25 @@ import Mockable
 @testable import Mangos2d
 
 struct TextureTests {
+    @MainActor
+    struct AtPathFactoryTests {
+        @Test
+        func findsCachedTexture() throws {
+            let mockSDL = MockSDL()
+            let mockSurface = createMockSurface(width: 100, height: 50)
+            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
+            given(mockSDL).destroy(surface: .any).willReturn()
+            given(mockSDL).destroy(texture: .any).willReturn()
+            sdl = mockSDL
+
+            let texture1 = TextureCache.shared.addTexture(atPath: "test_sprite.png")
+
+            let texture2 = Texture.atPath("test_sprite.png")
+
+            #expect(texture1 === texture2)
+        }
+    }
+
     struct SizeTests {
         @Test
         func sizeTriggersLoadingWhenPending() throws {

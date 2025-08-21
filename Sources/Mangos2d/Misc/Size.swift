@@ -26,3 +26,17 @@ public struct Size: Equatable, Sendable {
        return Size(width: left.width / right, height: left.height / right)
     }
 }
+
+extension Size: Decodable {
+    private enum CodingKeys: CodingKey {
+        case width, height
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            width: try values.decode(Double.self, forKey: .width),
+            height: try values.decode(Double.self, forKey: .height)
+        )
+    }
+}

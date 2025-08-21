@@ -3,18 +3,14 @@ import Mangos2d
 final class StartScene: Scene {
     let sprite: SpriteNode
     var isReducingAlpha = true
-    let atlas: TextureAtlas
 
     override init() {
-        atlas = TextureCache.shared.addTexturesFromAtlas(atPath: "Assets/Pack1-Low.json")
-        sprite = SpriteNode(imagePath: "PackInterfaceTop")
-//        let winSize = Director.shared.windowSizeInPixels
+        SpriteFrameCache.shared.addSpriteFrames(fromSheetAtPath: "Assets/Pack1-Low.json")
+        sprite = SpriteNode(spriteFrame: .named("PackInterfaceTop"))
+        let winSize = Director.shared.windowSizeInPixels
         sprite.anchorPoint = Point(x: 0, y: 0)
-        sprite.position = Point(
-            x: 0,
-            y: 0
-        )
-        sprite.setScale(4)
+        sprite.setScale(winSize.width / sprite.size.width)
+        sprite.position = .zero
         super.init()
         backgroundColor = .white
         addChild(sprite)

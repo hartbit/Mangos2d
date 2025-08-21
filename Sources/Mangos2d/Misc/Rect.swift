@@ -84,3 +84,18 @@ internal extension Rect {
     }
 }
 
+extension Rect: Decodable {
+    private enum CodingKeys: CodingKey {
+        case x, y, width, height
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            x: try values.decode(Double.self, forKey: .x),
+            y: try values.decode(Double.self, forKey: .y),
+            width: try values.decode(Double.self, forKey: .width),
+            height: try values.decode(Double.self, forKey: .height)
+        )
+    }
+}

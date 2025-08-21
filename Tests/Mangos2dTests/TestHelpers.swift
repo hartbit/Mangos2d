@@ -84,7 +84,7 @@ func createMockSpriteSheetData(
         sprites[frameName] = [
             "frame": ["x": 0, "y": 0, "width": frameSize.width, "height": frameSize.height],
             "rotated": rotated,
-            "topLeftTrim": ["x": trimOffset.x, "y": trimOffset.y],
+            "offset": ["x": trimOffset.x, "y": trimOffset.y],
             "originalSize": ["width": actualOriginalSize.width, "height": actualOriginalSize.height]
         ]
     }

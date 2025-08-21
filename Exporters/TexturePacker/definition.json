@@ -9,7 +9,7 @@
         "{{ sprite.trimmedName }}": {
             "frame": { "x": {{ sprite.frameRect.x }}, "y": {{ sprite.frameRect.y }}, "width": {{ sprite.frameRect.width }}, "height": {{ sprite.frameRect.height }} },
             "rotated": {{ sprite.rotated }},
-            "topLeftTrim": { "x": {{ sprite.sourceRect.x }}, "y": {{ sprite.sourceRect.y }} },
+            "offset": { "x": {{ sprite.sourceRect.x }}, "y": {{ sprite.sourceRect.y }} },
             "originalSize": { "width": {{ sprite.untrimmedSize.width }}, "height": {{ sprite.untrimmedSize.height }} }
         }{% if not forloop.last %},{% endif %}{% endfor %}
     }
