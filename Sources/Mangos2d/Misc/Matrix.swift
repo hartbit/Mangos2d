@@ -56,37 +56,6 @@ public struct Matrix: Equatable, Sendable {
         m22 = 1
     }
 
-    /// Creates a matrix representing an affine transformation of a translation, a scale, a second translation, and a
-    /// rotation.
-    /// - Parameters:
-    ///     - translation1: The first translation of the transform.
-    ///     - scale: The scale of the transform.
-    ///     - translation2: The first translation of the transform.
-    ///     - rotation: The rotation of the transform (in radians).
-    ///
-    /// ```
-    /// translation1     scale     translation2       rotation
-    ///  ⎡1 0 t1_x⎤   ⎡s_x   0 0⎤   ⎡1 0 t2_x⎤   ⎡cos(r) -sin(r) 0⎤
-    ///  ⎢0 1 t1_y⎥ × ⎢  0 s_y 0⎥ × ⎢0 1 t2_y⎥ × ⎢sin(r)  cos(r) 0⎥
-    ///  ⎣0 0    1⎦   ⎣  0   0 1⎦   ⎣0 0    1⎦   ⎣     0       0 1⎦
-    /// ```
-    ///
-    @inline(__always)
-    public init(translation1: Point, scale: Scale, translation2: Point, rotation: Double) {
-        // Rotation is negated because we are in a right-handed coordinate system (y-axis points down).
-        let cos = cos(-rotation)
-        let sin = sin(-rotation)
-        m00 = cos * scale.x
-        m01 = sin * scale.y
-        m02 = 0
-        m10 = -sin * scale.x
-        m11 = cos * scale.y
-        m12 = 0
-        m20 = translation2.x * scale.x + translation1.x
-        m21 = translation2.y * scale.y + translation1.y
-        m22 = 1
-    }
-
     @inline(__always)
     public static func * (lhs: Matrix, rhs: Matrix) -> Matrix {
         return Matrix(

@@ -4,10 +4,10 @@ public struct Size: Equatable, Sendable {
     public static let zero = Size(width: 0, height: 0)
 
     /// The size's width.
-    public let width: Double
+    public var width: Double
 
     /// The size's height.
-    public let height: Double
+    public var height: Double
 
     /// Creates a size.
     @inline(__always)

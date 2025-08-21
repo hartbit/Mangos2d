@@ -3,10 +3,10 @@ import SDL
 /// A rectangular region.
 public struct Rect: Equatable, Sendable {
     /// The rect's origin.
-    public let origin: Point
+    public var origin: Point
 
     /// The rect's size.
-    public let size: Size
+    public var size: Size
 
     /// Creates a rectangle.
     @inline(__always)

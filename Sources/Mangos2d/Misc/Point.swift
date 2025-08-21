@@ -6,10 +6,10 @@ public struct Point: Equatable, Sendable {
     public static let zero = Point(x: 0, y: 0)
 
     /// The point's x-coordinate value.
-    public let x: Double
+    public var x: Double
 
     /// The pooint's y-coordinate value.
-    public let y: Double
+    public var y: Double
 
     /// Creates a point.
     @inline(__always)

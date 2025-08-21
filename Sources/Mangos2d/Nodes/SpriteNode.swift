@@ -7,14 +7,14 @@ open class SpriteNode: Node, @MainActor DrawableNode {
         case spriteFrame(SpriteFrame)
     }
 
-    private var _underlyingTexture: Texture?
+    private var underlyingTexture: Texture
 
     /// Defines the point in the sprite that corresponds to the node’s position.
     /// - Note: You specify the value for this property in the unit coordinate space. The default value is (0.5,0.5),
     /// which means that the sprite is centered on its position.
     public var anchorPoint: Point = Point(x: 0.5, y: 0.5) {
         didSet {
-            isRenderingGeometryDirty = true
+            isRenderGeometryDirty = true
         }
     }
 
@@ -40,7 +40,8 @@ open class SpriteNode: Node, @MainActor DrawableNode {
         set {
             if let newValue {
                 store = .texture(newValue)
-                isRenderingGeometryDirty = true
+                underlyingTexture = newValue
+                isRenderGeometryDirty = true
             }
         }
     }
@@ -58,7 +59,8 @@ open class SpriteNode: Node, @MainActor DrawableNode {
         set {
             if let newValue {
                 store = .spriteFrame(newValue)
-                isRenderingGeometryDirty = true
+                underlyingTexture = newValue.texture
+                isRenderGeometryDirty = true
             }
         }
     }
@@ -71,29 +73,30 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     private var targetTopLeft: SDL_FPoint = SDL_FPoint()
     private var targetTopRight: SDL_FPoint = SDL_FPoint()
     private var targetBottomLeft: SDL_FPoint = SDL_FPoint()
-    private var isRenderingGeometryDirty: Bool = true
+    private var isRenderGeometryDirty: Bool = true
 
     /// Initializes a sprite using an existing `Texture`.
     /// - Parameter texture: The texture to initialize with.
     public init(texture: Texture) {
-        self.store = .texture(texture)
+        store = .texture(texture)
+        underlyingTexture = texture
     }
 
     /// Initializes a sprite using an existing `SpriteFrame`.
     /// - Parameter spriteFrame: The `SpriteFrame` to initialize with.
     public init(spriteFrame: SpriteFrame) {
         store = .spriteFrame(spriteFrame)
+        underlyingTexture = spriteFrame.texture
     }
 
     public func render<R: Renderer>(with renderer: R) {
-        if isRenderingGeometryDirty {
+        if isRenderGeometryDirty {
             let geometry = computeRenderGeometry()
             sourceRect = geometry.sourceRect.sdlRect
-            let targetQuad = worldTransform * geometry.targetQuad
-            targetTopLeft = targetQuad.topLeft.sdlPoint
-            targetTopRight = targetQuad.topRight.sdlPoint
-            targetBottomLeft = targetQuad.bottomLeft.sdlPoint
-            isRenderingGeometryDirty = false
+            targetTopLeft = geometry.targetQuad.topLeft.sdlPoint
+            targetTopRight = geometry.targetQuad.topRight.sdlPoint
+            targetBottomLeft = geometry.targetQuad.bottomLeft.sdlPoint
+            isRenderGeometryDirty = false
         }
 
         let sdlTexture = underlyingTexture.sdlTexture(with: renderer)
@@ -124,17 +127,20 @@ open class SpriteNode: Node, @MainActor DrawableNode {
             sourceRect = spriteFrame.frame
         }
 
+        // Start with a rect the size of the texture frame, centered at origin.
         let targetRect = Rect(
             origin: Point(x: -sourceSize.width / 2, y: -sourceSize.height / 2),
             size: sourceSize
         )
 
+        // Generate the texture matrix transform.
         let textureTransform = computeTextureTransform(
             sourceSize: sourceSize,
             targetSize: targetSize
         )
 
-        let targetQuad = textureTransform * targetRect
+        // Apply the texture matrix transform before the world transform.
+        let targetQuad = worldTransform * (textureTransform * targetRect)
 
         return (sourceRect: sourceRect, targetQuad: targetQuad)
     }
@@ -143,46 +149,28 @@ open class SpriteNode: Node, @MainActor DrawableNode {
         sourceSize: Size,
         targetSize: Size
     ) -> Matrix {
-        let anchorOffset = Point(x: (0.5 - anchorPoint.x) * targetSize.width, y: (0.5 - anchorPoint.y) * targetSize.height)
-        var trimOffset: Point = .zero
+        var translation = Point(
+            x: (0.5 - anchorPoint.x) * targetSize.width,
+            y: (0.5 - anchorPoint.y) * targetSize.height
+        )
         var rotation: Double = 0
 
         if let spriteFrame = self.spriteFrame {
-            // Atlas texture with sprite frame information
             rotation = spriteFrame.rotated ? Double.pi / 2 : 0
             let rotatedSourceSize = spriteFrame.rotated ? Size(width: sourceSize.height, height: sourceSize.width) : sourceSize
-            trimOffset = Point(
-                x: (rotatedSourceSize.width - targetSize.width) / 2 + spriteFrame.offset.x,
-                y: (rotatedSourceSize.height - targetSize.height) / 2 + spriteFrame.offset.y,
-            )
+            translation.x += (rotatedSourceSize.width - targetSize.width) / 2 + spriteFrame.offset.x
+            translation.y += (rotatedSourceSize.height - targetSize.height) / 2 + spriteFrame.offset.y
         }
 
         return Matrix(
-            translation1: anchorOffset,
-            scale: .identity,
-            translation2: trimOffset,
-            rotation: rotation
+            translation: translation,
+            rotation: rotation,
+            scale: .identity
         )
-    }
-
-
-    internal var underlyingTexture: Texture {
-        if let _underlyingTexture {
-            return _underlyingTexture
-        }
-
-        switch store {
-        case .texture(let texture):
-            _underlyingTexture = texture
-        case .spriteFrame(let spriteFrame):
-            _underlyingTexture = spriteFrame.texture
-        }
-
-        return _underlyingTexture!
     }
 
     internal override func setWorldTransformDirty() {
         super.setWorldTransformDirty()
-        isRenderingGeometryDirty = true
+        isRenderGeometryDirty = true
     }
 }
