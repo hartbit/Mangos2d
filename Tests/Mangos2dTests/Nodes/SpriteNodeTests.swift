@@ -10,15 +10,7 @@ struct SpriteNodeTests {
     struct TextureInitializer {
         @Test
         func anchorPointAndSizeInitialValues() async throws {
-            let mockSDL = MockSDL()
-            let mockSurface = createMockSurface(width: 100, height: 50)
-
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            sdl = mockSDL
-
-            let texture = Texture(path: "test_sprite.png")
+            let texture = createTestTexture(width: 100, height: 50)
             let sprite = SpriteNode(texture: texture)
 
             #expect(sprite.anchorPoint.x.isApproximatelyEqual(to: 0.5))
@@ -29,15 +21,7 @@ struct SpriteNodeTests {
 
         @Test
         func usesTargetSizeWhenPresent() async throws {
-            let mockSDL = MockSDL()
-            let mockSurface = createMockSurface(width: 100, height: 50)
-
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            sdl = mockSDL
-
-            let baseTexture = Texture(path: "test_sprite.png")
+            let baseTexture = createTestTexture(width: 100, height: 50)
             let spriteFrame = SpriteFrame(
                 texture: baseTexture,
                 frame: Rect(x: 0, y: 0, width: 32, height: 32),
@@ -63,16 +47,9 @@ struct SpriteNodeTests {
         var targetBottomLeft: SDL_FPoint?
 
         init() {
-            let mockSDL = MockSDL()
-            let mockSurface = createMockSurface(width: 270, height: 280)
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            sdl = mockSDL
-
             mockRenderer = MockRenderer()
             mockTexture = createMockTexture(width: 270, height: 280)
-            sprite = SpriteNode(texture: Texture(path: "test_sprite.png"))
+            sprite = SpriteNode(texture: createTestTexture(width: 270, height: 280))
 
             given(mockRenderer).createTexture(from: .any).willReturn(mockTexture)
             given(mockRenderer).setTextureColor(.any, color: .any).willReturn()
@@ -374,15 +351,13 @@ struct SpriteNodeTests {
 
         init() {
             let mockSDL = MockSDL()
-            let mockSurface = createMockSurface(width: 512, height: 512) // Base texture
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
             given(mockSDL).destroy(surface: .any).willReturn()
             given(mockSDL).destroy(texture: .any).willReturn()
             sdl = mockSDL
 
             mockRenderer = MockRenderer()
             mockTexture = createMockTexture(width: 512, height: 512)
-            baseTexture = Texture(path: "spriteSheet.png")
+            baseTexture = createTestTexture(width: 512, height: 512)
 
             given(mockRenderer).createTexture(from: .any).willReturn(mockTexture)
             given(mockRenderer).setTextureColor(.any, color: .any).willReturn()

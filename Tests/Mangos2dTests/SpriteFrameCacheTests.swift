@@ -16,7 +16,7 @@ struct SpriteFrameCacheTests {
             sdl = mockSDL
             let cache = SpriteFrameCache.shared
             
-            let texture = Texture(path: "test.png")
+            let texture = createTestTexture()
             let spriteFrame = SpriteFrame(
                 texture: texture,
                 frame: Rect(x: 0, y: 0, width: 32, height: 32),
@@ -55,7 +55,7 @@ struct SpriteFrameCacheTests {
             sdl = mockSDL
             let cache = SpriteFrameCache.shared
             
-            let texture = Texture(path: "remove_test.png")
+            let texture = createTestTexture()
             let spriteFrame = SpriteFrame(
                 texture: texture,
                 frame: Rect(x: 10, y: 20, width: 64, height: 48),
@@ -80,8 +80,8 @@ struct SpriteFrameCacheTests {
             sdl = mockSDL
             let cache = SpriteFrameCache.shared
             
-            let texture1 = Texture(path: "clear1.png")
-            let texture2 = Texture(path: "clear2.png")
+            let texture1 = createTestTexture()
+            let texture2 = createTestTexture()
             let spriteFrame1 = SpriteFrame(
                 texture: texture1,
                 frame: Rect(x: 0, y: 0, width: 32, height: 32),
@@ -168,7 +168,7 @@ struct SpriteFrameCacheTests {
             #expect(cache.spriteFrame(named: "conflicting_frame")?.frame.width.isApproximatelyEqual(to: 32) ?? false)
             
             // Add individual frame with same name (overwrites sheet frame)
-            let texture = Texture(path: "individual.png")
+            let texture = createTestTexture()
             let individualSpriteFrame = SpriteFrame(
                 texture: texture,
                 frame: Rect(x: 0, y: 0, width: 64, height: 64),
@@ -246,7 +246,7 @@ struct SpriteFrameCacheTests {
             let cache = SpriteFrameCache.shared
             
             // Add individual sprite frame and sheet frame
-            let texture = Texture(path: "individual.png")
+            let texture = createTestTexture()
             let individualSpriteFrame = SpriteFrame(
                 texture: texture,
                 frame: Rect(x: 0, y: 0, width: 32, height: 32),
@@ -284,7 +284,7 @@ struct SpriteFrameCacheTests {
             cache.addSpriteFrames(fromSheetAtPath: "conflict_sheet.json")
             
             // Add individual frame with same name (overwrites sheet frame)
-            let texture = Texture(path: "individual.png")
+            let texture = createTestTexture()
             let individualSpriteFrame = SpriteFrame(
                 texture: texture,
                 frame: Rect(x: 0, y: 0, width: 64, height: 64),

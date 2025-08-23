@@ -227,8 +227,8 @@ struct SceneTests {
             var renderOrder: [String] = []
 
             // Create different textures for grouping
-            let textureA = Texture(path: "textureA.png")
-            let textureB = Texture(path: "textureB.png")
+            let textureA = createTestTexture()
+            let textureB = createTestTexture()
 
             // Add nodes with same z-position but different textures in mixed order
             let nodeA1 = MockDrawableNode(id: "A1", zPosition: 1, texture: textureA) { renderOrder.append($0) }
@@ -268,8 +268,8 @@ struct SceneTests {
             scene.ignoresSiblingOrder = true
             var renderOrder: [String] = []
 
-            let textureA = Texture(path: "textureA.png")
-            let textureB = Texture(path: "textureB.png")
+            let textureA = createTestTexture()
+            let textureB = createTestTexture()
 
             // Node with higher z-position but different texture
             let lowZNodeA = MockDrawableNode(id: "lowA", zPosition: 1, texture: textureA) { renderOrder.append($0) }
@@ -299,8 +299,8 @@ struct SceneTests {
             let scene = Scene()
             var renderOrder: [String] = []
 
-            let textureA = Texture(path: "textureA.png")
-            let textureB = Texture(path: "textureB.png")
+            let textureA = createTestTexture()
+            let textureB = createTestTexture()
 
             let nodeA = MockDrawableNode(id: "A", zPosition: 1, texture: textureA) { renderOrder.append($0) }
             let nodeB = MockDrawableNode(id: "B", zPosition: 1, texture: textureB) { renderOrder.append($0) }
@@ -336,7 +336,7 @@ struct SceneTests {
             scene.ignoresSiblingOrder = true
             var renderOrder: [String] = []
 
-            let sharedTexture = Texture(path: "shared.png")
+            let sharedTexture = createTestTexture()
 
             let node1 = MockDrawableNode(id: "first", zPosition: 1, texture: sharedTexture) { renderOrder.append($0) }
             let node2 = MockDrawableNode(id: "second", zPosition: 1, texture: sharedTexture) { renderOrder.append($0) }
@@ -363,8 +363,8 @@ struct SceneTests {
             scene.ignoresSiblingOrder = true
             var renderOrder: [String] = []
 
-            let textureA = Texture(path: "textureA.png")
-            let textureB = Texture(path: "textureB.png")
+            let textureA = createTestTexture()
+            let textureB = createTestTexture()
 
             let parent = Node()
             let childA = MockDrawableNode(id: "childA", zPosition: 1, texture: textureA) { renderOrder.append($0) }
@@ -401,7 +401,7 @@ private class MockDrawableNode: Node, DrawableNode {
     private let onRender: (String) -> Void
     
     init(id: String, zPosition: Double, onRender: @escaping (String) -> Void) {
-        self.texture = Texture(path: "dummy.png")
+        self.texture = createTestTexture()
         self.id = id
         self.onRender = onRender
         super.init()

@@ -51,6 +51,11 @@ func createMockTexture(width: Int32, height: Int32) -> UnsafeMutablePointer<SDL_
     return texture
 }
 
+func createTestTexture(width: Int32 = 32, height: Int32 = 32) -> Texture {
+    let surface = createMockSurface(width: width, height: height)
+    return Texture(surface: surface)
+}
+
 extension SDL_FRect {
     func isApproximatelyEqual(to other: SDL_FRect) -> Bool {
         return x.isApproximatelyEqual(to: other.x) &&

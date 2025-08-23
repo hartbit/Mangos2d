@@ -34,14 +34,14 @@ public extension TextureCache {
     ///
     /// - Parameter path: The file path to the texture resource.
     /// - Returns: The cached or newly created texture.
-    /// - Note: If the path does not point to a valid image, this function will not
-    /// fail, but will return a `Texture` object which will crash when loaded.
+    /// - Note: If the path does not point to a valid image, this function will crash.
     @discardableResult
     func addTexture(atPath path: String) -> Texture {
         if let texture = texture(forKey: path) {
             return texture
         } else {
-            let texture = Texture(path: path)
+            let surface = sdl.loadImage(at: path)
+            let texture = Texture(surface: surface)
             textures[path] = Weak(value: texture)
             return texture
         }

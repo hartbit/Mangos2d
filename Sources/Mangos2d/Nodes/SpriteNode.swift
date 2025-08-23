@@ -1,13 +1,11 @@
 import SDL
 import Foundation
 
+/// A drawable node that displays a texture or sprite frame.
 open class SpriteNode: Node, @MainActor DrawableNode {
     private var _texture: Texture
     private var _spriteFrame: SpriteFrame?
 
-    /// Defines the point in the sprite that corresponds to the node’s position.
-    /// - Note: You specify the value for this property in the unit coordinate space. The default value is (0.5,0.5),
-    /// which means that the sprite is centered on its position.
     public var anchorPoint: Point = Point(x: 0.5, y: 0.5) {
         didSet {
             isRenderGeometryDirty = true
@@ -15,7 +13,7 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     }
 
     public var size: Size {
-        return _spriteFrame?.originalSize ?? _texture.size()
+        return _spriteFrame?.originalSize ?? _texture.size
     }
 
     /// The `Texture` used to draw the sprite.
@@ -89,8 +87,8 @@ open class SpriteNode: Node, @MainActor DrawableNode {
         )
     }
 
-    func computeRenderGeometry() -> (sourceRect: Rect, targetQuad: Quad) {
-        let textureSize = texture.size()
+    internal func computeRenderGeometry() -> (sourceRect: Rect, targetQuad: Quad) {
+        let textureSize = texture.size
         let sourceRect = spriteFrame?.frame ?? Rect(origin: .zero, size: textureSize)
         let sourceSize = sourceRect.size
         let targetSize = spriteFrame?.originalSize ?? textureSize
@@ -113,7 +111,7 @@ open class SpriteNode: Node, @MainActor DrawableNode {
         return (sourceRect: sourceRect, targetQuad: targetQuad)
     }
 
-    func computeTextureTransform(
+    internal func computeTextureTransform(
         sourceSize: Size,
         targetSize: Size
     ) -> Matrix {
