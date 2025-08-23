@@ -54,7 +54,7 @@ struct TextureTests {
             sdl = mockSDL
             let texture = Texture(surface: mockSurface)
 
-            // Get the texture to transition to ready state
+            // Get the texture to transition to texture state
             _ = texture.sdlTexture(with: mockRenderer)
             
             let size = texture.size
@@ -112,7 +112,7 @@ struct TextureTests {
     
     struct StateTransitionTests {
         @Test
-        func stateTransitionsCorrectlyLoadedToReady() throws {
+        func stateTransitionsCorrectlySurfaceToTexture() throws {
             let mockSDL = MockSDL()
             let mockRenderer = MockRenderer()
             let mockSurface = createMockSurface(width: 100, height: 100)
@@ -124,16 +124,16 @@ struct TextureTests {
             sdl = mockSDL
             let texture = Texture(surface: mockSurface)
 
-            // Start in loaded state - check size
+            // Start in surface state - check size
             let sizeAfterLoad = texture.size
             #expect(sizeAfterLoad.width == 100)
             
-            // Now in loaded state - trigger texture creation
+            // Now in surface state - trigger texture creation
             let textureResult = texture.sdlTexture(with: mockRenderer)
             #expect(textureResult == mockTexture)
             verify(mockRenderer).createTexture(from: .any).called(1)
             
-            // Now in ready state - subsequent calls should not create new texture
+            // Now in texture state - subsequent calls should not create new texture
             let textureResult2 = texture.sdlTexture(with: mockRenderer)
             #expect(textureResult2 == mockTexture)
             verify(mockRenderer).createTexture(from: .any).called(1) // Still only called once
@@ -142,7 +142,7 @@ struct TextureTests {
     
     struct ResourceCleanupTests {
         @Test
-        func destroysSurfaceWhenDeallocatedInLoadedState() throws {
+        func destroysSurfaceWhenDeallocatedInSurfaceState() throws {
             let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 100, height: 100)
             
@@ -161,7 +161,7 @@ struct TextureTests {
         }
         
         @Test
-        func destroysTextureWhenDeallocatedInReadyState() throws {
+        func destroysTextureWhenDeallocatedInTextureState() throws {
             let mockSDL = MockSDL()
             let mockRenderer = MockRenderer()
             let mockSurface = createMockSurface(width: 100, height: 100)
@@ -175,7 +175,7 @@ struct TextureTests {
             
             do {
                 let texture = Texture(surface: mockSurface)
-                _ = texture.sdlTexture(with: mockRenderer) // Moves to ready state
+                _ = texture.sdlTexture(with: mockRenderer) // Moves to texture state
             } // texture is deallocated here
             
             // Texture should be destroyed, but not surface (surface was destroyed during state transition)
