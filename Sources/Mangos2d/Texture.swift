@@ -25,13 +25,6 @@ public final class Texture {
 }
 
 public extension Texture {
-    /// Returns a `Texture` by its path from the `TextureCache`.
-    /// - Parameter path: The path of the image.
-    /// - Returns: The cached or newly created `Texture`.
-    @MainActor static func atPath(_ path: String) -> Texture {
-        return TextureCache.shared.addTexture(atPath: path)
-    }
-
     /// The size of the texture.
     var size: Size {
         switch state {

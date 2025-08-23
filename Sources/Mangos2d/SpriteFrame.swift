@@ -6,15 +6,6 @@ public struct SpriteFrame {
         case reference(Texture)
     }
 
-    /// Returns the `SpriteFrame` from its name from the `SpriteFrameCache`.
-    /// - Note: Will crash if the cache did not contain a `SpriteFrame` with that name.
-    public static func named(_ name: String) -> SpriteFrame {
-        if let spriteFrame = SpriteFrameCache.shared.spriteFrame(named: name) {
-            return spriteFrame
-        } else {
-            preconditionFailure("No SpriteFrame named \(name)")
-        }
-    }
 
     private let textureSource: TextureSource
 

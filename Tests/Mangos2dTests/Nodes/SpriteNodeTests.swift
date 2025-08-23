@@ -34,6 +34,44 @@ struct SpriteNodeTests {
             #expect(sprite.size.width.isApproximatelyEqual(to: 64))
             #expect(sprite.size.height.isApproximatelyEqual(to: 48))
         }
+        
+        @Test
+        func textureAtPathInitializer() async throws {
+            let mockSDL = MockSDL()
+            let mockSurface = createMockSurface(width: 120, height: 80)
+            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
+            given(mockSDL).destroy(surface: .any).willReturn()
+            given(mockSDL).destroy(texture: .any).willReturn()
+            sdl = mockSDL
+
+            let sprite = SpriteNode(textureAtPath: "test_image.png")
+
+            #expect(sprite.size.width.isApproximatelyEqual(to: 120))
+            #expect(sprite.size.height.isApproximatelyEqual(to: 80))
+        }
+        
+        @Test
+        func spriteFrameNamedInitializer() async throws {
+            let mockSDL = MockSDL()
+            given(mockSDL).destroy(surface: .any).willReturn()
+            given(mockSDL).destroy(texture: .any).willReturn()
+            sdl = mockSDL
+
+            let baseTexture = createTestTexture(width: 200, height: 150)
+            let spriteFrame = SpriteFrame(
+                texture: baseTexture,
+                frame: Rect(x: 10, y: 10, width: 50, height: 40),
+                rotated: false,
+                offset: .zero,
+                originalSize: Size(width: 60, height: 50)
+            )
+            
+            SpriteFrameCache.shared.addSpriteFrame(spriteFrame, withName: "test_frame")
+            let sprite = SpriteNode(spriteFrameNamed: "test_frame")
+            
+            #expect(sprite.size.width.isApproximatelyEqual(to: 60))
+            #expect(sprite.size.height.isApproximatelyEqual(to: 50))
+        }
     }
 
     @MainActor

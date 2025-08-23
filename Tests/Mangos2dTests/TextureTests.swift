@@ -6,9 +6,9 @@ import Mockable
 
 struct TextureTests {
     @MainActor
-    struct AtPathFactoryTests {
+    struct TextureCacheIntegrationTests {
         @Test
-        func findsCachedTexture() throws {
+        func texturesFromSamePathAreCached() throws {
             let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 100, height: 50)
             given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
@@ -18,7 +18,7 @@ struct TextureTests {
 
             let texture1 = TextureCache.shared.addTexture(atPath: "test_sprite.png")
 
-            let texture2 = Texture.atPath("test_sprite.png")
+            let texture2 = TextureCache.shared.addTexture(atPath: "test_sprite.png")
 
             #expect(texture1 === texture2)
         }

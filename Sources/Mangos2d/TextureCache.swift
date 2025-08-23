@@ -25,9 +25,7 @@ public final class TextureCache {
     private var textures: [String: Weak<Texture>] = [:]
 
     private init() {}
-}
 
-public extension TextureCache {
     /// Returns the `Texture` containing the image at the path. If a texture already
     /// exists in the cache, it is returned. Otherwise, a new `Texture` is created and
     /// stored in the cache.
@@ -36,7 +34,7 @@ public extension TextureCache {
     /// - Returns: The cached or newly created texture.
     /// - Note: If the path does not point to a valid image, this function will crash.
     @discardableResult
-    func addTexture(atPath path: String) -> Texture {
+    public func addTexture(atPath path: String) -> Texture {
         if let texture = texture(forKey: path) {
             return texture
         } else {
@@ -53,7 +51,7 @@ public extension TextureCache {
     ///
     /// - Parameter key: The cache key for the desired texture.
     /// - Returns: The cached texture, or `nil` if not found or deallocated.
-    func texture(forKey key: String) -> Texture? {
+    public func texture(forKey key: String) -> Texture? {
         return textures[key]?.value
     }
 
@@ -63,14 +61,14 @@ public extension TextureCache {
     /// it's still referenced elsewhere.
     ///
     /// - Parameter key: The cache key of the texture to remove.
-    func removeTexture(forKey key: String) {
+    public func removeTexture(forKey key: String) {
         textures.removeValue(forKey: key)
     }
 
     /// Removes all textures from the cache.
     ///
     /// This clears the entire cache, removing all texture references.
-    func removeAllTextures() {
+    public func removeAllTextures() {
         textures.removeAll()
     }
 }
