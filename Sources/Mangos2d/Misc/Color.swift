@@ -1,3 +1,5 @@
+import SDL
+
 /// Represents a color with red, green, blue, and alpha components.
 public struct Color: Equatable, Sendable {
     /// Black color with an alpha of 1.
@@ -17,6 +19,14 @@ public struct Color: Equatable, Sendable {
 
     /// The alpha component of the color in the range 0-1.
     public let alpha: Double
+
+    internal var sdlColor: SDL_Color {
+        return SDL_Color(r: UInt8(red * 255), g: UInt8(green * 255), b: UInt8(blue * 255), a: UInt8(alpha * 255))
+    }
+
+    internal var sdlFColor: SDL_FColor {
+        return SDL_FColor(r: Float(red), g: Float(green), b: Float(blue), a: Float(alpha))
+    }
 
     /// Creates a color from its components.
     @inline(__always)

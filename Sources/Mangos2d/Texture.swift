@@ -17,9 +17,9 @@ public final class Texture {
     deinit {
         switch state {
         case .surface(let surface):
-            sdl.destroy(surface: surface)
+            sdl.destroySurface(surface)
         case .texture(let texture):
-            sdl.destroy(texture: texture)
+            sdl.destroyTexture(texture)
         }
     }
 }

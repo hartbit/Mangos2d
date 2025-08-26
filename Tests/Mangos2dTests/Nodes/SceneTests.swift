@@ -219,16 +219,24 @@ struct SceneTests {
 
             #expect(renderOrder == ["sibling"]) // Only sibling should render, child is hidden by parent
         }
+    }
 
-        @Test
+    @MainActor
+    @Suite(.mockSDL)
+    struct IgnoresSiblingOrderTests {
+        init() {
+            given(sdl).destroySurface(.any).willReturn()
+            given(sdl).destroyTexture(.any).willReturn()
+        }
+
         func ignoresSiblingOrderHonorsZPositionButGroupsByTexture() throws {
             let scene = Scene()
             scene.ignoresSiblingOrder = true
             var renderOrder: [String] = []
 
             // Create different textures for grouping
-            let textureA = createTestTexture()
-            let textureB = createTestTexture()
+            let textureA = createMockTexture()
+            let textureB = createMockTexture()
 
             // Add nodes with same z-position but different textures in mixed order
             let nodeA1 = MockDrawableNode(id: "A1", zPosition: 1, texture: textureA) { renderOrder.append($0) }
@@ -258,7 +266,7 @@ struct SceneTests {
             // Nodes with the same texture should be consecutive
             let aConsecutive = renderOrder.firstIndex(of: "A2")! == renderOrder.firstIndex(of: "A1")! + 1
             let bConsecutive = renderOrder.firstIndex(of: "B2")! == renderOrder.firstIndex(of: "B1")! + 1
-            
+
             #expect(aConsecutive && bConsecutive)
         }
 
@@ -268,8 +276,8 @@ struct SceneTests {
             scene.ignoresSiblingOrder = true
             var renderOrder: [String] = []
 
-            let textureA = createTestTexture()
-            let textureB = createTestTexture()
+            let textureA = createMockTexture()
+            let textureB = createMockTexture()
 
             // Node with higher z-position but different texture
             let lowZNodeA = MockDrawableNode(id: "lowA", zPosition: 1, texture: textureA) { renderOrder.append($0) }
@@ -290,7 +298,7 @@ struct SceneTests {
             // Z-position must be honored: low z-position nodes before high z-position nodes
             let lowZIndex = max(renderOrder.firstIndex(of: "lowA")!, renderOrder.firstIndex(of: "lowB")!)
             let highZIndex = renderOrder.firstIndex(of: "highB")!
-            
+
             #expect(lowZIndex < highZIndex)
         }
 
@@ -299,8 +307,8 @@ struct SceneTests {
             let scene = Scene()
             var renderOrder: [String] = []
 
-            let textureA = createTestTexture()
-            let textureB = createTestTexture()
+            let textureA = createMockTexture()
+            let textureB = createMockTexture()
 
             let nodeA = MockDrawableNode(id: "A", zPosition: 1, texture: textureA) { renderOrder.append($0) }
             let nodeB = MockDrawableNode(id: "B", zPosition: 1, texture: textureB) { renderOrder.append($0) }
@@ -320,7 +328,7 @@ struct SceneTests {
 
             renderOrder.removeAll()
 
-            // Second render with ignoresSiblingOrder = true  
+            // Second render with ignoresSiblingOrder = true
             scene.ignoresSiblingOrder = true
             scene.render(with: renderer)
             let optimizedOrder = renderOrder
@@ -336,7 +344,7 @@ struct SceneTests {
             scene.ignoresSiblingOrder = true
             var renderOrder: [String] = []
 
-            let sharedTexture = createTestTexture()
+            let sharedTexture = createMockTexture()
 
             let node1 = MockDrawableNode(id: "first", zPosition: 1, texture: sharedTexture) { renderOrder.append($0) }
             let node2 = MockDrawableNode(id: "second", zPosition: 1, texture: sharedTexture) { renderOrder.append($0) }
@@ -363,8 +371,8 @@ struct SceneTests {
             scene.ignoresSiblingOrder = true
             var renderOrder: [String] = []
 
-            let textureA = createTestTexture()
-            let textureB = createTestTexture()
+            let textureA = createMockTexture()
+            let textureB = createMockTexture()
 
             let parent = Node()
             let childA = MockDrawableNode(id: "childA", zPosition: 1, texture: textureA) { renderOrder.append($0) }
@@ -394,14 +402,14 @@ struct SceneTests {
 }
 
 private class MockDrawableNode: Node, DrawableNode {
-    let texture: Texture
+    let texture: Texture?
     var anchorPoint: Point = .zero
     let size: Size = Size(width: 10, height: 10)
     private let id: String
     private let onRender: (String) -> Void
     
     init(id: String, zPosition: Double, onRender: @escaping (String) -> Void) {
-        self.texture = createTestTexture()
+        self.texture = nil
         self.id = id
         self.onRender = onRender
         super.init()

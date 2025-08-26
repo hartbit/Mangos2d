@@ -1,5 +1,6 @@
 import Foundation
 import SDL
+import Testing
 @testable import Mangos2d
 
 // Shared test helpers for action testing
@@ -40,7 +41,7 @@ func createMockSurface(width: Int32, height: Int32) -> UnsafeMutablePointer<SDL_
     return surface
 }
 
-func createMockTexture(width: Int32, height: Int32) -> UnsafeMutablePointer<SDL_Texture> {
+func createMockSDLTexture(width: Int32, height: Int32) -> UnsafeMutablePointer<SDL_Texture> {
     let texture = UnsafeMutablePointer<SDL_Texture>.allocate(capacity: 1)
     texture.pointee = SDL_Texture(
         format: SDL_PIXELFORMAT_RGBA32,
@@ -51,9 +52,14 @@ func createMockTexture(width: Int32, height: Int32) -> UnsafeMutablePointer<SDL_
     return texture
 }
 
-func createTestTexture(width: Int32 = 32, height: Int32 = 32) -> Texture {
+func createMockTexture(width: Int32 = 32, height: Int32 = 32) -> Texture {
     let surface = createMockSurface(width: width, height: height)
     return Texture(surface: surface)
+}
+
+func createMockFont() -> TTFFont {
+    let fontPointer = OpaquePointer(bitPattern: 0x1000)!
+    return TTFFont(sdlFont: fontPointer, originalFont: nil)
 }
 
 extension SDL_FRect {
@@ -71,8 +77,6 @@ extension SDL_FPoint {
             y.isApproximatelyEqual(to: other.y)
     }
 }
-
-// MARK: - Sprite Sheet Test Helpers
 
 func createMockSpriteSheetData(
     frameNames: [String],
@@ -105,4 +109,25 @@ func createMockSpriteSheetData(
     ]
     
     return try! JSONSerialization.data(withJSONObject: spriteSheetDefinition, options: [])
+}
+
+private let sdlLock = AsyncLock()
+
+struct MockSDLTrait: TestTrait, SuiteTrait, TestScoping {
+    let isRecursive = true
+
+    func provideScope(
+        for test: Test,
+        testCase: Test.Case?,
+        performing function: @Sendable () async throws -> Void
+    ) async throws {
+        try await sdlLock.withLock {
+            try await function()
+            sdl.reset()
+        }
+    }
+}
+
+extension Trait where Self == MockSDLTrait {
+    static var mockSDL: Self { Self() }
 }

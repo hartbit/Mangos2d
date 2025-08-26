@@ -4,19 +4,20 @@ import SDL
 import Mockable
 @testable import Mangos2d
 
+@Suite(.mockSDL)
 struct SpriteFrameCacheTests {
     @MainActor
     struct BasicOperationsTests {
+        init() {
+            given(sdl).destroySurface(.any).willReturn()
+            given(sdl).destroyTexture(.any).willReturn()
+        }
+
         @Test
         func addSpriteFrameAndRetrieveByKey() throws {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            sdl = mockSDL
             let cache = SpriteFrameCache.shared
             
-            let texture = createTestTexture()
+            let texture = createMockTexture()
             let spriteFrame = SpriteFrame(
                 texture: texture,
                 frame: Rect(x: 0, y: 0, width: 32, height: 32),
@@ -35,11 +36,6 @@ struct SpriteFrameCacheTests {
         
         @Test
         func spriteFrameForKeyReturnsNilWhenNotFound() throws {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            sdl = mockSDL
             let cache = SpriteFrameCache.shared
             
             let spriteFrame = cache.spriteFrame(named: "nonexistent")
@@ -48,14 +44,9 @@ struct SpriteFrameCacheTests {
         
         @Test
         func removeSpriteFrameRemovesFromCache() throws {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            sdl = mockSDL
             let cache = SpriteFrameCache.shared
             
-            let texture = createTestTexture()
+            let texture = createMockTexture()
             let spriteFrame = SpriteFrame(
                 texture: texture,
                 frame: Rect(x: 10, y: 20, width: 64, height: 48),
@@ -73,15 +64,10 @@ struct SpriteFrameCacheTests {
         
         @Test
         func removeAllSpriteFramesClearsCache() throws {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            sdl = mockSDL
             let cache = SpriteFrameCache.shared
             
-            let texture1 = createTestTexture()
-            let texture2 = createTestTexture()
+            let texture1 = createMockTexture()
+            let texture2 = createMockTexture()
             let spriteFrame1 = SpriteFrame(
                 texture: texture1,
                 frame: Rect(x: 0, y: 0, width: 32, height: 32),
@@ -109,16 +95,14 @@ struct SpriteFrameCacheTests {
     
     @MainActor
     struct SpriteSheetLoadingTests {
+        init() {
+            given(sdl).destroySurface(.any).willReturn()
+        }
+
         @Test
         func addSpriteFramesFromSheetAtPathLoadsAndRegistersFrames() throws {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            // Mock file loading for sprite sheet
-            given(mockSDL).loadFile(at: .value("test_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["sprite1", "sprite2"], imageName: "test_sheet.png"))
-            
-            sdl = mockSDL
+            given(sdl).loadFile(at: .value("test_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["sprite1", "sprite2"], imageName: "test_sheet.png"))
+
             let cache = SpriteFrameCache.shared
             
             cache.addSpriteFrames(fromSheetAtPath: "test_sheet.json")
@@ -129,14 +113,8 @@ struct SpriteFrameCacheTests {
         
         @Test
         func addSpriteFramesFromSheetAtPathSkipsIfAlreadyLoaded() throws {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            // Mock file loading for sprite sheet
-            given(mockSDL).loadFile(at: .value("cached_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["frame1"], imageName: "cached_sheet.png"))
-            
-            sdl = mockSDL
+            given(sdl).loadFile(at: .value("cached_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["frame1"], imageName: "cached_sheet.png"))
+
             let cache = SpriteFrameCache.shared
             
             // First load
@@ -144,23 +122,15 @@ struct SpriteFrameCacheTests {
             
             // Second load should be skipped (no additional file loading)
             cache.addSpriteFrames(fromSheetAtPath: "cached_sheet.json")
-            
-            // Verify file was only loaded once
-            verify(mockSDL).loadFile(at: .value("cached_sheet.json")).called(1)
-            
+
+            verify(sdl).loadFile(at: .value("cached_sheet.json")).called(1)
             #expect(cache.spriteFrame(named: "frame1") != nil)
         }
         
         @Test
         func addSpriteFramesFromSheetAtPathWithForceReloadsSheetAndOverwritesManualFrames() throws {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            // Mock file loading for sprite sheet
-            given(mockSDL).loadFile(at: .value("force_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["conflicting_frame"], imageName: "force_sheet.png"))
-            
-            sdl = mockSDL
+            given(sdl).loadFile(at: .value("force_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["conflicting_frame"], imageName: "force_sheet.png"))
+
             let cache = SpriteFrameCache.shared
             
             // First load
@@ -168,7 +138,7 @@ struct SpriteFrameCacheTests {
             #expect(cache.spriteFrame(named: "conflicting_frame")?.frame.width.isApproximatelyEqual(to: 32) ?? false)
             
             // Add individual frame with same name (overwrites sheet frame)
-            let texture = createTestTexture()
+            let texture = createMockTexture()
             let individualSpriteFrame = SpriteFrame(
                 texture: texture,
                 frame: Rect(x: 0, y: 0, width: 64, height: 64),
@@ -183,8 +153,8 @@ struct SpriteFrameCacheTests {
             cache.addSpriteFrames(fromSheetAtPath: "force_sheet.json", force: true)
             
             // Verify file was loaded twice
-            verify(mockSDL).loadFile(at: .value("force_sheet.json")).called(2)
-            
+            verify(sdl).loadFile(at: .value("force_sheet.json")).called(2)
+
             // Frame should now be back to the sheet version (32x32)
             #expect(cache.spriteFrame(named: "conflicting_frame") != nil)
             #expect(cache.spriteFrame(named: "conflicting_frame")?.frame.width.isApproximatelyEqual(to: 32) ?? false)
@@ -192,14 +162,8 @@ struct SpriteFrameCacheTests {
         
         @Test
         func addSpriteFramesFromSheetAtPathHandlesEmptySheet() throws {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            // Mock file loading for empty sprite sheet
-            given(mockSDL).loadFile(at: .value("empty_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: [], imageName: "empty_sheet.png"))
-            
-            sdl = mockSDL
+            given(sdl).loadFile(at: .value("empty_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: [], imageName: "empty_sheet.png"))
+
             let cache = SpriteFrameCache.shared
             
             cache.addSpriteFrames(fromSheetAtPath: "empty_sheet.json")
@@ -210,14 +174,8 @@ struct SpriteFrameCacheTests {
         
         @Test
         func removeSpriteFramesFromSheetAtPathRemovesAllFrames() throws {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            // Mock file loading for sprite sheet
-            given(mockSDL).loadFile(at: .value("remove_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["frame1", "frame2", "frame3"], imageName: "remove_sheet.png"))
-            
-            sdl = mockSDL
+            given(sdl).loadFile(at: .value("remove_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["frame1", "frame2", "frame3"], imageName: "remove_sheet.png"))
+
             let cache = SpriteFrameCache.shared
             
             // Add sprite sheet frames
@@ -235,18 +193,12 @@ struct SpriteFrameCacheTests {
         
         @Test
         func removeSpriteFramesFromSheetAtPathDoesNotAffectOtherFrames() throws {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            // Mock file loading for sprite sheet
-            given(mockSDL).loadFile(at: .value("mixed_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["sheet_frame"], imageName: "mixed_sheet.png"))
-            
-            sdl = mockSDL
+            given(sdl).loadFile(at: .value("mixed_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["sheet_frame"], imageName: "mixed_sheet.png"))
+
             let cache = SpriteFrameCache.shared
             
             // Add individual sprite frame and sheet frame
-            let texture = createTestTexture()
+            let texture = createMockTexture()
             let individualSpriteFrame = SpriteFrame(
                 texture: texture,
                 frame: Rect(x: 0, y: 0, width: 32, height: 32),
@@ -270,21 +222,15 @@ struct SpriteFrameCacheTests {
         
         @Test
         func removeSpriteFramesFromSheetAtPathWithAllParameterRemovesFramesWithSameNames() throws {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            // Mock file loading for sprite sheet
-            given(mockSDL).loadFile(at: .value("conflict_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["shared_name"], imageName: "conflict_sheet.png"))
-            
-            sdl = mockSDL
+            given(sdl).loadFile(at: .value("conflict_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["shared_name"], imageName: "conflict_sheet.png"))
+
             let cache = SpriteFrameCache.shared
             
             // Add sheet frame
             cache.addSpriteFrames(fromSheetAtPath: "conflict_sheet.json")
             
             // Add individual frame with same name (overwrites sheet frame)
-            let texture = createTestTexture()
+            let texture = createMockTexture()
             let individualSpriteFrame = SpriteFrame(
                 texture: texture,
                 frame: Rect(x: 0, y: 0, width: 64, height: 64),
@@ -305,14 +251,8 @@ struct SpriteFrameCacheTests {
         
         @Test
         func removeSpriteFrameFromSheetTrackedFrameUnloadsSheet() throws {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            // Mock file loading for sprite sheet
-            given(mockSDL).loadFile(at: .value("tracked_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["tracked_frame"], imageName: "tracked_sheet.png"))
-            
-            sdl = mockSDL
+            given(sdl).loadFile(at: .value("tracked_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["tracked_frame"], imageName: "tracked_sheet.png"))
+
             let cache = SpriteFrameCache.shared
             
             // Add sheet frame
@@ -327,7 +267,7 @@ struct SpriteFrameCacheTests {
             cache.addSpriteFrames(fromSheetAtPath: "tracked_sheet.json")
             
             // Verify file was loaded twice (once initially, once after individual removal)
-            verify(mockSDL).loadFile(at: .value("tracked_sheet.json")).called(2)
+            verify(sdl).loadFile(at: .value("tracked_sheet.json")).called(2)
             
             #expect(cache.spriteFrame(named: "tracked_frame") != nil)
         }

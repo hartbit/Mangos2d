@@ -1,6 +1,7 @@
 import Foundation
 import SDL
 import SDLImage
+import SDLTTF
 
 @MainActor
 public final class Director {
@@ -50,7 +51,8 @@ public extension Director {
     ) throws {
         try! sdlCall(SDL_SetAppMetadata(appName, appVersion, appIdentifier))
         try! sdlCall(SDL_Init(SDL_INIT_VIDEO))
-        
+        try! sdlCall(TTF_Init())
+
         let windowFlags: SDL_WindowFlags = .highPixelDensity
         var rendererPtr: OpaquePointer!
         try sdlCall(SDL_CreateWindowAndRenderer(appName, windowWidth, windowHeight, windowFlags, &window, &rendererPtr))

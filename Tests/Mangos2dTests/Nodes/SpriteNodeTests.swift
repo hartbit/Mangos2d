@@ -5,12 +5,17 @@ import Numerics
 import Mockable
 @testable import Mangos2d
 
+@Suite(.mockSDL)
 struct SpriteNodeTests {
     @MainActor
     struct TextureInitializer {
+        init() {
+            given(sdl).destroySurface(.any).willReturn()
+        }
+
         @Test
         func anchorPointAndSizeInitialValues() async throws {
-            let texture = createTestTexture(width: 100, height: 50)
+            let texture = createMockTexture(width: 100, height: 50)
             let sprite = SpriteNode(texture: texture)
 
             #expect(sprite.anchorPoint.x.isApproximatelyEqual(to: 0.5))
@@ -21,7 +26,7 @@ struct SpriteNodeTests {
 
         @Test
         func usesTargetSizeWhenPresent() async throws {
-            let baseTexture = createTestTexture(width: 100, height: 50)
+            let baseTexture = createMockTexture(width: 100, height: 50)
             let spriteFrame = SpriteFrame(
                 texture: baseTexture,
                 frame: Rect(x: 0, y: 0, width: 32, height: 32),
@@ -37,12 +42,8 @@ struct SpriteNodeTests {
         
         @Test
         func textureAtPathInitializer() async throws {
-            let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 120, height: 80)
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            sdl = mockSDL
+            given(sdl).loadImage(at: .any).willReturn(mockSurface)
 
             let sprite = SpriteNode(textureAtPath: "test_image.png")
 
@@ -52,12 +53,7 @@ struct SpriteNodeTests {
         
         @Test
         func spriteFrameNamedInitializer() async throws {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            sdl = mockSDL
-
-            let baseTexture = createTestTexture(width: 200, height: 150)
+            let baseTexture = createMockTexture(width: 200, height: 150)
             let spriteFrame = SpriteFrame(
                 texture: baseTexture,
                 frame: Rect(x: 10, y: 10, width: 50, height: 40),
@@ -65,10 +61,10 @@ struct SpriteNodeTests {
                 offset: .zero,
                 originalSize: Size(width: 60, height: 50)
             )
-            
+
             SpriteFrameCache.shared.addSpriteFrame(spriteFrame, withName: "test_frame")
             let sprite = SpriteNode(spriteFrameNamed: "test_frame")
-            
+
             #expect(sprite.size.width.isApproximatelyEqual(to: 60))
             #expect(sprite.size.height.isApproximatelyEqual(to: 50))
         }
@@ -85,9 +81,11 @@ struct SpriteNodeTests {
         var targetBottomLeft: SDL_FPoint?
 
         init() {
+            given(sdl).destroyTexture(.any).willReturn()
+
             mockRenderer = MockRenderer()
-            mockTexture = createMockTexture(width: 270, height: 280)
-            sprite = SpriteNode(texture: createTestTexture(width: 270, height: 280))
+            mockTexture = createMockSDLTexture(width: 270, height: 280)
+            sprite = SpriteNode(texture: createMockTexture(width: 270, height: 280))
 
             given(mockRenderer).createTexture(from: .any).willReturn(mockTexture)
             given(mockRenderer).setTextureColor(.any, color: .any).willReturn()
@@ -360,9 +358,9 @@ struct SpriteNodeTests {
             sprite.scale = Scale(x: 2, y: 0.5)
             sprite.zRotation = .pi / 3
             sprite.anchorPoint = Point(x: 0.2, y: 0.8)
-
+            
             sprite.render(with: mockRenderer)
-
+            
             verify(mockRenderer).renderTexture(
                 .value(mockTexture),
                 sourceRect: .any,
@@ -388,14 +386,12 @@ struct SpriteNodeTests {
         var targetBottomLeft: SDL_FPoint?
 
         init() {
-            let mockSDL = MockSDL()
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            sdl = mockSDL
+            given(sdl).destroySurface(.any).willReturn()
+            given(sdl).destroyTexture(.any).willReturn()
 
             mockRenderer = MockRenderer()
-            mockTexture = createMockTexture(width: 512, height: 512)
-            baseTexture = createTestTexture(width: 512, height: 512)
+            mockTexture = createMockSDLTexture(width: 512, height: 512)
+            baseTexture = createMockTexture(width: 512, height: 512)
 
             given(mockRenderer).createTexture(from: .any).willReturn(mockTexture)
             given(mockRenderer).setTextureColor(.any, color: .any).willReturn()

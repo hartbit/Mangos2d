@@ -96,11 +96,12 @@ extension Scene {
                 // Within the same z-position, behavior depends on ignoresSiblingOrder
                 if ignoresSiblingOrder {
                     // Group by texture to minimize texture binding changes
-                    let lhsTextureId = ObjectIdentifier(lhs.element.texture)
-                    let rhsTextureId = ObjectIdentifier(rhs.element.texture)
+                    let lhsTextureId = lhs.element.texture.map(ObjectIdentifier.init)
+                    let rhsTextureId = rhs.element.texture.map(ObjectIdentifier.init)
                     
                     if lhsTextureId != rhsTextureId {
-                        return lhsTextureId.hashValue < rhsTextureId.hashValue
+                        // Nodes with nil texture sort together (before textured nodes)
+                        return (lhsTextureId?.hashValue ?? -1) < (rhsTextureId?.hashValue ?? -1)
                     }
                 }
                 

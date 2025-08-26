@@ -27,7 +27,7 @@ public final class TextureCache {
     private init() {}
 
     /// Returns the `Texture` containing the image at the path. If a texture already
-    /// exists in the cache, it is returned. Otherwise, a new `Texture` is created and
+    /// exists in the cache, it is returned. Otherwise, a new `Texture` is loaded and
     /// stored in the cache.
     ///
     /// - Parameter path: The file path to the texture resource.
@@ -71,8 +71,4 @@ public final class TextureCache {
     public func removeAllTextures() {
         textures.removeAll()
     }
-}
-
-fileprivate struct Weak<T: AnyObject> {
-    weak var value: T?
 }

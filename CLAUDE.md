@@ -110,7 +110,7 @@ given(mockRenderer).createTexture(fromSurface: .any).willReturn(mockTexture)
 verify(mockRenderer).createTexture(fromSurface: .any).called(1)
 ```
 - Fall back to existing mock helpers in `Tests/Mangos2dTests/TestHelpers.swift` for non-protocol types
-- Use `createMockTexture()` and `createMockSurface()` functions when needed
+- Use `createMockSDLTexture()` and `createMockSurface()` functions when needed
 
 ### Test Organization
 - Place tests in `Tests/Mangos2dTests/` following the source structure

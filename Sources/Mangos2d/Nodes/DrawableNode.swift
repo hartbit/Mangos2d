@@ -1,6 +1,6 @@
 public protocol DrawableNode: Node {
     /// The texture used to render the node.
-    var texture: Texture { get }
+    var texture: Texture? { get }
 
     /// The point, in the drawable region of the node, that corresponds to the node’s position.
     /// - Note: You specify the value for this property in the unit coordinate space.

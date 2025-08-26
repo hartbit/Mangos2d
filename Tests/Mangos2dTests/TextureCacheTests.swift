@@ -4,18 +4,20 @@ import SDL
 import Mockable
 @testable import Mangos2d
 
+@Suite(.mockSDL)
 struct TextureCacheTests {
     @MainActor
     struct AddTextureTests {
+        init() {
+            given(sdl).destroySurface(.any).willReturn()
+            given(sdl).destroyTexture(.any).willReturn()
+        }
+
         @Test
         func addTextureUsesPathAsKey() throws {
-            let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 32, height: 32)
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            sdl = mockSDL
+            given(sdl).loadImage(at: .any).willReturn(mockSurface)
+
             let cache = TextureCache.shared
 
             let addedTexture = cache.addTexture(atPath: "default_key.png")
@@ -26,13 +28,9 @@ struct TextureCacheTests {
         
         @Test
         func addTextureReturnsCachedTextureWhenExists() throws {
-            let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 32, height: 32)
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            sdl = mockSDL
+            given(sdl).loadImage(at: .any).willReturn(mockSurface)
+
             let cache = TextureCache.shared
 
             let firstTexture = cache.addTexture(atPath: "cached.png")
@@ -43,13 +41,9 @@ struct TextureCacheTests {
         
         @Test
         func addTextureCreatesNewTextureWhenNotCached() throws {
-            let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 32, height: 32)
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            sdl = mockSDL
+            given(sdl).loadImage(at: .any).willReturn(mockSurface)
+
             let cache = TextureCache.shared
 
             let texture1 = cache.addTexture(atPath: "new1.png")
@@ -61,15 +55,15 @@ struct TextureCacheTests {
     
     @MainActor
     struct TextureRetrievalTests {
+        init() {
+            given(sdl).destroySurface(.any).willReturn()
+        }
+
         @Test
         func textureForKeyReturnsNilWhenNotFound() throws {
-            let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 32, height: 32)
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            sdl = mockSDL
+            given(sdl).loadImage(at: .any).willReturn(mockSurface)
+
             let cache = TextureCache.shared
 
             let texture = cache.texture(forKey: "nonexistent.png")
@@ -78,13 +72,9 @@ struct TextureCacheTests {
         
         @Test
         func textureForKeyReturnsSameTextureForSubsequentRequests() throws {
-            let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 32, height: 32)
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            sdl = mockSDL
+            given(sdl).loadImage(at: .any).willReturn(mockSurface)
+
             let cache = TextureCache.shared
 
             _ = cache.addTexture(atPath: "same.png")
@@ -97,16 +87,16 @@ struct TextureCacheTests {
 
     @MainActor
     struct WeakReferenceTests {
+        init() {
+            given(sdl).destroySurface(.any).willReturn()
+            given(sdl).destroyTexture(.any).willReturn()
+        }
+
         @Test
         func releasesTextureWhenNoStrongReferences() throws {
-            let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 100, height: 100)
-            
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            sdl = mockSDL
+            given(sdl).loadImage(at: .any).willReturn(mockSurface)
+
             let cache = TextureCache.shared
 
             // Set texture and let it go out of scope
@@ -115,21 +105,15 @@ struct TextureCacheTests {
             } // texture is deallocated here, should destroy surface
             
             // Surface should have been destroyed when texture was deallocated
-            verify(mockSDL).destroy(surface: .value(mockSurface)).called(1)
+            verify(sdl).destroySurface(.value(mockSurface)).called(1)
         }
         
         @Test
         func createsNewTextureAfterWeakReferenceIsNil() throws {
-            let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 100, height: 100)
-            
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            sdl = mockSDL
-            let cache = TextureCache.shared
+            given(sdl).loadImage(at: .any).willReturn(mockSurface)
 
+            let cache = TextureCache.shared
             
             // Create first texture and release it
             do {
@@ -140,22 +124,23 @@ struct TextureCacheTests {
             let _ = cache.addTexture(atPath: "lifecycle.png")
             
             // Should have loaded the image twice (once for each texture instance)
-            verify(mockSDL).loadImage(at: .value("lifecycle.png")).called(2)
+            verify(sdl).loadImage(at: .value("lifecycle.png")).called(2)
         }
     }
 
 
     @MainActor
     struct CacheManagementTests {
+        init() {
+            given(sdl).destroySurface(.any).willReturn()
+            given(sdl).destroyTexture(.any).willReturn()
+        }
+
         @Test
         func removeTextureRemovesFromCache() throws {
-            let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 32, height: 32)
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            sdl = mockSDL
+            given(sdl).loadImage(at: .any).willReturn(mockSurface)
+
             let cache = TextureCache.shared
 
             cache.addTexture(atPath: "remove_test.png")
@@ -168,13 +153,9 @@ struct TextureCacheTests {
         
         @Test
         func removeAllTexturesClearsCache() throws {
-            let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 32, height: 32)
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            sdl = mockSDL
+            given(sdl).loadImage(at: .any).willReturn(mockSurface)
+
             let cache = TextureCache.shared
 
             cache.addTexture(atPath: "clear1.png")
@@ -192,13 +173,9 @@ struct TextureCacheTests {
         
         @Test
         func removeTextureDoesNotAffectOtherTextures() throws {
-            let mockSDL = MockSDL()
             let mockSurface = createMockSurface(width: 32, height: 32)
-            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
-            given(mockSDL).destroy(surface: .any).willReturn()
-            given(mockSDL).destroy(texture: .any).willReturn()
-            
-            sdl = mockSDL
+            given(sdl).loadImage(at: .any).willReturn(mockSurface)
+
             let cache = TextureCache.shared
 
             let texture1 = cache.addTexture(atPath: "keep1.png")
