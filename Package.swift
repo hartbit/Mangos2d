@@ -22,6 +22,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/apple/swift-system", from: "1.6.2"),
         .package(url: "https://github.com/apple/swift-numerics", from: "1.0.0"),
+        .package(url: "https://github.com/pointfreeco/swift-parsing", from: "0.14.1"),
         .package(url: "https://github.com/Kolos65/Mockable.git", from: "0.4.0"),
     ],
     targets: [
@@ -32,6 +33,7 @@ let package = Package(
                 "SDLImage",
                 "SDLTTF",
                 .product(name: "SystemPackage", package: "swift-system"),
+                .product(name: "Parsing", package: "swift-parsing"),
                 .product(name: "Mockable", package: "mockable"),
             ],
             cSettings: [
@@ -72,7 +74,8 @@ let package = Package(
                 "Mangos2d",
                 .product(name: "Numerics", package: "swift-numerics"),
                 .product(name: "Mockable", package: "mockable"),
-            ]
+            ],
+            resources: [.copy("Assets")]
         ),
         .target(
             name: "SDL",

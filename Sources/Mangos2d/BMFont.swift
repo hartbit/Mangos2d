@@ -1,0 +1,537 @@
+import Foundation
+import Parsing
+import BinaryCodable
+
+internal struct BMFont: Equatable, Sendable {
+    struct Info: Equatable, Sendable {
+        enum Charset: Equatable, Sendable {
+            case ansi
+            case `default`
+            case symbol
+            case mac
+            case shiftJIS
+            case hangul
+            case johab
+            case gb2312
+            case chineseBig5
+            case greek
+            case turkish
+            case vietnamese
+            case hebrew
+            case arabic
+            case baltic
+            case russian
+            case thai
+            case eastEurope
+            case oem
+            case other(UInt8)
+        }
+
+        struct Padding: Equatable, Sendable {
+            let top: UInt8
+            let right: UInt8
+            let bottom: UInt8
+            let left: UInt8
+        }
+
+        struct Spacing: Equatable, Sendable {
+            let horizontal: UInt8
+            let vertical: UInt8
+        }
+
+        /// The name of the true type font.
+        let face: String
+
+        /// The size of the true type font.
+        let size: UInt16
+
+        /// Whether the font it bold.
+        let bold: Bool
+
+        /// Whether the font is italic.
+        let italic: Bool
+
+        /// The character set used to represent characters.
+        let charset: Charset?
+
+        /// Whether the characters use unicode code points.
+        let unicode: Bool
+
+        /// The percentage font height stretch (100 means no stretch).
+        let stretchH: UInt16
+
+        /// Whether smoothing was turned on.
+        let smooth: Bool
+
+        /// The supersampling level used (1 means no supersampling was used).
+        let aa: UInt8
+
+        /// The padding for each character.
+        let padding: Padding
+
+        /// The spacing for each character.
+        let spacing: Spacing
+
+        /// The outline thickness for the characters.
+        let outline: UInt8?
+    }
+
+    struct Common: Equatable, Sendable {
+        enum ChannelContent: UInt8, Equatable, Sendable {
+            case glyph = 0
+            case outline = 1
+            case glyphAndOutline = 2
+            case zero = 3
+            case one = 4
+        }
+
+        /// The distance in pixels between each line of text.
+        let lineHeight: UInt16
+
+        /// The number of pixels from the absolute top of the line to the base of the characters.
+        let base: UInt16
+
+        /// The width of the texture, normally used to scale the character image.
+        let scaleW: UInt16
+
+        /// The height of the texture, normally used to scale the character image.
+        let scaleH: UInt16
+
+        /// The number of texture pages included in the font.
+        let pages: UInt16
+
+        /// Whether the monochrome characters have been packed into each of the texture channels. In this case alphaChnl describes what is stored in each channel.
+        let packed: Bool
+
+        /// Alpha channel contents.
+        let alphaChnl: ChannelContent?
+
+        /// Red channel contents.
+        let redChnl: ChannelContent?
+
+        /// Green channel contents.
+        let greenChnl: ChannelContent?
+
+        /// Blue channel contents.
+        let blueChnl: ChannelContent?
+    }
+
+    struct Char: Equatable, Sendable {
+        struct Channel: OptionSet, Sendable {
+            public let rawValue: UInt8
+
+            public init(rawValue: UInt8) {
+                self.rawValue = rawValue
+            }
+
+            public static let blue = Channel(rawValue: 1 << 0)
+            public static let green = Channel(rawValue: 1 << 1)
+            public static let red = Channel(rawValue: 1 << 2)
+            public static let alpha = Channel(rawValue: 1 << 3)
+            public static let all: Channel = [.blue, .green, .red, .alpha]
+        }
+
+        /// Character id.
+        let id: UInt32
+
+        /// The x-position of the character in the texture.
+        let x: UInt16
+
+        /// The y-position of the character in the texture.
+        let y: UInt16
+
+        /// The width of the character in the texture.
+        let width: UInt16
+
+        /// The height of the character in the texture.
+        let height: UInt16
+
+        /// The x-offset to be applied when rendering.
+        let xoffset: Int16
+
+        /// The y-offset to be applied when rendering.
+        let yoffset: Int16
+
+        /// Horizontal advance after the character.
+        let xadvance: Int16
+
+        /// Page index where the character image is found.
+        let page: UInt8
+
+        /// Texture channel where the chracter image is found.
+        let chnl: Channel
+
+        /// The character.
+        let letter: Character?
+    }
+
+    struct Kerning: Equatable, Sendable {
+        /// The first character id.
+        let first: UInt32
+
+        // The second character id.
+        let second: UInt32
+
+        /// The amount of kerning.
+        let amount: Int16
+    }
+
+    let info: Info
+    let common: Common
+    let pages: [String]
+    let chars: [Char]
+    let kernings: [Kerning]
+}
+
+//MARK: - Text Format
+
+extension BMFont {
+    private struct BoolIntParser: Parser {
+        var body: some Parser<Substring, Bool> {
+            UInt8.parser().map { $0 == 1 }
+        }
+    }
+
+    private struct KeyParser: Parser {
+        var body: some Parser<Substring, Substring> {
+            Prefix { $0 != "=" }
+        }
+    }
+
+    private struct ValueParser: Parser {
+        var body: some Parser<Substring, Substring> {
+            OneOf {
+                Parse {
+                  "\""
+                  Prefix { $0 != "\"" }
+                  "\""
+                }
+                Prefix { $0 != " " && $0 != "\n" }
+            }
+        }
+    }
+
+    private struct KeyValueParser: Parser {
+        var body: some Parser<Substring, (Substring, Substring)> {
+            KeyParser()
+            "="
+            ValueParser()
+        }
+    }
+
+    private struct Line: Parser {
+        let name: String
+
+        init(_ name: String) {
+            self.name = name
+        }
+
+        var body: some Parser<Substring, [Substring: Substring]> {
+            name
+            Whitespace(.horizontal)
+            Many {
+                KeyValueParser()
+            } separator: {
+                Whitespace(1..., .horizontal)
+            } terminator: {
+                Whitespace(.vertical)
+            }.map {
+                Dictionary(uniqueKeysWithValues: $0)
+            }
+        }
+    }
+
+    private struct ChannelContentParser: Parser {
+        var body: some Parser<Substring, Common.ChannelContent> {
+            UInt8.parser().map { Common.ChannelContent(rawValue: $0)! }
+        }
+    }
+
+    private struct CharsetParser: Parser {
+        var body: some Parser<Substring, Info.Charset> {
+            OneOf {
+                "ANSI".map { Info.Charset.ansi }
+                "DEFAULT".map { Info.Charset.default }
+                "SYMBOL".map { Info.Charset.symbol }
+                "MAC".map { Info.Charset.mac }
+                "SHIFTJIS".map { Info.Charset.shiftJIS }
+                "HANGUL".map { Info.Charset.hangul }
+                "JOHAB".map { Info.Charset.johab }
+                "GB2312".map { Info.Charset.gb2312 }
+                "CHINESEBIG5".map { Info.Charset.chineseBig5 }
+                "GREEK".map { Info.Charset.greek }
+                "TURKISH".map { Info.Charset.turkish }
+                "VIETNAMESE".map { Info.Charset.vietnamese }
+                "HEBREW".map { Info.Charset.hebrew }
+                "ARABIC".map { Info.Charset.arabic }
+                "BALTIC".map { Info.Charset.baltic }
+                "RUSSIAN".map { Info.Charset.russian }
+                "THAI".map { Info.Charset.thai }
+                "EASTEUROPE".map { Info.Charset.eastEurope }
+                "OEM".map { Info.Charset.oem }
+                UInt8.parser().map { Info.Charset.other($0) }
+            }
+        }
+    }
+
+    private struct Property<Value: Parser>: Parser where Value.Input == Substring {
+        @usableFromInline
+        let name: String
+
+        @usableFromInline
+        let defaultValue: Value.Output?
+
+        @usableFromInline
+        let valueParser: Value
+
+        @inlinable
+        init(
+            _ name: String,
+            default defaultValue: Value.Output? = nil,
+            @ParserBuilder<Substring> _ value: () -> Value
+        ) {
+            self.defaultValue = defaultValue
+            self.name = name
+            self.valueParser = value()
+        }
+
+        @inlinable
+        init<C>(
+            _ name: String,
+            _ value: C,
+            default defaultValue: Value.Output? = nil
+        ) where Value == Parsers.MapConversion<Parsers.ReplaceError<Rest<Substring>>, C> {
+            self.defaultValue = defaultValue
+            self.name = name
+            self.valueParser = Rest().replaceError(with: "").map(value)
+        }
+
+        @inlinable
+        init(
+            _ name: String,
+            default defaultValue: Value.Output? = nil
+        ) where Value == Parsers.MapConversion<Parsers.ReplaceError<Rest<Substring>>, Conversions.SubstringToString> {
+            self.defaultValue = defaultValue
+            self.name = name
+            self.valueParser = Rest().replaceError(with: "").map(.string)
+        }
+
+        @inlinable
+        func parse(_ input: inout [Substring: Substring]) throws -> Value.Output {
+            let subtringName = name[...]
+            guard let value = input[subtringName] else {
+                guard let defaultValue = self.defaultValue else {
+                    throw BMFontError(message: "missing property \(name)")
+                }
+                return defaultValue
+            }
+
+            var mutableValue = value
+            let output = try self.valueParser.parse(&mutableValue)
+            input[subtringName] = nil
+            return output
+        }
+    }
+
+    private struct PaddingParser: Parser {
+        var body: some Parser<Substring, Info.Padding> {
+            Many(4) {
+                UInt8.parser()
+            } separator: {
+                ","
+            }.map {
+                Info.Padding(top: $0[0], right: $0[1], bottom: $0[2], left: $0[3])
+            }
+        }
+    }
+
+    private struct SpacingParser: Parser {
+        var body: some Parser<Substring, Info.Spacing> {
+            Many(2) {
+                UInt8.parser()
+            } separator: {
+                ","
+            }.map {
+                Info.Spacing(horizontal: $0[0], vertical: $0[1])
+            }
+        }
+    }
+
+    private struct InfoLine: Parser {
+        var body: some Parser<Substring, Info> {
+            Line("info").pipe {
+                Property("face")
+                Property("size") { UInt16.parser() }
+                Property("bold") { BoolIntParser() }
+                Property("italic") { BoolIntParser() }
+                Property("charset") { CharsetParser() }.optional()
+                Property("unicode") { BoolIntParser() }
+                Property("stretchH") { UInt16.parser() }
+                Property("smooth", default: false) { BoolIntParser() }
+                Property("aa") { UInt8.parser() }
+                Property("padding") { PaddingParser() }
+                Property("spacing") { SpacingParser() }
+                Property("outline") { UInt8.parser() }.optional()
+            }.map {
+                Info(
+                    face: $0.0,
+                    size: $0.1,
+                    bold: $0.2,
+                    italic: $0.3,
+                    charset: $0.4,
+                    unicode: $0.5,
+                    stretchH: $0.6,
+                    smooth: $0.7,
+                    aa: $0.8,
+                    padding: $0.9,
+                    spacing: $0.10,
+                    outline: $0.11
+                )
+            }
+        }
+    }
+
+    private struct CommonLine: Parser {
+        var body: some Parser<Substring, Common> {
+            Line("common").pipe {
+                Property("lineHeight") { UInt16.parser() }
+                Property("base") { UInt16.parser() }
+                Property("scaleW") { UInt16.parser() }
+                Property("scaleH") { UInt16.parser() }
+                Property("pages") { UInt16.parser() }
+                Property("packed", default: false) { BoolIntParser() }
+                Property("alphaChnl") { ChannelContentParser() }.optional()
+                Property("redChnl") { ChannelContentParser() }.optional()
+                Property("greenChnl") { ChannelContentParser() }.optional()
+                Property("blueChnl") { ChannelContentParser() }.optional()
+            }.map {
+                Common(
+                    lineHeight: $0.0,
+                    base: $0.1,
+                    scaleW: $0.2,
+                    scaleH: $0.3,
+                    pages: $0.4,
+                    packed: $0.5,
+                    alphaChnl: $0.6,
+                    redChnl: $0.7,
+                    greenChnl: $0.8,
+                    blueChnl: $0.9
+                )
+            }
+        }
+    }
+
+    private struct PageLine: Parser {
+        var body: some Parser<Substring, String> {
+            Line("page").pipe {
+                Property("file")
+            }
+        }
+    }
+
+    private struct PageLines: Parser {
+        var body: some Parser<Substring, [String]> {
+            Many {
+                PageLine()
+            }
+        }
+    }
+
+    private struct CharLine: Parser {
+        var body: some Parser<Substring, Char> {
+            Line("char").pipe {
+                Property("id") { UInt32.parser() }
+                Property("x") { UInt16.parser() }
+                Property("y") { UInt16.parser() }
+                Property("width") { UInt16.parser() }
+                Property("height") { UInt16.parser() }
+                Property("xoffset") { Int16.parser() }
+                Property("yoffset") { Int16.parser() }
+                Property("xadvance") { Int16.parser() }
+                Property("page") { UInt8.parser() }
+                Property("chnl") { UInt8.parser().map(.representing(Char.Channel.self)) }
+                Property("letter").map { $0.first! }.optional()
+            }.map {
+                Char(
+                    id: $0.0,
+                    x: $0.1,
+                    y: $0.2,
+                    width: $0.3,
+                    height: $0.4,
+                    xoffset: $0.5,
+                    yoffset: $0.6,
+                    xadvance: $0.7,
+                    page: $0.8,
+                    chnl: $0.9,
+                    letter: $0.10
+                )
+            }
+        }
+    }
+
+    private struct CharLines: Parser {
+        var body: some Parser<Substring, [Char]> {
+            Skip {
+                Optionally {
+                    Line("chars")
+                }
+            }
+            Many {
+                CharLine()
+            }
+        }
+    }
+
+    private struct KerningLine: Parser {
+        var body: some Parser<Substring, Kerning> {
+            Line("kerning").pipe {
+                Property("first") { UInt32.parser() }
+                Property("second") { UInt32.parser() }
+                Property("amount") { Int16.parser() }
+            }.map { Kerning(first: $0.0, second: $0.1, amount: $0.2) }
+        }
+    }
+
+    private struct KerningLines: Parser {
+        var body: some Parser<Substring, [Kerning]> {
+            Skip {
+                Optionally {
+                    Line("kernings")
+                }
+            }
+            Many {
+                KerningLine()
+            }
+        }
+    }
+
+    private struct BMFontParser: Parser {
+        var body: some Parser<Substring, BMFont> {
+            Parse {
+                BMFont(info: $0.0, common: $0.1, pages: $0.2, chars: $0.3, kernings: $0.4)
+            } with: {
+                InfoLine()
+                CommonLine()
+                PageLines()
+                CharLines()
+                KerningLines()
+            }
+        }
+    }
+
+    internal init(text: String) throws {
+        let parser = BMFontParser()
+        self = try parser.parse(text[...])
+    }
+}
+
+extension Parser {
+    @inlinable
+    func optional() -> Parsers.ReplaceError<Parsers.Map<Self, Output?>> {
+        map { Output?.some($0) }.replaceError(with: nil)
+    }
+}
+
+struct BMFontError: Error {
+    let message: String
+}
