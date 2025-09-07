@@ -2,9 +2,9 @@ import Foundation
 import Parsing
 import BinaryCodable
 
-internal struct BMFont: Equatable, Sendable {
-    struct Info: Equatable, Sendable {
-        enum Charset: Equatable, Sendable {
+public struct BMFont: Equatable, Sendable {
+    public struct Info: Equatable, Sendable {
+        public enum Charset: Equatable, Sendable {
             case ansi
             case `default`
             case symbol
@@ -27,57 +27,57 @@ internal struct BMFont: Equatable, Sendable {
             case other(UInt8)
         }
 
-        struct Padding: Equatable, Sendable {
-            let top: UInt8
-            let right: UInt8
-            let bottom: UInt8
-            let left: UInt8
+        public struct Padding: Equatable, Sendable {
+            public let top: UInt8
+            public let right: UInt8
+            public let bottom: UInt8
+            public let left: UInt8
         }
 
-        struct Spacing: Equatable, Sendable {
-            let horizontal: UInt8
-            let vertical: UInt8
+        public struct Spacing: Equatable, Sendable {
+            public let horizontal: UInt8
+            public let vertical: UInt8
         }
 
         /// The name of the true type font.
-        let face: String
+        public let face: String
 
         /// The size of the true type font.
-        let size: UInt16
+        public let size: UInt16
 
         /// Whether the font it bold.
-        let bold: Bool
+        public let bold: Bool
 
         /// Whether the font is italic.
-        let italic: Bool
+        public let italic: Bool
 
         /// The character set used to represent characters.
-        let charset: Charset?
+        public let charset: Charset?
 
         /// Whether the characters use unicode code points.
-        let unicode: Bool
+        public let unicode: Bool
 
         /// The percentage font height stretch (100 means no stretch).
-        let stretchH: UInt16
+        public let stretchH: UInt16
 
         /// Whether smoothing was turned on.
-        let smooth: Bool
+        public let smooth: Bool
 
         /// The supersampling level used (1 means no supersampling was used).
-        let aa: UInt8
+        public let aa: UInt8
 
         /// The padding for each character.
-        let padding: Padding
+        public let padding: Padding
 
         /// The spacing for each character.
-        let spacing: Spacing
+        public let spacing: Spacing
 
         /// The outline thickness for the characters.
-        let outline: UInt8?
+        public let outline: UInt8?
     }
 
-    struct Common: Equatable, Sendable {
-        enum ChannelContent: UInt8, Equatable, Sendable {
+    public struct Common: Equatable, Sendable {
+        public enum ChannelContent: UInt8, Equatable, Sendable {
             case glyph = 0
             case outline = 1
             case glyphAndOutline = 2
@@ -86,38 +86,38 @@ internal struct BMFont: Equatable, Sendable {
         }
 
         /// The distance in pixels between each line of text.
-        let lineHeight: UInt16
+        public let lineHeight: UInt16
 
         /// The number of pixels from the absolute top of the line to the base of the characters.
-        let base: UInt16
+        public let base: UInt16
 
         /// The width of the texture, normally used to scale the character image.
-        let scaleW: UInt16
+        public let scaleW: UInt16
 
         /// The height of the texture, normally used to scale the character image.
-        let scaleH: UInt16
+        public let scaleH: UInt16
 
         /// The number of texture pages included in the font.
-        let pages: UInt16
+        public let pages: UInt16
 
         /// Whether the monochrome characters have been packed into each of the texture channels. In this case alphaChnl describes what is stored in each channel.
-        let packed: Bool
+        public let packed: Bool
 
         /// Alpha channel contents.
-        let alphaChnl: ChannelContent?
+        public let alphaChnl: ChannelContent?
 
         /// Red channel contents.
-        let redChnl: ChannelContent?
+        public let redChnl: ChannelContent?
 
         /// Green channel contents.
-        let greenChnl: ChannelContent?
+        public let greenChnl: ChannelContent?
 
         /// Blue channel contents.
-        let blueChnl: ChannelContent?
+        public let blueChnl: ChannelContent?
     }
 
-    struct Char: Equatable, Sendable {
-        struct Channel: OptionSet, Sendable {
+    public struct Char: Equatable, Sendable {
+        public struct Channel: OptionSet, Sendable {
             public let rawValue: UInt8
 
             public init(rawValue: UInt8) {
@@ -132,55 +132,55 @@ internal struct BMFont: Equatable, Sendable {
         }
 
         /// Character id.
-        let id: UInt32
+        public let id: UInt32
 
         /// The x-position of the character in the texture.
-        let x: UInt16
+        public let x: UInt16
 
         /// The y-position of the character in the texture.
-        let y: UInt16
+        public let y: UInt16
 
         /// The width of the character in the texture.
-        let width: UInt16
+        public let width: UInt16
 
         /// The height of the character in the texture.
-        let height: UInt16
+        public let height: UInt16
 
         /// The x-offset to be applied when rendering.
-        let xoffset: Int16
+        public let xoffset: Int16
 
         /// The y-offset to be applied when rendering.
-        let yoffset: Int16
+        public let yoffset: Int16
 
         /// Horizontal advance after the character.
-        let xadvance: Int16
+        public let xadvance: Int16
 
         /// Page index where the character image is found.
-        let page: UInt8
+        public let page: UInt8
 
         /// Texture channel where the chracter image is found.
-        let chnl: Channel
+        public let chnl: Channel
 
         /// The character.
-        let letter: Character?
+        public let letter: Character?
     }
 
-    struct Kerning: Equatable, Sendable {
+    public struct Kerning: Equatable, Sendable {
         /// The first character id.
-        let first: UInt32
+        public let first: UInt32
 
         // The second character id.
-        let second: UInt32
+        public let second: UInt32
 
         /// The amount of kerning.
-        let amount: Int16
+        public let amount: Int16
     }
 
-    let info: Info
-    let common: Common
-    let pages: [String]
-    let chars: [Char]
-    let kernings: [Kerning]
+    public let info: Info
+    public let common: Common
+    public let pages: [String]
+    public let chars: [Char]
+    public let kernings: [Kerning]
 }
 
 //MARK: - Text Format

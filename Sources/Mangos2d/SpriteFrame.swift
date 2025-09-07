@@ -6,7 +6,6 @@ public struct SpriteFrame {
         case reference(Texture)
     }
 
-
     private let textureSource: TextureSource
 
     /// Gets the texture's path, if available.
