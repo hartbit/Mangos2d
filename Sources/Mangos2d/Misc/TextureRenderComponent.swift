@@ -4,12 +4,13 @@ import SDL
 internal struct TextureRenderComponent {
     private var _texture: Texture
     private var _spriteFrame: SpriteFrame?
-    
     private var sourceRect: SDL_FRect = SDL_FRect()
     private var targetTopLeft: SDL_FPoint = SDL_FPoint()
     private var targetTopRight: SDL_FPoint = SDL_FPoint()
     private var targetBottomLeft: SDL_FPoint = SDL_FPoint()
-    private var isRenderGeometryDirty: Bool = true
+    private var isContentDirty: Bool = true
+    private var cachedAnchorPoint: Point?
+    private var cachedWorldTransform: Matrix?
     
     var texture: Texture {
         get {
@@ -18,7 +19,7 @@ internal struct TextureRenderComponent {
         set {
             _texture = newValue
             _spriteFrame = nil
-            isRenderGeometryDirty = true
+            isContentDirty = true
         }
     }
     
@@ -30,7 +31,7 @@ internal struct TextureRenderComponent {
             if let newValue = newValue {
                 _texture = newValue.texture
                 _spriteFrame = newValue
-                isRenderGeometryDirty = true
+                isContentDirty = true
             }
         }
     }
@@ -56,16 +57,24 @@ internal struct TextureRenderComponent {
         anchorPoint: Point,
         worldTransform: Matrix
     ) {
-        if isRenderGeometryDirty {
+        let needsGeometryUpdate = isContentDirty || 
+            cachedAnchorPoint != anchorPoint ||
+            cachedWorldTransform != worldTransform
+        
+        if needsGeometryUpdate {
             let geometry = computeRenderGeometry(
                 anchorPoint: anchorPoint,
                 worldTransform: worldTransform
             )
+
             sourceRect = geometry.sourceRect.sdlRect
             targetTopLeft = geometry.targetQuad.topLeft.sdlPoint
             targetTopRight = geometry.targetQuad.topRight.sdlPoint
             targetBottomLeft = geometry.targetQuad.bottomLeft.sdlPoint
-            isRenderGeometryDirty = false
+            
+            isContentDirty = false
+            cachedAnchorPoint = anchorPoint
+            cachedWorldTransform = worldTransform
         }
         
         let sdlTexture = _texture.sdlTexture(with: renderer)
@@ -80,9 +89,6 @@ internal struct TextureRenderComponent {
         )
     }
     
-    mutating func setGeometryDirty() {
-        isRenderGeometryDirty = true
-    }
     
     private func computeRenderGeometry(
         anchorPoint: Point,

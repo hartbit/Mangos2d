@@ -50,13 +50,7 @@ public class LabelNode: Node, @MainActor DrawableNode {
     private var cachedSize: Size = .zero
     private var isSizeDirty: Bool = true
 
-    public var anchorPoint: Point = Point(x: 0.5, y: 0.5) {
-        didSet {
-            if anchorPoint != oldValue {
-                renderComponent?.setGeometryDirty()
-            }
-        }
-    }
+    public var anchorPoint: Point = Point(x: 0.5, y: 0.5)
 
     /// The color of the text. Defaults to black.
     public var color: Color = .black {
@@ -190,11 +184,6 @@ public class LabelNode: Node, @MainActor DrawableNode {
             let surface = sdl.renderFont(ttfFont.sdlFont, text: text, color: color, wrapWidth: wrapWidth)
             return Texture(surface: surface)
         }
-    }
-
-    internal override func setWorldTransformDirty() {
-        super.setWorldTransformDirty()
-        renderComponent?.setGeometryDirty()
     }
     
     private func calculateTextSize() -> Size {

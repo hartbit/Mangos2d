@@ -5,13 +5,7 @@ import Foundation
 open class SpriteNode: Node, @MainActor DrawableNode {
     private var renderComponent: TextureRenderComponent
 
-    public var anchorPoint: Point = Point(x: 0.5, y: 0.5) {
-        didSet {
-            if anchorPoint != oldValue {
-                renderComponent.setGeometryDirty()
-            }
-        }
-    }
+    public var anchorPoint: Point = Point(x: 0.5, y: 0.5)
 
     public var size: Size {
         return renderComponent.size
@@ -80,10 +74,5 @@ open class SpriteNode: Node, @MainActor DrawableNode {
             anchorPoint: anchorPoint,
             worldTransform: worldTransform
         )
-    }
-
-    internal override func setWorldTransformDirty() {
-        super.setWorldTransformDirty()
-        renderComponent.setGeometryDirty()
     }
 }
