@@ -18,7 +18,7 @@ import SDLTTF
 /// label.wrapWidth = 200
 /// label.horizontalAlignment = .center
 /// ```
-public class LabelNode: Node, @MainActor DrawableNode {
+public class LabelNode: Node, @MainActor RenderableNode {
     /// Horizontal text alignment options for wrapped text.
     public enum HorizontalAlignment {
         /// Align text to the left edge.
@@ -44,13 +44,29 @@ public class LabelNode: Node, @MainActor DrawableNode {
         case ttf(TTFFont)
     }
 
-    private var renderComponent: TextureRenderComponent?
+    private var _renderComponents: [RenderComponent]
     private var font: Font
     private var isTextureDirty: Bool = true
-    private var cachedSize: Size = .zero
-    private var isSizeDirty: Bool = true
 
     public var anchorPoint: Point = Point(x: 0.5, y: 0.5)
+
+    public var renderComponents: [RenderComponent] {
+        switch font {
+        case .ttf:
+            if isTextureDirty || _renderComponents.isEmpty {
+                let texture = createTTFTexture()
+                if _renderComponents.isEmpty {
+                    _renderComponents = [RenderComponent(texture: texture)]
+                } else {
+                    _renderComponents[0].texture = texture
+                }
+
+                isTextureDirty = false
+            }
+        }
+
+        return _renderComponents
+    }
 
     /// The color of the text. Defaults to black.
     public var color: Color = .black {
@@ -66,7 +82,6 @@ public class LabelNode: Node, @MainActor DrawableNode {
         didSet {
             if text != oldValue {
                 isTextureDirty = true
-                isSizeDirty = true
             }
         }
     }
@@ -76,7 +91,6 @@ public class LabelNode: Node, @MainActor DrawableNode {
         didSet {
             if wrapWidth != oldValue {
                 isTextureDirty = true
-                isSizeDirty = true
             }
         }
     }
@@ -91,16 +105,11 @@ public class LabelNode: Node, @MainActor DrawableNode {
         }
     }
 
-    public var texture: Texture? {
-        return renderComponent?.texture
-    }
-
     public var size: Size {
-        if isSizeDirty {
-            cachedSize = calculateTextSize()
-            isSizeDirty = false
+        switch font {
+        case .ttf:
+            return renderComponents[0].size
         }
-        return cachedSize
     }
 
     // TODO: Support letter spacing once v3.4 of SDL_TTF is out.
@@ -117,7 +126,6 @@ public class LabelNode: Node, @MainActor DrawableNode {
         didSet {
             if case .ttf = font, lineSpacing != oldValue {
                 isTextureDirty = true
-                isSizeDirty = true
             }
         }
     }
@@ -134,7 +142,6 @@ public class LabelNode: Node, @MainActor DrawableNode {
             if let newValue {
                 font = .ttf(newValue)
                 isTextureDirty = true
-                isSizeDirty = true
             }
         }
     }
@@ -143,10 +150,11 @@ public class LabelNode: Node, @MainActor DrawableNode {
     /// - Parameter ttfFont: The TTF font to use for text rendering.
     public init(ttfFont: TTFFont) {
         font = .ttf(ttfFont)
-        renderComponent = nil
+        lineSpacing = sdl.getFontLineSkip(ttfFont.sdlFont)
         // TODO: Support letter spacing once v3.4 of SDL_TTF is out.
         // letterSpacing = try! sdlCall(TTF_GetFontCharSpacing(ttfFont.sdlFont))
-        lineSpacing = sdl.getFontLineSkip(ttfFont.sdlFont)
+        _renderComponents = []
+        super.init()
     }
 
     /// Creates a label node by loading a TTF font from the specified path.
@@ -156,40 +164,16 @@ public class LabelNode: Node, @MainActor DrawableNode {
         self.init(ttfFont: TTFFontCache.shared.addFont(atPath: path))
     }
 
-    public func render<R: Renderer>(with renderer: R) {
-        if renderComponent == nil || isTextureDirty {
-            let newTexture = renderTexture(with: renderer)
-            if renderComponent == nil {
-                renderComponent = TextureRenderComponent(texture: newTexture)
-            } else {
-                renderComponent!.texture = newTexture
+    private func createTTFTexture() -> Texture {
+        switch font {
+        case .ttf(let ttfFont):
+            let textSize = sdl.getFontStringSize(ttfFont.sdlFont, text: text, wrapWidth: wrapWidth)
+            return Texture(size: textSize) { [unowned self] renderer in
+                sdl.setFontLineSkip(ttfFont.sdlFont, lineSpacing)
+                sdl.setFontWrapAlignment(ttfFont.sdlFont, horizontalAlignment.ttfAlignment)
+                let surface = sdl.renderFont(ttfFont.sdlFont, text: text, color: color, wrapWidth: wrapWidth)
+                return renderer.createTexture(from: surface)
             }
-            isTextureDirty = false
-        }
-
-        renderComponent?.render(
-            with: renderer,
-            color: color,
-            inheritedAlpha: inheritedAlpha,
-            anchorPoint: anchorPoint,
-            worldTransform: worldTransform
-        )
-    }
-
-    internal func renderTexture<R: Renderer>(with renderer: R) -> Texture {
-        switch font {
-        case .ttf(let ttfFont):
-            sdl.setFontLineSkip(ttfFont.sdlFont, lineSpacing)
-            sdl.setFontWrapAlignment(ttfFont.sdlFont, horizontalAlignment.ttfAlignment)
-            let surface = sdl.renderFont(ttfFont.sdlFont, text: text, color: color, wrapWidth: wrapWidth)
-            return Texture(surface: surface)
-        }
-    }
-    
-    private func calculateTextSize() -> Size {
-        switch font {
-        case .ttf(let ttfFont):
-            return sdl.getFontStringSize(ttfFont.sdlFont, text: text, wrapWidth: wrapWidth)
         }
     }
 }

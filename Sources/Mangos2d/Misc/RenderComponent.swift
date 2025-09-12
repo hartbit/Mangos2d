@@ -1,7 +1,7 @@
 import SDL
 
 @MainActor
-internal struct TextureRenderComponent {
+public class RenderComponent {
     private var _texture: Texture
     private var _spriteFrame: SpriteFrame?
     private var sourceRect: SDL_FRect = SDL_FRect()
@@ -50,12 +50,12 @@ internal struct TextureRenderComponent {
         _spriteFrame = spriteFrame
     }
     
-    mutating func render<R: Renderer>(
+    func render<R: Renderer>(
         with renderer: R,
-        color: Color,
-        inheritedAlpha: Double,
         anchorPoint: Point,
-        worldTransform: Matrix
+        worldTransform: Matrix,
+        color: Color,
+        inheritedAlpha: Double
     ) {
         let needsGeometryUpdate = isContentDirty || 
             cachedAnchorPoint != anchorPoint ||

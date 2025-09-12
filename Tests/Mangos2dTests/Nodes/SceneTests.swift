@@ -8,7 +8,7 @@ struct SceneTests {
     @MainActor
     struct RenderTests {
         @Test
-        func drawableNodesRenderInZPositionOrder() throws {
+        func renderableNodesRenderInZPositionOrder() throws {
             let scene = Scene()
             var renderOrder: [String] = []
 
@@ -31,7 +31,7 @@ struct SceneTests {
         }
 
         @Test
-        func drawableNodesWithSameZPositionRenderInChildOrder() throws {
+        func renderableNodesWithSameZPositionRenderInChildOrder() throws {
             let scene = Scene()
             var renderOrder: [String] = []
 
@@ -125,15 +125,15 @@ struct SceneTests {
         }
 
         @Test
-        func nonDrawableNodesDoNotRender() throws {
+        func nonRenderableNodesDoNotRender() throws {
             let scene = Scene()
             var renderOrder: [String] = []
 
             let regularNode = Node()
-            let drawableNode = MockDrawableNode(id: "drawable", zPosition: 1) { renderOrder.append($0) }
+            let renderableNode = MockDrawableNode(id: "renderable", zPosition: 1) { renderOrder.append($0) }
 
             scene.addChild(regularNode)
-            scene.addChild(drawableNode)
+            scene.addChild(renderableNode)
 
             let renderer = MockRenderer()
             given(renderer).setDrawColor(.any).willReturn()
@@ -142,7 +142,7 @@ struct SceneTests {
 
             scene.render(with: renderer)
 
-            #expect(renderOrder == ["drawable"])
+            #expect(renderOrder == ["renderable"])
         }
         
         @Test
@@ -401,30 +401,55 @@ struct SceneTests {
     }
 }
 
-private class MockDrawableNode: Node, DrawableNode {
-    let texture: Texture?
+private class MockDrawableNode: Node, RenderableNode {
+    private let mockRenderComponent: MockRenderComponent
     var anchorPoint: Point = .zero
     let size: Size = Size(width: 10, height: 10)
+    var color: Color
     private let id: String
-    private let onRender: (String) -> Void
+    
+    var renderComponents: [RenderComponent] {
+        return [mockRenderComponent]
+    }
     
     init(id: String, zPosition: Double, onRender: @escaping (String) -> Void) {
-        self.texture = nil
+        self.mockRenderComponent = MockRenderComponent(texture: nil, onRender: onRender, id: id)
         self.id = id
-        self.onRender = onRender
+        self.color = .white
         super.init()
         self.zPosition = zPosition
     }
     
     init(id: String, zPosition: Double, texture: Texture, onRender: @escaping (String) -> Void) {
-        self.texture = texture
+        self.mockRenderComponent = MockRenderComponent(texture: texture, onRender: onRender, id: id)
         self.id = id
-        self.onRender = onRender
+        self.color = .white
         super.init()
         self.zPosition = zPosition
     }
+}
+
+private class MockRenderComponent: RenderComponent {
+    private let onRender: (String) -> Void
+    private let id: String
     
-    func render<R: Renderer>(with renderer: R) {
+    init(texture: Texture?, onRender: @escaping (String) -> Void, id: String) {
+        self.onRender = onRender
+        self.id = id
+        if let texture = texture {
+            super.init(texture: texture)
+        } else {
+            super.init(texture: Texture(size: .zero, createTexture: { _ in fatalError() }))
+        }
+    }
+    
+    override func render<R: Renderer>(
+        with renderer: R,
+        anchorPoint: Point,
+        worldTransform: Matrix,
+        color: Color,
+        inheritedAlpha: Double
+    ) {
         onRender(id)
     }
 }

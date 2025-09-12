@@ -131,3 +131,18 @@ struct MockSDLTrait: TestTrait, SuiteTrait, TestScoping {
 extension Trait where Self == MockSDLTrait {
     static var mockSDL: Self { Self() }
 }
+
+extension RenderableNode {
+    /// Helper function to render a renderable node using its render components.
+    @MainActor func render(with renderer: MockRenderer) {
+        for component in renderComponents {
+            component.render(
+                with: renderer,
+                anchorPoint: anchorPoint,
+                worldTransform: worldTransform,
+                color: color,
+                inheritedAlpha: inheritedAlpha
+            )
+        }
+    }
+}

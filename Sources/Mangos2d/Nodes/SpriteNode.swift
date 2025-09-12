@@ -2,23 +2,23 @@ import SDL
 import Foundation
 
 /// A drawable node that displays a texture or sprite frame.
-open class SpriteNode: Node, @MainActor DrawableNode {
-    private var renderComponent: TextureRenderComponent
-
+open class SpriteNode: Node, @MainActor RenderableNode {
     public var anchorPoint: Point = Point(x: 0.5, y: 0.5)
 
+    public private(set) var renderComponents: [RenderComponent]
+
     public var size: Size {
-        return renderComponent.size
+        return renderComponents[0].size
     }
 
     /// The `Texture` used to draw the sprite.
     public var texture: Texture? {
         get {
-            return renderComponent.texture
+            return renderComponents[0].texture
         }
         set {
             if let newValue = newValue {
-                renderComponent.texture = newValue
+                renderComponents[0].texture = newValue
             }
         }
     }
@@ -26,10 +26,10 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     /// The `SpriteFrame` used to draw the sprite.
     public var spriteFrame: SpriteFrame? {
         get {
-            return renderComponent.spriteFrame
+            return renderComponents[0].spriteFrame
         }
         set {
-            renderComponent.spriteFrame = newValue
+            renderComponents[0].spriteFrame = newValue
         }
     }
 
@@ -39,13 +39,13 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     /// Initializes a sprite using an existing `Texture`.
     /// - Parameter texture: The texture to initialize with.
     public init(texture: Texture) {
-        renderComponent = TextureRenderComponent(texture: texture)
+        renderComponents = [RenderComponent(texture: texture)]
     }
 
     /// Initializes a sprite using an existing `SpriteFrame`.
     /// - Parameter spriteFrame: The `SpriteFrame` to initialize with.
     public init(spriteFrame: SpriteFrame) {
-        renderComponent = TextureRenderComponent(spriteFrame: spriteFrame)
+        renderComponents = [RenderComponent(spriteFrame: spriteFrame)]
     }
     
     /// Initializes a sprite by loading a texture from the specified path via the TextureCache.
@@ -64,15 +64,5 @@ open class SpriteNode: Node, @MainActor DrawableNode {
     public convenience init(spriteFrameNamed name: String) {
         let spriteFrame = SpriteFrameCache.shared.spriteFrame(named: name)!
         self.init(spriteFrame: spriteFrame)
-    }
-
-    public func render<R: Renderer>(with renderer: R) {
-        renderComponent.render(
-            with: renderer,
-            color: color,
-            inheritedAlpha: inheritedAlpha,
-            anchorPoint: anchorPoint,
-            worldTransform: worldTransform
-        )
     }
 }

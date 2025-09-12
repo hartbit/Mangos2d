@@ -161,6 +161,8 @@ struct LabelNodeTests {
 
         @Test
         func rendersWithCustomColor() async throws {
+            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+
             let customColor = Color(red: 0.8, green: 0.6, blue: 0.4, alpha: 1.0)
             label.color = customColor
             label.text = "Test"
@@ -180,6 +182,8 @@ struct LabelNodeTests {
 
         @Test
         func rendersWithDefaultBlackColor() async throws {
+            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+
             label.text = "Test"
             label.position = Point(x: 100, y: 200)
 
@@ -190,6 +194,8 @@ struct LabelNodeTests {
 
         @Test
         func setsTextureAlphaWithInheritedAlpha() async throws {
+            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+
             label.alpha = 0.7
             label.text = "Test"
             label.position = Point(x: 100, y: 200)
@@ -201,6 +207,8 @@ struct LabelNodeTests {
 
         @Test
         func setsTextureAlphaWithParentInheritedAlpha() async throws {
+            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+
             let parent = Node()
             parent.alpha = 0.5
             label.alpha = 0.8
@@ -261,6 +269,8 @@ struct LabelNodeTests {
 
         @Test
         func setsLineSpacingBeforeRendering() async throws {
+            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+
             label.text = "Test"
             label.lineSpacing = 25
             label.position = Point(x: 100, y: 200)
@@ -272,6 +282,8 @@ struct LabelNodeTests {
 
         @Test
         func setsWrapAlignmentBeforeRendering() async throws {
+            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+
             label.text = "Test"
             label.horizontalAlignment = .center
             label.position = Point(x: 100, y: 200)
@@ -283,6 +295,8 @@ struct LabelNodeTests {
 
         @Test
         func rendersTextWithWrapping() async throws {
+            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+
             label.text = "Long text that should wrap"
             label.wrapWidth = 150
             label.position = Point(x: 100, y: 200)
@@ -294,6 +308,8 @@ struct LabelNodeTests {
 
         @Test
         func rendersTextWithoutWrapping() async throws {
+            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+
             label.text = "Short text"
             label.wrapWidth = nil
             label.position = Point(x: 100, y: 200)
@@ -305,6 +321,8 @@ struct LabelNodeTests {
 
         @Test
         func textureIsReusedWhenNotDirty() async throws {
+            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+
             label.text = "Test"
             label.position = Point(x: 100, y: 200)
 
@@ -322,6 +340,8 @@ struct LabelNodeTests {
 
         @Test
         func textureIsRecreatedWhenTextureIsDirty() async throws {
+            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+
             label.text = "Test"
             label.position = Point(x: 100, y: 200)
 

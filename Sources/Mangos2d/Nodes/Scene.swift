@@ -12,8 +12,8 @@ open class Scene: Node {
     /// When `false` (default), nodes are rendered in strict z-position and sibling order.
     public var ignoresSiblingOrder: Bool = false
 
-    /// The pre-sorted list of the scene's `DrawableNode`s.
-    private var drawableNodes: [DrawableNode] = []
+    /// The pre-sorted list of the scene's `RenderComponent`s with their associated nodes.
+    private var renderComponents: [(RenderComponent, RenderableNode)] = []
 
     /// The sum of the `children` update count of all the nodes in the scene for the last render.
     private var lastChildrenUpdateCount: UInt64 = 0
@@ -32,76 +32,88 @@ open class Scene: Node {
 
 extension Scene {
     internal func render<R: Renderer>(with renderer: R) {
-        updateDrawableNodesIfNeeded()
+        updateRenderComponentsIfNeeded()
 
         // Render the scene's background color.
         renderer.setDrawColor(backgroundColor)
         renderer.clear()
 
-        // Render all drawable nodes.
-        for node in drawableNodes {
+        // Render all render components.
+        for (component, node) in renderComponents {
             if !node.hasInheritedHidden {
-                node.render(with: renderer)
+                component.render(
+                    with: renderer,
+                    anchorPoint: node.anchorPoint,
+                    worldTransform: node.worldTransform,
+                    color: node.color,
+                    inheritedAlpha: node.inheritedAlpha
+                )
             }
         }
 
         renderer.present()
     }
 
-    private func updateDrawableNodesIfNeeded() {
+    private func updateRenderComponentsIfNeeded() {
         let (currentChildrenUpdateCount, currentZPositionUpdateCount) = totalUpdateCounts()
 
         // If the scene hierarchy has had any `children` property update since the last call to this function, we need
-        // to rebuild and resort the `drawableNodes` array.
+        // to rebuild and resort the `renderComponents` array.
         if currentChildrenUpdateCount != lastChildrenUpdateCount {
-            rebuildDrawableNodes()
-            resortDrawableNodes()
+            rebuildRenderComponents()
+            resortRenderComponents()
             lastChildrenUpdateCount = currentChildrenUpdateCount
             lastZPositionUpdateCount = currentZPositionUpdateCount
             lastIgnoresSiblingOrder = ignoresSiblingOrder
         }
         // Otherwise, if the scene hierarchy has had any `zPosition` property update since the last call to this
-        // function, we only need to resort the `drawableNodes` array.
+        // function, we only need to resort the `renderComponents` array.
         else if currentZPositionUpdateCount != lastZPositionUpdateCount || lastIgnoresSiblingOrder != ignoresSiblingOrder {
-            resortDrawableNodes()
+            resortRenderComponents()
             lastZPositionUpdateCount = currentZPositionUpdateCount
             lastIgnoresSiblingOrder = ignoresSiblingOrder
         }
     }
 
-    private func rebuildDrawableNodes() {
-        drawableNodes.removeAll()
-        collectDrawableNodes(from: self)
+    private func rebuildRenderComponents() {
+        renderComponents.removeAll()
+        collectRenderComponents(from: self)
     }
 
-    private func collectDrawableNodes(from node: Node) {
-        if let drawableNode = node as? DrawableNode {
-            drawableNodes.append(drawableNode)
+    private func collectRenderComponents(from node: Node) {
+        if let renderableNode = node as? RenderableNode {
+            for component in renderableNode.renderComponents {
+                renderComponents.append((component, renderableNode))
+            }
         }
 
         for child in node.children {
-            collectDrawableNodes(from: child)
+            collectRenderComponents(from: child)
         }
     }
 
-    private func resortDrawableNodes() {
-        drawableNodes = drawableNodes
+    private func resortRenderComponents() {
+        renderComponents = renderComponents
             .enumerated()
             .sorted(by: { lhs, rhs in
+                let lhsNode = lhs.element.1
+                let rhsNode = rhs.element.1
+                
                 // First sort by z-position (z-position ordering is always honored)
-                if lhs.element.worldZPosition != rhs.element.worldZPosition {
-                    return lhs.element.worldZPosition < rhs.element.worldZPosition
+                if lhsNode.worldZPosition != rhsNode.worldZPosition {
+                    return lhsNode.worldZPosition < rhsNode.worldZPosition
                 }
                 
                 // Within the same z-position, behavior depends on ignoresSiblingOrder
                 if ignoresSiblingOrder {
                     // Group by texture to minimize texture binding changes
-                    let lhsTextureId = lhs.element.texture.map(ObjectIdentifier.init)
-                    let rhsTextureId = rhs.element.texture.map(ObjectIdentifier.init)
+                    let lhsComponent = lhs.element.0
+                    let rhsComponent = rhs.element.0
+                    let lhsTextureId = ObjectIdentifier(lhsComponent.texture)
+                    let rhsTextureId = ObjectIdentifier(rhsComponent.texture)
                     
                     if lhsTextureId != rhsTextureId {
-                        // Nodes with nil texture sort together (before textured nodes)
-                        return (lhsTextureId?.hashValue ?? -1) < (rhsTextureId?.hashValue ?? -1)
+                        return lhsTextureId.hashValue < rhsTextureId.hashValue
                     }
                 }
                 
