@@ -1,6 +1,5 @@
 import Foundation
 import Parsing
-import BinaryCodable
 
 public struct BMFont: Equatable, Sendable {
     public struct Info: Equatable, Sendable {
