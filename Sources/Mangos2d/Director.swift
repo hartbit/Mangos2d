@@ -138,19 +138,25 @@ public extension Director {
             self.scene = transitionScene
 
             let action = transition.start(from: sourceScene, to: targetScene, in: transitionScene)
-            transition.run(action) {
+            transitionScene.run(action) {
                 sourceScene.removeFromParent()
                 sourceScene.onExit()
-                self.scene = sourceScene
+                self.scene = targetScene
                 targetScene.removeFromParent()
                 targetScene.onEnterTransitionDidFinish()
             }
         } else {
-            self.scene?.onExitTransitionDidStart()
-            self.scene?.onExit()
+            if let sourceScene = self.scene {
+                sourceScene.onExitTransitionDidStart()
+                sourceScene.onExit()
+            }
+
             self.scene = scene
-            scene?.onEnter()
-            scene?.onEnterTransitionDidFinish()
+
+            if let targetScene = scene {
+                targetScene.onEnter()
+                targetScene.onEnterTransitionDidFinish()
+            }
         }
     }
 }

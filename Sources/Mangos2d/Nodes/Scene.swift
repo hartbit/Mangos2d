@@ -27,6 +27,7 @@ open class Scene: Node {
     public override init() {
         super.init()
         userInteractionEnabled = true
+        scene = self
     }
 }
 

@@ -78,6 +78,9 @@ open class Node {
     /// The parent of the node.
     private weak var parent: Node?
 
+    /// The scene the node is currently in.
+    internal weak var scene: Scene? = nil
+
     /// Whether the node is in an active scene.
     private var inActiveScene: Bool = false
 
@@ -179,11 +182,6 @@ extension Node {
         return parent?.rootNode ?? self
     }
 
-    /// The scene node that contains this node.
-    public var scene: Scene? {
-        return self as? Scene ?? parent?.scene ?? nil
-    }
-
     /// Adds a node to the end of the node's list of children.
     /// - Parameters:
     ///     - node: The node to add. The node must not already have a parent.
@@ -201,7 +199,7 @@ extension Node {
     ///     - parent: A Node object to move the receiver to. This node must be in the same scene as the node’s current parent.
     /// - Note: The node maintains its current position in scene coordinates.
     public func move(toParent parent: Node) {
-        precondition(parent.rootNode as? Scene === rootNode as? Scene, "Cannot move node a to a parent in a different scene")
+        precondition(parent.scene === scene, "Cannot move node a to a parent in a different scene")
 
         removeFromParent()
         parent.addChild(self)
@@ -220,12 +218,13 @@ extension Node {
         children.insert(node, at: index)
         childrenUpdateCount += 1
         node.parent = self
+        node.setSceneRecursive(scene)
         node.setWorldTransformDirty()
         node.setWorldZPositionDirty()
         node.setInheritedAlphaDirty()
         node.setInheritedHiddenDirty()
 
-        if inActiveScene {
+        if inActiveScene && !(self is Scene) {
             node.onEnter()
         }
     }
@@ -447,15 +446,24 @@ extension Node {
     }
 
     private func removeFromHierarchy() {
-        if inActiveScene {
+        if inActiveScene && !(self is Scene) {
             onExit()
         }
 
         parent = nil
+        setSceneRecursive(nil)
         setWorldTransformDirty()
         setWorldZPositionDirty()
         setInheritedAlphaDirty()
         setInheritedHiddenDirty()
+    }
+
+    private func setSceneRecursive(_ scene: Scene?) {
+        self.scene = scene
+
+        for child in children {
+            child.setSceneRecursive(scene)
+        }
     }
 }
 
