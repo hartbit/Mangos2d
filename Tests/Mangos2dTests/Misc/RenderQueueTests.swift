@@ -3,7 +3,7 @@ import Mockable
 @testable import Mangos2d
 
 @MainActor
-@Suite(.mockSDL)
+@Suite(.mockingSDL)
 struct RenderQueueTests {
     @MainActor
     class RenderOrder {
@@ -20,8 +20,8 @@ struct RenderQueueTests {
             given(mockRenderer).setTextureAlpha(.any, alpha: .any).willReturn()
             given(mockRenderer).renderTexture(.any, sourceRect: .any, targetTopLeft: .any, targetTopRight: .any, targetBottomLeft: .any).willReturn()
 
-            given(sdl).destroySurface(.any).willReturn()
-            given(sdl).destroyTexture(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
+            given(mockSDL).destroyTexture(.any).willReturn()
 
             #if DEBUG
             renderQueue.debugRenderCallback = { [unowned self] node, component in

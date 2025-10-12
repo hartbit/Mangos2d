@@ -6,20 +6,20 @@ import Numerics
 import Mockable
 @testable import Mangos2d
 
-@Suite(.mockSDL)
+@Suite(.mockingSDL)
 struct LabelNodeTests {
     @MainActor
     struct Initialization {
         init() {
             TTFFontCache.shared.removeAllFonts()
-            given(sdl).destroySurface(.any).willReturn()
-            given(sdl).closeFont(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
+            given(mockSDL).closeFont(.any).willReturn()
         }
 
         @Test
         func initWithTTFFont() async throws {
             let mockFont = createMockFont()
-            given(sdl).getFontLineSkip(.any).willReturn(20)
+            given(mockSDL).getFontLineSkip(.any).willReturn(20)
             
             let label = LabelNode(ttfFont: mockFont)
             
@@ -37,9 +37,9 @@ struct LabelNodeTests {
         func initWithTTFontAtPath() async throws {
             let mockFontPointer = OpaquePointer(bitPattern: 0x1000)!
             let mockFontCopy = OpaquePointer(bitPattern: 0x2000)!
-            given(sdl).openFont(at: .value("test.ttf")).willReturn(mockFontPointer)
-            given(sdl).copyFont(.any).willReturn(mockFontCopy)
-            given(sdl).getFontLineSkip(.any).willReturn(24)
+            given(mockSDL).openFont(at: .value("test.ttf")).willReturn(mockFontPointer)
+            given(mockSDL).copyFont(.any).willReturn(mockFontCopy)
+            given(mockSDL).getFontLineSkip(.any).willReturn(24)
             
             let label = LabelNode(ttfFontAtPath: "test.ttf")
             
@@ -54,9 +54,9 @@ struct LabelNodeTests {
         let label: LabelNode
         
         init() {
-            given(sdl).destroySurface(.any).willReturn()
-            given(sdl).closeFont(.any).willReturn()
-            given(sdl).getFontLineSkip(.any).willReturn(20)
+            given(mockSDL).destroySurface(.any).willReturn()
+            given(mockSDL).closeFont(.any).willReturn()
+            given(mockSDL).getFontLineSkip(.any).willReturn(20)
 
             font = createMockFont()
             label = LabelNode(ttfFont: font)
@@ -64,7 +64,7 @@ struct LabelNodeTests {
 
         @Test
         func emptyTextReturnsZeroSize() async throws {
-            given(sdl).getFontStringSize(.value(font.sdlFont), text: .value(""), wrapWidth: .value(nil)).willReturn(Size.zero)
+            given(mockSDL).getFontStringSize(.value(font.sdlFont), text: .value(""), wrapWidth: .value(nil)).willReturn(Size.zero)
 
             let size = label.size
 
@@ -75,8 +75,8 @@ struct LabelNodeTests {
         @Test
         func sizeRecalculatedAfterTTFFontChange() async throws {
             let newFont = createMockFont()
-            given(sdl).getFontStringSize(.value(font.sdlFont), text: .any, wrapWidth: .any).willReturn(Size(width: 40, height: 20))
-            given(sdl).getFontStringSize(.value(newFont.sdlFont), text: .any, wrapWidth: .any).willReturn(Size(width: 120, height: 20))
+            given(mockSDL).getFontStringSize(.value(font.sdlFont), text: .any, wrapWidth: .any).willReturn(Size(width: 40, height: 20))
+            given(mockSDL).getFontStringSize(.value(newFont.sdlFont), text: .any, wrapWidth: .any).willReturn(Size(width: 120, height: 20))
 
             label.text = "Text"
             let size1 = label.size
@@ -90,8 +90,8 @@ struct LabelNodeTests {
 
         @Test
         func sizeRecalculatedAfterTextChange() async throws {
-            given(sdl).getFontStringSize(.any, text: .value("Short"), wrapWidth: .value(nil)).willReturn(Size(width: 40, height: 20))
-            given(sdl).getFontStringSize(.any, text: .value("Much longer text"), wrapWidth: .value(nil)).willReturn(Size(width: 120, height: 20))
+            given(mockSDL).getFontStringSize(.any, text: .value("Short"), wrapWidth: .value(nil)).willReturn(Size(width: 40, height: 20))
+            given(mockSDL).getFontStringSize(.any, text: .value("Much longer text"), wrapWidth: .value(nil)).willReturn(Size(width: 120, height: 20))
 
             label.text = "Short"
             let size1 = label.size
@@ -105,8 +105,8 @@ struct LabelNodeTests {
 
         @Test
         func sizeRecalculatedAfterWrapWidthChange() async throws {
-            given(sdl).getFontStringSize(.any, text: .value("Text"), wrapWidth: .value(nil)).willReturn(Size(width: 40, height: 20))
-            given(sdl).getFontStringSize(.any, text: .value("Text"), wrapWidth: .value(200)).willReturn(Size(width: 120, height: 20))
+            given(mockSDL).getFontStringSize(.any, text: .value("Text"), wrapWidth: .value(nil)).willReturn(Size(width: 40, height: 20))
+            given(mockSDL).getFontStringSize(.any, text: .value("Text"), wrapWidth: .value(200)).willReturn(Size(width: 120, height: 20))
 
             label.text = "Text"
             let size1 = label.size
@@ -131,10 +131,10 @@ struct LabelNodeTests {
         var targetBottomLeft: SDL_FPoint?
 
         init() {
-            given(sdl).destroyTexture(.any).willReturn()
-            given(sdl).destroySurface(.any).willReturn()
-            given(sdl).closeFont(.any).willReturn()
-            given(sdl).getFontLineSkip(.any).willReturn(20)
+            given(mockSDL).destroyTexture(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
+            given(mockSDL).closeFont(.any).willReturn()
+            given(mockSDL).getFontLineSkip(.any).willReturn(20)
 
             mockRenderer = MockRenderer()
             mockTexture = createMockSDLTexture(width: 100, height: 30)
@@ -154,14 +154,14 @@ struct LabelNodeTests {
                     self.targetBottomLeft = targetBottomLeft?.pointee
                 })
 
-            given(sdl).setFontLineSkip(.any, .any).willReturn()
-            given(sdl).setFontWrapAlignment(.any, .any).willReturn()
-            given(sdl).renderFont(.any, text: .any, color: .any, wrapWidth: .any).willReturn(mockSurface)
+            given(mockSDL).setFontLineSkip(.any, .any).willReturn()
+            given(mockSDL).setFontWrapAlignment(.any, .any).willReturn()
+            given(mockSDL).renderFont(.any, text: .any, color: .any, wrapWidth: .any).willReturn(mockSurface)
         }
 
         @Test
         func rendersWithCustomColor() async throws {
-            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
 
             let customColor = Color(red: 0.8, green: 0.6, blue: 0.4, alpha: 1.0)
             label.color = customColor
@@ -182,7 +182,7 @@ struct LabelNodeTests {
 
         @Test
         func rendersWithDefaultBlackColor() async throws {
-            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
 
             label.text = "Test"
             label.position = Point(x: 100, y: 200)
@@ -194,7 +194,7 @@ struct LabelNodeTests {
 
         @Test
         func setsTextureAlphaWithInheritedAlpha() async throws {
-            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
 
             label.alpha = 0.7
             label.text = "Test"
@@ -207,7 +207,7 @@ struct LabelNodeTests {
 
         @Test
         func setsTextureAlphaWithParentInheritedAlpha() async throws {
-            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
 
             let parent = Node()
             parent.alpha = 0.5
@@ -223,7 +223,7 @@ struct LabelNodeTests {
 
         @Test
         func positionWithCenteredAnchor() async throws {
-            given(sdl).getFontStringSize(.any, text: .value("Test"), wrapWidth: .value(nil)).willReturn(Size(width: 100, height: 30))
+            given(mockSDL).getFontStringSize(.any, text: .value("Test"), wrapWidth: .value(nil)).willReturn(Size(width: 100, height: 30))
             
             label.text = "Test"
             label.position = Point(x: 300, y: 400)
@@ -246,7 +246,7 @@ struct LabelNodeTests {
 
         @Test
         func positionWithTopLeftAnchor() async throws {
-            given(sdl).getFontStringSize(.any, text: .value("Test"), wrapWidth: .value(nil)).willReturn(Size(width: 100, height: 30))
+            given(mockSDL).getFontStringSize(.any, text: .value("Test"), wrapWidth: .value(nil)).willReturn(Size(width: 100, height: 30))
             
             label.text = "Test"
             label.position = Point(x: 300, y: 400)
@@ -269,7 +269,7 @@ struct LabelNodeTests {
 
         @Test
         func setsLineSpacingBeforeRendering() async throws {
-            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
 
             label.text = "Test"
             label.lineSpacing = 25
@@ -277,12 +277,12 @@ struct LabelNodeTests {
 
             label.render(with: mockRenderer)
 
-            verify(sdl).setFontLineSkip(.any, .value(25)).called(1)
+            verify(mockSDL).setFontLineSkip(.any, .value(25)).called(1)
         }
 
         @Test
         func setsWrapAlignmentBeforeRendering() async throws {
-            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
 
             label.text = "Test"
             label.horizontalAlignment = .center
@@ -290,12 +290,12 @@ struct LabelNodeTests {
 
             label.render(with: mockRenderer)
 
-            verify(sdl).setFontWrapAlignment(.any, .value(TTF_HORIZONTAL_ALIGN_CENTER)).called(1)
+            verify(mockSDL).setFontWrapAlignment(.any, .value(TTF_HORIZONTAL_ALIGN_CENTER)).called(1)
         }
 
         @Test
         func rendersTextWithWrapping() async throws {
-            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
 
             label.text = "Long text that should wrap"
             label.wrapWidth = 150
@@ -303,12 +303,12 @@ struct LabelNodeTests {
 
             label.render(with: mockRenderer)
 
-            verify(sdl).renderFont(.any, text: .value("Long text that should wrap"), color: .value(Color.black), wrapWidth: .value(150)).called(1)
+            verify(mockSDL).renderFont(.any, text: .value("Long text that should wrap"), color: .value(Color.black), wrapWidth: .value(150)).called(1)
         }
 
         @Test
         func rendersTextWithoutWrapping() async throws {
-            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
 
             label.text = "Short text"
             label.wrapWidth = nil
@@ -316,12 +316,12 @@ struct LabelNodeTests {
 
             label.render(with: mockRenderer)
 
-            verify(sdl).renderFont(.any, text: .value("Short text"), color: .value(Color.black), wrapWidth: .value(nil)).called(1)
+            verify(mockSDL).renderFont(.any, text: .value("Short text"), color: .value(Color.black), wrapWidth: .value(nil)).called(1)
         }
 
         @Test
         func textureIsReusedWhenNotDirty() async throws {
-            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
 
             label.text = "Test"
             label.position = Point(x: 100, y: 200)
@@ -340,7 +340,7 @@ struct LabelNodeTests {
 
         @Test
         func textureIsRecreatedWhenTextureIsDirty() async throws {
-            given(sdl).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
 
             label.text = "Test"
             label.position = Point(x: 100, y: 200)

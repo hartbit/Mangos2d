@@ -2,7 +2,7 @@ import Testing
 import Mockable
 @testable import Mangos2d
 
-@Suite(.mockSDL)
+@Suite(.mockingSDL)
 @MainActor
 struct DirectorTests {
     @MainActor

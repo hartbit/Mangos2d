@@ -122,14 +122,16 @@ struct MockSDLTrait: TestTrait, SuiteTrait, TestScoping {
         performing function: @Sendable () async throws -> Void
     ) async throws {
         try await sdlLock.withLock {
+            sdl = mockSDL
             try await function()
-            sdl.reset()
+            mockSDL.reset()
+            sdl = realSDL
         }
     }
 }
 
 extension Trait where Self == MockSDLTrait {
-    static var mockSDL: Self { Self() }
+    static var mockingSDL: Self { Self() }
 }
 
 extension RenderableNode {

@@ -3,12 +3,12 @@ import Mockable
 import SDLTTF
 @testable import Mangos2d
 
-@Suite(.mockSDL)
+@Suite(.mockingSDL)
 struct TTFFontTests {
     @MainActor
     struct InitializerTests {
         init() {
-            given(sdl).closeFont(.any).willReturn()
+            given(mockSDL).closeFont(.any).willReturn()
         }
 
         @Test
@@ -34,102 +34,102 @@ struct TTFFontTests {
     @MainActor
     struct FamilyNameTests {
         init() {
-            given(sdl).closeFont(.any).willReturn()
+            given(mockSDL).closeFont(.any).willReturn()
         }
 
         @Test
         func returnsSDLFontFamilyName() throws {
-            given(sdl).getFontFamilyName(.any).willReturn("Times New Roman")
+            given(mockSDL).getFontFamilyName(.any).willReturn("Times New Roman")
             let font = createMockFont()
             
             let familyName = font.familyName
             
             #expect(familyName == "Times New Roman")
-            verify(sdl).getFontFamilyName(.value(font.sdlFont)).called(1)
+            verify(mockSDL).getFontFamilyName(.value(font.sdlFont)).called(1)
         }
     }
     
     @MainActor
     struct SizeTests {
         init() {
-            given(sdl).closeFont(.any).willReturn()
+            given(mockSDL).closeFont(.any).willReturn()
         }
 
         @Test
         func getsSizeFromSDL() throws {
-            given(sdl).getFontSize(.any).willReturn(24.0)
+            given(mockSDL).getFontSize(.any).willReturn(24.0)
             let font = createMockFont()
             
             let size = font.size
             
             #expect(size == 24.0)
-            verify(sdl).getFontSize(.value(font.sdlFont)).called(1)
+            verify(mockSDL).getFontSize(.value(font.sdlFont)).called(1)
         }
         
         @Test
         func setsSizeToSDL() throws {
-            given(sdl).setFontSize(.any, .any).willReturn()
+            given(mockSDL).setFontSize(.any, .any).willReturn()
             let font = createMockFont()
 
             font.size = 18.0
             
-            verify(sdl).setFontSize(.value(font.sdlFont), .value(18.0)).called(1)
+            verify(mockSDL).setFontSize(.value(font.sdlFont), .value(18.0)).called(1)
         }
     }
     
     @MainActor
     class StyleTests {
         init() {
-            given(sdl).closeFont(.any).willReturn()
+            given(mockSDL).closeFont(.any).willReturn()
         }
 
         @Test
         func getsStyleFromSDL() throws {
-            given(sdl).getFontStyle(.any).willReturn(UInt32(TTF_STYLE_BOLD))
+            given(mockSDL).getFontStyle(.any).willReturn(UInt32(TTF_STYLE_BOLD))
             let font = createMockFont()
             
             let style = font.style
             
             #expect(style == .bold)
-            verify(sdl).getFontStyle(.value(font.sdlFont)).called(1)
+            verify(mockSDL).getFontStyle(.value(font.sdlFont)).called(1)
         }
         
         @Test
         func setsStyleToSDL() throws {
-            given(sdl).setFontStyle(.any, .any).willReturn()
+            given(mockSDL).setFontStyle(.any, .any).willReturn()
             let font = createMockFont()
 
             font.style = .italic
             
-            verify(sdl).setFontStyle(.value(font.sdlFont), .value(TTF_FontStyleFlags(TTF_STYLE_ITALIC))).called(1)
+            verify(mockSDL).setFontStyle(.value(font.sdlFont), .value(TTF_FontStyleFlags(TTF_STYLE_ITALIC))).called(1)
         }
         
         @Test
         func handlesCombinedStyles() throws {
-            given(sdl).getFontStyle(.any).willReturn(TTF_FontStyleFlags(TTF_STYLE_BOLD | TTF_STYLE_ITALIC))
-            given(sdl).setFontStyle(.any, .any).willReturn()
+            given(mockSDL).getFontStyle(.any).willReturn(TTF_FontStyleFlags(TTF_STYLE_BOLD | TTF_STYLE_ITALIC))
+            given(mockSDL).setFontStyle(.any, .any).willReturn()
             let font = createMockFont()
 
             let retrievedStyle = font.style
             font.style = [.underlined, .strikethrough]
 
             #expect(retrievedStyle == [.bold, .italic])
-            verify(sdl).getFontStyle(.value(font.sdlFont)).called(1)
-            verify(sdl).setFontStyle(.value(font.sdlFont), .value(TTF_FontStyleFlags(TTF_STYLE_UNDERLINE | TTF_STYLE_STRIKETHROUGH))).called(1)
+            verify(mockSDL).getFontStyle(.value(font.sdlFont)).called(1)
+            verify(mockSDL).setFontStyle(.value(font.sdlFont), .value(TTF_FontStyleFlags(TTF_STYLE_UNDERLINE | TTF_STYLE_STRIKETHROUGH))).called(1)
         }
     }
 
     @MainActor
     struct WithSizeTests {
         init() {
-            given(sdl).closeFont(.any).willReturn()
+            given(mockSDL).closeFont(.any).willReturn()
         }
 
         @Test
         func createsNewFontWithSize() throws {
             let newFontPointer = OpaquePointer(bitPattern: 0x2000)!
-            given(sdl).copyFont(.any).willReturn(newFontPointer)
-            given(sdl).setFontSize(.any, .any).willReturn()
+            given(mockSDL).copyFont(.any).willReturn(newFontPointer)
+            given(mockSDL).setFontSize(.any, .any).willReturn()
 
             let originalFont = createMockFont()
             
@@ -137,22 +137,22 @@ struct TTFFontTests {
             
             #expect(newFont.sdlFont == newFontPointer)
             #expect(newFont !== originalFont)
-            verify(sdl).copyFont(.value(originalFont.sdlFont)).called(1)
-            verify(sdl).setFontSize(.value(newFontPointer), .value(20.0)).called(1)
+            verify(mockSDL).copyFont(.value(originalFont.sdlFont)).called(1)
+            verify(mockSDL).setFontSize(.value(newFontPointer), .value(20.0)).called(1)
         }
     }
 
     @MainActor
     struct WithStyleTests {
         init() {
-            given(sdl).closeFont(.any).willReturn()
+            given(mockSDL).closeFont(.any).willReturn()
         }
 
         @Test
         func createsNewFontWithStyle() throws {
             let newFontPointer = OpaquePointer(bitPattern: 0x2000)!
-            given(sdl).copyFont(.any).willReturn(newFontPointer)
-            given(sdl).setFontStyle(.any, .any).willReturn()
+            given(mockSDL).copyFont(.any).willReturn(newFontPointer)
+            given(mockSDL).setFontStyle(.any, .any).willReturn()
 
             let originalFont = createMockFont()
 
@@ -160,21 +160,21 @@ struct TTFFontTests {
 
             #expect(newFont.sdlFont == newFontPointer)
             #expect(newFont !== originalFont)
-            verify(sdl).copyFont(.value(originalFont.sdlFont)).called(1)
-            verify(sdl).setFontStyle(.value(newFontPointer), .value(TTF_FontStyleFlags(TTF_STYLE_BOLD | TTF_STYLE_STRIKETHROUGH))).called(1)
+            verify(mockSDL).copyFont(.value(originalFont.sdlFont)).called(1)
+            verify(mockSDL).setFontStyle(.value(newFontPointer), .value(TTF_FontStyleFlags(TTF_STYLE_BOLD | TTF_STYLE_STRIKETHROUGH))).called(1)
         }
     }
 
     @MainActor
     struct CopyTests {
         init() {
-            given(sdl).closeFont(.any).willReturn()
+            given(mockSDL).closeFont(.any).willReturn()
         }
 
         @Test
         func createsCopyOfFont() throws {
             let newFontPointer = OpaquePointer(bitPattern: 0x2000)!
-            given(sdl).copyFont(.any).willReturn(newFontPointer)
+            given(mockSDL).copyFont(.any).willReturn(newFontPointer)
 
             let originalFont = createMockFont()
             
@@ -182,14 +182,14 @@ struct TTFFontTests {
             
             #expect(copiedFont.sdlFont == newFontPointer)
             #expect(copiedFont !== originalFont)
-            verify(sdl).copyFont(.value(originalFont.sdlFont)).called(1)
+            verify(mockSDL).copyFont(.value(originalFont.sdlFont)).called(1)
         }
     }
 
     @MainActor
     struct ResourceManagementTests {
         init() {
-            given(sdl).closeFont(.any).willReturn()
+            given(mockSDL).closeFont(.any).willReturn()
         }
 
         @Test
@@ -200,7 +200,7 @@ struct TTFFontTests {
                 let _ = TTFFont(sdlFont: fontPointer, originalFont: nil)
             } // font is deallocated here
             
-            verify(sdl).closeFont(.value(fontPointer)).called(1)
+            verify(mockSDL).closeFont(.value(fontPointer)).called(1)
         }
         
         @Test
@@ -213,8 +213,8 @@ struct TTFFontTests {
                 let _ = TTFFont(sdlFont: fontPointer2, originalFont: nil)
             } // both fonts are deallocated here
             
-            verify(sdl).closeFont(.value(fontPointer1)).called(1)
-            verify(sdl).closeFont(.value(fontPointer2)).called(1)
+            verify(mockSDL).closeFont(.value(fontPointer1)).called(1)
+            verify(mockSDL).closeFont(.value(fontPointer2)).called(1)
         }
     }
 }

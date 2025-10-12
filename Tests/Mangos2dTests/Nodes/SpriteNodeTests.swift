@@ -5,12 +5,12 @@ import Numerics
 import Mockable
 @testable import Mangos2d
 
-@Suite(.mockSDL)
+@Suite(.mockingSDL)
 struct SpriteNodeTests {
     @MainActor
     struct TextureInitializer {
         init() {
-            given(sdl).destroySurface(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
         }
 
         @Test
@@ -43,7 +43,7 @@ struct SpriteNodeTests {
         @Test
         func textureAtPathInitializer() async throws {
             let mockSurface = createMockSurface(width: 120, height: 80)
-            given(sdl).loadImage(at: .any).willReturn(mockSurface)
+            given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
 
             let sprite = SpriteNode(textureAtPath: "test_image.png")
 
@@ -81,7 +81,7 @@ struct SpriteNodeTests {
         var targetBottomLeft: SDL_FPoint?
 
         init() {
-            given(sdl).destroyTexture(.any).willReturn()
+            given(mockSDL).destroyTexture(.any).willReturn()
 
             mockRenderer = MockRenderer()
             mockTexture = createMockSDLTexture(width: 270, height: 280)
@@ -386,8 +386,8 @@ struct SpriteNodeTests {
         var targetBottomLeft: SDL_FPoint?
 
         init() {
-            given(sdl).destroySurface(.any).willReturn()
-            given(sdl).destroyTexture(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
+            given(mockSDL).destroyTexture(.any).willReturn()
 
             mockRenderer = MockRenderer()
             mockTexture = createMockSDLTexture(width: 512, height: 512)

@@ -25,7 +25,7 @@ final class StartScene: Scene {
         labelNode.horizontalAlignment = .center
         labelNode.color = Color(red: 0, green: 0, blue: 1, alpha: 1)
         labelNode.position = Point(x: winSize.width / 2, y: winSize.height / 2)
-        labelNode.anchorPoint = .zero
+//        labelNode.anchorPoint = .zero
         addChild(labelNode)
     }
 

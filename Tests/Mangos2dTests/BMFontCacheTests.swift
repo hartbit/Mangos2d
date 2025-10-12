@@ -4,7 +4,7 @@ import Mockable
 @testable import Mangos2d
 
 @MainActor
-@Suite(.mockSDL)
+@Suite(.mockingSDL)
 struct BMFontCacheTests {
     @Test
     func sharedInstanceIsSingleton() throws {
@@ -22,11 +22,11 @@ struct BMFontCacheTests {
         @Test
         func loadsNewFont() throws {
             let fontData = createSampleBMFontData()
-            given(sdl).loadFile(at: .value("test.fnt")).willReturn(fontData)
+            given(mockSDL).loadFile(at: .value("test.fnt")).willReturn(fontData)
 
             let font = BMFontCache.shared.addFont(atPath: "test.fnt")
 
-            verify(sdl).loadFile(at: .value("test.fnt")).called(1)
+            verify(mockSDL).loadFile(at: .value("test.fnt")).called(1)
             #expect(font.info.face == "TestFont")
             #expect(font.info.size == 24)
             #expect(font.chars.count == 1)
@@ -35,12 +35,12 @@ struct BMFontCacheTests {
         @Test
         func returnsCachedFont() throws {
             let fontData = createSampleBMFontData()
-            given(sdl).loadFile(at: .value("cached.fnt")).willReturn(fontData)
+            given(mockSDL).loadFile(at: .value("cached.fnt")).willReturn(fontData)
 
             let font1 = BMFontCache.shared.addFont(atPath: "cached.fnt")
             let font2 = BMFontCache.shared.addFont(atPath: "cached.fnt")
 
-            verify(sdl).loadFile(at: .value("cached.fnt")).called(1)
+            verify(mockSDL).loadFile(at: .value("cached.fnt")).called(1)
             #expect(font1.info.face == font2.info.face)
             #expect(font1.info.size == font2.info.size)
         }
@@ -49,14 +49,14 @@ struct BMFontCacheTests {
         func differentPathsLoadsMultipleFonts() throws {
             let fontData1 = createSampleBMFontData(face: "Font One")
             let fontData2 = createSampleBMFontData(face: "Font Two")
-            given(sdl).loadFile(at: .value("font1.fnt")).willReturn(fontData1)
-            given(sdl).loadFile(at: .value("font2.fnt")).willReturn(fontData2)
+            given(mockSDL).loadFile(at: .value("font1.fnt")).willReturn(fontData1)
+            given(mockSDL).loadFile(at: .value("font2.fnt")).willReturn(fontData2)
 
             let font1 = BMFontCache.shared.addFont(atPath: "font1.fnt")
             let font2 = BMFontCache.shared.addFont(atPath: "font2.fnt")
 
-            verify(sdl).loadFile(at: .value("font1.fnt")).called(1)
-            verify(sdl).loadFile(at: .value("font2.fnt")).called(1)
+            verify(mockSDL).loadFile(at: .value("font1.fnt")).called(1)
+            verify(mockSDL).loadFile(at: .value("font2.fnt")).called(1)
             #expect(font1.info.face == "Font One")
             #expect(font2.info.face == "Font Two")
         }
@@ -176,7 +176,7 @@ struct BMFontCacheTests {
         @Test
         func allowsReloading() throws {
             let fontData = createSampleBMFontData()
-            given(sdl).loadFile(at: .value("reload_test.fnt")).willReturn(fontData)
+            given(mockSDL).loadFile(at: .value("reload_test.fnt")).willReturn(fontData)
 
             // Add font
             _ = BMFontCache.shared.addFont(atPath: "reload_test.fnt")
@@ -187,7 +187,7 @@ struct BMFontCacheTests {
             // Should be able to load again
             let newFont = BMFontCache.shared.addFont(atPath: "reload_test.fnt")
 
-            verify(sdl).loadFile(at: .value("reload_test.fnt")).called(2)
+            verify(mockSDL).loadFile(at: .value("reload_test.fnt")).called(2)
             #expect(newFont.info.face == "TestFont")
         }
     }

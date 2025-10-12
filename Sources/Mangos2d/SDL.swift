@@ -113,7 +113,9 @@ internal class RealSDL: SDL {
 }
 
 #if MOCKING
-nonisolated(unsafe) internal let sdl = MockSDL()
+nonisolated(unsafe) internal let realSDL = RealSDL()
+nonisolated(unsafe) internal let mockSDL = MockSDL()
+nonisolated(unsafe) internal var sdl: SDL = realSDL
 #else
 nonisolated(unsafe) internal let sdl = RealSDL()
 #endif
