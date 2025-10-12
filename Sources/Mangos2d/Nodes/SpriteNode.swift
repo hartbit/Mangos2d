@@ -19,6 +19,7 @@ open class SpriteNode: Node, @MainActor RenderableNode {
         set {
             if let newValue = newValue {
                 renderComponents[0].texture = newValue
+                renderQueue?.onComponentTextureChanged(self)
             }
         }
     }
@@ -29,7 +30,11 @@ open class SpriteNode: Node, @MainActor RenderableNode {
             return renderComponents[0].spriteFrame
         }
         set {
+            let oldTexture = renderComponents[0].texture
             renderComponents[0].spriteFrame = newValue
+            if newValue?.texture !== oldTexture {
+                renderQueue?.onComponentTextureChanged(self)
+            }
         }
     }
 

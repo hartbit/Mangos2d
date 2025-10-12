@@ -9,6 +9,7 @@ struct DirectorTests {
     struct PresentSceneTests {
         init() {
             Matcher.register(Scene.self, match: { $0 === $1 })
+            Director.shared.presentScene(nil)
         }
 
         enum Callback: Equatable {

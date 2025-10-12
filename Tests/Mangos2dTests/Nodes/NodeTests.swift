@@ -205,6 +205,10 @@ struct NodeTests {
 
     @MainActor
     struct RemoveFromParentTests {
+        init() {
+            Director.shared.presentScene(nil)
+        }
+
         @Test func removesNodeFromParentChildrenArray() async throws {
             let parent = Node()
             let child = Node()
@@ -326,22 +330,17 @@ struct NodeTests {
                     super.onExit()
                 }
             }
-            
+
+            let scene = Scene()
             let parent = TestNode()
             let child = TestNode()
             let grandchild = TestNode()
-            
+
+            scene.addChild(parent)
             parent.addChild(child)
             child.addChild(grandchild)
-            
-            // Initially no exit calls should have been made
-            #expect(parent.onExitCallCount == 0)
-            #expect(child.onExitCallCount == 0)
-            #expect(grandchild.onExitCallCount == 0)
-            
-            // Simulate the parent being in an active scene
-            parent.onEnter()
-            
+            Director.shared.presentScene(scene)
+
             // Still no exit calls
             #expect(parent.onExitCallCount == 0)
             #expect(child.onExitCallCount == 0)
@@ -355,48 +354,15 @@ struct NodeTests {
             #expect(child.onExitCallCount == 1)
             #expect(grandchild.onExitCallCount == 1)
         }
-        
-        @Test func callsOnEnterWhenAddedToActiveScene() async throws {
-            class TestNode: Node {
-                var onEnterCallCount = 0
-                
-                override func onEnter() {
-                    onEnterCallCount += 1
-                    super.onEnter()
-                }
-            }
-            
-            let parent = TestNode()
-            let child = TestNode()
-            let grandchild = TestNode()
-            
-            child.addChild(grandchild)
-            
-            // Initially no enter calls should have been made
-            #expect(parent.onEnterCallCount == 0)
-            #expect(child.onEnterCallCount == 0)
-            #expect(grandchild.onEnterCallCount == 0)
-            
-            // Simulate the parent being in an active scene
-            parent.onEnter()
-            
-            // Only parent should have onEnter called so far
-            #expect(parent.onEnterCallCount == 1)
-            #expect(child.onEnterCallCount == 0)
-            #expect(grandchild.onEnterCallCount == 0)
-            
-            // Add child to active parent - should call onEnter on child and grandchild
-            parent.addChild(child)
-            
-            // Now child and grandchild should have onEnter called
-            #expect(parent.onEnterCallCount == 1)
-            #expect(child.onEnterCallCount == 1)
-            #expect(grandchild.onEnterCallCount == 1)
-        }
+
     }
 
     @MainActor
     struct InsertChildTests {
+        init() {
+            Director.shared.presentScene(nil)
+        }
+
         @Test func insertsNodeAtCorrectIndex() async throws {
             let parent = Node()
             let child1 = Node()
@@ -580,11 +546,13 @@ struct NodeTests {
                     super.onEnter()
                 }
             }
-            
+
+            let scene = Scene()
             let parent = TestNode()
             let child = TestNode()
             let grandchild = TestNode()
-            
+
+            scene.addChild(parent)
             child.addChild(grandchild)
             
             // Initially no enter calls should have been made
@@ -592,9 +560,8 @@ struct NodeTests {
             #expect(child.onEnterCallCount == 0)
             #expect(grandchild.onEnterCallCount == 0)
             
-            // Simulate the parent being in an active scene
-            parent.onEnter()
-            
+            Director.shared.presentScene(scene)
+
             // Only parent should have onEnter called so far
             #expect(parent.onEnterCallCount == 1)
             #expect(child.onEnterCallCount == 0)
@@ -612,6 +579,10 @@ struct NodeTests {
 
     @MainActor
     struct RemoveAllChildrenTests {
+        init() {
+            Director.shared.presentScene(nil)
+        }
+
         @Test func removesAllChildrenFromParent() async throws {
             let parent = Node()
             let child1 = Node()
@@ -694,13 +665,15 @@ struct NodeTests {
                     super.onExit()
                 }
             }
-            
+
+            let scene = Scene()
             let parent = TestNode()
             let child1 = TestNode()
             let child2 = TestNode()
             let grandchild1 = TestNode()
             let grandchild2 = TestNode()
-            
+
+            scene.addChild(parent)
             parent.addChild(child1)
             parent.addChild(child2)
             child1.addChild(grandchild1)
@@ -713,9 +686,8 @@ struct NodeTests {
             #expect(grandchild1.onExitCallCount == 0)
             #expect(grandchild2.onExitCallCount == 0)
             
-            // Simulate the parent being in an active scene
-            parent.onEnter()
-            
+            Director.shared.presentScene(scene)
+
             // Still no exit calls
             #expect(parent.onExitCallCount == 0)
             #expect(child1.onExitCallCount == 0)
@@ -772,6 +744,10 @@ struct NodeTests {
 
     @MainActor
     struct RemoveChildrenTests {
+        init() {
+            Director.shared.presentScene(nil)
+        }
+
         @Test func removesSpecifiedChildrenFromParent() async throws {
             let parent = Node()
             let child1 = Node()
@@ -956,14 +932,16 @@ struct NodeTests {
                     super.onExit()
                 }
             }
-            
+
+            let scene = Scene()
             let parent = TestNode()
             let child1 = TestNode()
             let child2 = TestNode()
             let child3 = TestNode()
             let grandchild1 = TestNode()
             let grandchild2 = TestNode()
-            
+
+            scene.addChild(parent)
             parent.addChild(child1)
             parent.addChild(child2)
             parent.addChild(child3)
@@ -978,9 +956,8 @@ struct NodeTests {
             #expect(grandchild1.onExitCallCount == 0)
             #expect(grandchild2.onExitCallCount == 0)
             
-            // Simulate the parent being in an active scene
-            parent.onEnter()
-            
+            Director.shared.presentScene(scene)
+
             // Still no exit calls
             #expect(parent.onExitCallCount == 0)
             #expect(child1.onExitCallCount == 0)
@@ -1770,100 +1747,100 @@ struct NodeTests {
         }
     }
 
-    @MainActor
-    struct SceneTests {
-        @Test func returnsNilWhenNodeHasNoParent() async throws {
-            let node = Node()
-            
-            #expect(node.scene == nil)
-        }
-        
-        @Test func returnsSelfWhenNodeIsScene() async throws {
-            let scene = Scene()
-            
-            #expect(scene.scene === scene)
-        }
-        
-        @Test func returnsParentSceneWhenDirectChild() async throws {
-            let scene = Scene()
-            let child = Node()
-            
-            scene.addChild(child)
-            
-            #expect(child.scene === scene)
-        }
-        
-        @Test func returnsRootSceneInDeepHierarchy() async throws {
-            let scene = Scene()
-            let level1 = Node()
-            let level2 = Node()
-            let level3 = Node()
-            
-            scene.addChild(level1)
-            level1.addChild(level2)
-            level2.addChild(level3)
-            
-            #expect(level1.scene === scene)
-            #expect(level2.scene === scene)
-            #expect(level3.scene === scene)
-        }
-        
-        @Test func returnsNilWhenNotInSceneHierarchy() async throws {
-            let parent = Node()
-            let child = Node()
-            
-            parent.addChild(child)
-            
-            #expect(parent.scene == nil)
-            #expect(child.scene == nil)
-        }
-        
-        @Test func updatesWhenNodeMovesToScene() async throws {
-            let scene = Scene()
-            let regularParent = Node()
-            let child = Node()
-            
-            regularParent.addChild(child)
-            #expect(child.scene == nil)
-
-            child.removeFromParent()
-            scene.addChild(child)
-            #expect(child.scene === scene)
-        }
-        
-        @Test func updatesWhenNodeMovesFromScene() async throws {
-            let scene = Scene()
-            let regularParent = Node()
-            let child = Node()
-            
-            scene.addChild(child)
-            #expect(child.scene === scene)
-
-            child.removeFromParent()
-            regularParent.addChild(child)
-            #expect(child.scene == nil)
-        }
-        
-        @Test func updatesWhenSubtreeMovesToScene() async throws {
-            let scene = Scene()
-            let parent = Node()
-            let child = Node()
-            let grandchild = Node()
-            
-            parent.addChild(child)
-            child.addChild(grandchild)
-            
-            #expect(parent.scene == nil)
-            #expect(child.scene == nil)
-            #expect(grandchild.scene == nil)
-            
-            scene.addChild(parent)
-            
-            #expect(parent.scene === scene)
-            #expect(child.scene === scene)
-            #expect(grandchild.scene === scene)
-        }
-    }
+//    @MainActor
+//    struct SceneTests {
+//        @Test func returnsNilWhenNodeHasNoParent() async throws {
+//            let node = Node()
+//            
+//            #expect(node.scene == nil)
+//        }
+//        
+//        @Test func returnsSelfWhenNodeIsScene() async throws {
+//            let scene = Scene()
+//            
+//            #expect(scene.scene === scene)
+//        }
+//        
+//        @Test func returnsParentSceneWhenDirectChild() async throws {
+//            let scene = Scene()
+//            let child = Node()
+//            
+//            scene.addChild(child)
+//            
+//            #expect(child.scene === scene)
+//        }
+//        
+//        @Test func returnsRootSceneInDeepHierarchy() async throws {
+//            let scene = Scene()
+//            let level1 = Node()
+//            let level2 = Node()
+//            let level3 = Node()
+//            
+//            scene.addChild(level1)
+//            level1.addChild(level2)
+//            level2.addChild(level3)
+//            
+//            #expect(level1.scene === scene)
+//            #expect(level2.scene === scene)
+//            #expect(level3.scene === scene)
+//        }
+//        
+//        @Test func returnsNilWhenNotInSceneHierarchy() async throws {
+//            let parent = Node()
+//            let child = Node()
+//            
+//            parent.addChild(child)
+//            
+//            #expect(parent.scene == nil)
+//            #expect(child.scene == nil)
+//        }
+//        
+//        @Test func updatesWhenNodeMovesToScene() async throws {
+//            let scene = Scene()
+//            let regularParent = Node()
+//            let child = Node()
+//            
+//            regularParent.addChild(child)
+//            #expect(child.scene == nil)
+//
+//            child.removeFromParent()
+//            scene.addChild(child)
+//            #expect(child.scene === scene)
+//        }
+//        
+//        @Test func updatesWhenNodeMovesFromScene() async throws {
+//            let scene = Scene()
+//            let regularParent = Node()
+//            let child = Node()
+//            
+//            scene.addChild(child)
+//            #expect(child.scene === scene)
+//
+//            child.removeFromParent()
+//            regularParent.addChild(child)
+//            #expect(child.scene == nil)
+//        }
+//        
+//        @Test func updatesWhenSubtreeMovesToScene() async throws {
+//            let scene = Scene()
+//            let parent = Node()
+//            let child = Node()
+//            let grandchild = Node()
+//            
+//            parent.addChild(child)
+//            child.addChild(grandchild)
+//            
+//            #expect(parent.scene == nil)
+//            #expect(child.scene == nil)
+//            #expect(grandchild.scene == nil)
+//            
+//            scene.addChild(parent)
+//            
+//            #expect(parent.scene === scene)
+//            #expect(child.scene === scene)
+//            #expect(grandchild.scene === scene)
+//        }
+//    }
 
     @MainActor
     struct RunActionTests {
@@ -2552,123 +2529,6 @@ struct NodeTests {
     }
 
     @MainActor
-    struct TotalUpdateCountsTests {
-        @Test func returnsZeroForNewNode() async throws {
-            let node = Node()
-            
-            let counts = node.totalUpdateCounts()
-            
-            #expect(counts.children == 0)
-            #expect(counts.zPosition == 0)
-        }
-        
-        @Test func countsChildrenUpdates() async throws {
-            let parent = Node()
-            let child1 = Node()
-            let child2 = Node()
-            
-            parent.addChild(child1) // +1 children update
-            parent.addChild(child2) // +1 children update
-            
-            let counts = parent.totalUpdateCounts()
-            
-            #expect(counts.children == 2)
-            #expect(counts.zPosition == 0)
-        }
-        
-        @Test func countsZPositionUpdates() async throws {
-            let node = Node()
-            
-            node.zPosition = 10.0 // +1 zPosition update
-            node.zPosition = 20.0 // +1 zPosition update
-            node.zPosition = 30.0 // +1 zPosition update
-            
-            let counts = node.totalUpdateCounts()
-            
-            #expect(counts.children == 0)
-            #expect(counts.zPosition == 3)
-        }
-        
-        @Test func countsUpdatesBothProperties() async throws {
-            let parent = Node()
-            let child = Node()
-            
-            parent.addChild(child) // +1 children update
-            parent.zPosition = 5.0 // +1 zPosition update
-            parent.removeAllChildren() // +1 children update
-            parent.zPosition = 10.0 // +1 zPosition update
-            
-            let counts = parent.totalUpdateCounts()
-            
-            #expect(counts.children == 2)
-            #expect(counts.zPosition == 2)
-        }
-        
-        @Test func recursivelyCountsChildrenUpdates() async throws {
-            let grandparent = Node()
-            let parent = Node()
-            let child = Node()
-            
-            // Updates on different levels
-            grandparent.addChild(parent) // +1 children update on grandparent
-            parent.addChild(child) // +1 children update on parent
-            parent.zPosition = 5.0 // +1 zPosition update on parent
-            child.zPosition = 10.0 // +1 zPosition update on child
-            
-            let counts = grandparent.totalUpdateCounts()
-            
-            // Should include grandparent (1 children) + parent (1 children) + child (0 children) = 2
-            #expect(counts.children == 2)
-            // Should include grandparent (0 zPosition) + parent (1 zPosition) + child (1 zPosition) = 2
-            #expect(counts.zPosition == 2)
-        }
-        
-        @Test func countsRemoveChildrenUpdates() async throws {
-            let parent = Node()
-            let child1 = Node()
-            let child2 = Node()
-            let child3 = Node()
-            
-            parent.addChild(child1) // +1
-            parent.addChild(child2) // +1
-            parent.addChild(child3) // +1
-            
-            parent.removeChildren(in: [child1, child3]) // +2 (one for each removal)
-            
-            let counts = parent.totalUpdateCounts()
-            
-            #expect(counts.children == 5) // 3 adds + 2 removes
-        }
-        
-        @Test func countsComplexHierarchyUpdates() async throws {
-            let root = Node()
-            let level1a = Node()
-            let level1b = Node()
-            let level2a = Node()
-            let level2b = Node()
-            
-            // Build hierarchy with updates
-            root.addChild(level1a) // +1 children on root
-            root.addChild(level1b) // +1 children on root
-            level1a.addChild(level2a) // +1 children on level1a
-            level1b.addChild(level2b) // +1 children on level1b
-            
-            // Add some zPosition updates
-            root.zPosition = 1.0 // +1 zPosition on root
-            level1a.zPosition = 2.0 // +1 zPosition on level1a
-            level2a.zPosition = 3.0 // +1 zPosition on level2a
-            level2b.zPosition = 4.0 // +1 zPosition on level2b
-            
-            let counts = root.totalUpdateCounts()
-            
-            // Children: root(2) + level1a(1) + level1b(1) + level2a(0) + level2b(0) = 4
-            #expect(counts.children == 4)
-            // ZPosition: root(1) + level1a(1) + level1b(0) + level2a(1) + level2b(1) = 4
-            #expect(counts.zPosition == 4)
-        }
-    }
-
-    @MainActor
     struct InheritedAlphaTests {
         @Test
         func returnsSelfAlphaWhenNodeHasNoParent() async throws {
@@ -2979,6 +2839,337 @@ struct NodeTests {
             level1.move(toParent: root2)
             
             #expect(level2.hasInheritedHidden == false) // Now inherits from root2 being visible
+        }
+    }
+
+    @MainActor
+    struct DFSRangeTests {
+        @Test func singleNodeBehavior() async throws {
+            let node = Node()
+
+            // A single node should not be before or ancestor of itself
+            #expect(!node.isBefore(node))
+            #expect(!node.isAncestor(of: node))
+        }
+
+        @Test func parentChildDFSRanges() async throws {
+            let parent = Node()
+            let child = Node()
+
+            parent.addChild(child)
+
+            // Parent should be ancestor of child
+            #expect(parent.isAncestor(of: child))
+            #expect(!child.isAncestor(of: parent))
+
+            // Parent should come before child in DFS order
+            #expect(parent.isBefore(child))
+            #expect(!child.isBefore(parent))
+        }
+
+        @Test func siblingDFSOrder() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+
+            // Siblings should not be ancestors of each other
+            #expect(!child1.isAncestor(of: child2))
+            #expect(!child2.isAncestor(of: child1))
+            #expect(!child2.isAncestor(of: child3))
+            #expect(!child3.isAncestor(of: child2))
+
+            // Children should be ordered by insertion order
+            #expect(child1.isBefore(child2))
+            #expect(child2.isBefore(child3))
+            #expect(child1.isBefore(child3))
+        }
+
+        @Test func deepHierarchyDFSRanges() async throws {
+            let root = Node()
+            let level1 = Node()
+            let level2 = Node()
+            let level3 = Node()
+
+            root.addChild(level1)
+            level1.addChild(level2)
+            level2.addChild(level3)
+
+            // Each level should be contained within its parent
+            #expect(root.isAncestor(of: level1))
+            #expect(root.isAncestor(of: level2))
+            #expect(root.isAncestor(of: level3))
+            #expect(level1.isAncestor(of: level2))
+            #expect(level1.isAncestor(of: level3))
+            #expect(level2.isAncestor(of: level3))
+
+            // Order should be maintained
+            #expect(root.isBefore(level1))
+            #expect(level1.isBefore(level2))
+            #expect(level2.isBefore(level3))
+        }
+
+        @Test func complexTreeDFSRanges() async throws {
+            //     root
+            //    /  |  \
+            //   A   B   C
+            //  /   / \   \
+            // D   E   F   G
+
+            let root = Node()
+            let nodeA = Node()
+            let nodeB = Node()
+            let nodeC = Node()
+            let nodeD = Node()
+            let nodeE = Node()
+            let nodeF = Node()
+            let nodeG = Node()
+
+            root.addChild(nodeA)
+            root.addChild(nodeB)
+            root.addChild(nodeC)
+            nodeA.addChild(nodeD)
+            nodeB.addChild(nodeE)
+            nodeB.addChild(nodeF)
+            nodeC.addChild(nodeG)
+
+            // DFS order should be: root, A, D, B, E, F, C, G
+            #expect(root.isBefore(nodeA))
+            #expect(nodeA.isBefore(nodeD))
+            #expect(nodeD.isBefore(nodeB))
+            #expect(nodeB.isBefore(nodeE))
+            #expect(nodeE.isBefore(nodeF))
+            #expect(nodeF.isBefore(nodeC))
+            #expect(nodeC.isBefore(nodeG))
+
+            // Ancestor relationships
+            #expect(root.isAncestor(of: nodeA))
+            #expect(root.isAncestor(of: nodeB))
+            #expect(root.isAncestor(of: nodeC))
+            #expect(root.isAncestor(of: nodeD))
+            #expect(root.isAncestor(of: nodeE))
+            #expect(root.isAncestor(of: nodeF))
+            #expect(root.isAncestor(of: nodeG))
+
+            #expect(nodeA.isAncestor(of: nodeD))
+            #expect(nodeB.isAncestor(of: nodeE))
+            #expect(nodeB.isAncestor(of: nodeF))
+            #expect(nodeC.isAncestor(of: nodeG))
+
+            // Non-ancestor relationships
+            #expect(!nodeA.isAncestor(of: nodeB))
+            #expect(!nodeB.isAncestor(of: nodeA))
+            #expect(!nodeD.isAncestor(of: nodeE))
+            #expect(!nodeE.isAncestor(of: nodeF))
+        }
+
+        @Test func insertingChildUpdatesRanges() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+
+            parent.addChild(child1)
+
+            parent.insertChild(child2, at: 0)
+
+            // child2 should now come before child1
+            #expect(child2.isBefore(child1))
+            #expect(!child1.isAncestor(of: child2))
+            #expect(!child2.isAncestor(of: child1))
+        }
+
+        @Test func removingChildUpdatesRanges() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let child3 = Node()
+
+            parent.addChild(child1)
+            parent.addChild(child2)
+            parent.addChild(child3)
+
+            // Remove middle child
+            child2.removeFromParent()
+
+            // Remaining children should maintain order
+            #expect(child1.isBefore(child3))
+            #expect(!child1.isAncestor(of: child3))
+            #expect(!child3.isAncestor(of: child1))
+        }
+
+        @Test func movingNodeToNewParentUpdatesRanges() async throws {
+            let root = Node()
+            let parent1 = Node()
+            let parent2 = Node()
+            let child = Node()
+            let sibling = Node()
+
+            root.addChild(parent1)
+            root.addChild(parent2)
+            parent1.addChild(child)
+            parent2.addChild(sibling)
+
+            // Move child to parent2
+            child.move(toParent: parent2)
+
+            // Child should now be under parent2
+            #expect(parent2.isAncestor(of: child))
+            #expect(!parent1.isAncestor(of: child))
+
+            // Order between child and sibling should be maintained
+            #expect(sibling.isBefore(child)) // sibling was added first
+            #expect(!sibling.isAncestor(of: child))
+            #expect(!child.isAncestor(of: sibling))
+        }
+
+        @Test func isBeforeReflexivity() async throws {
+            let node = Node()
+
+            // A node should not be before itself
+            #expect(!node.isBefore(node))
+        }
+
+        @Test func isAncestorReflexivity() async throws {
+            let node = Node()
+
+            // A node should not be an ancestor of itself
+            #expect(!node.isAncestor(of: node))
+        }
+
+        @Test func isBeforeTransitivity() async throws {
+            let parent = Node()
+            let child1 = Node()
+            let child2 = Node()
+            let grandchild = Node()
+
+            parent.addChild(child1)
+            parent.addChild(child2)
+            child1.addChild(grandchild)
+
+            // If A is before B and B is before C, then A is before C
+            #expect(child1.isBefore(grandchild))
+            #expect(grandchild.isBefore(child2))
+            #expect(child1.isBefore(child2))
+        }
+
+        @Test func isAncestorTransitivity() async throws {
+            let root = Node()
+            let level1 = Node()
+            let level2 = Node()
+            let level3 = Node()
+
+            root.addChild(level1)
+            level1.addChild(level2)
+            level2.addChild(level3)
+
+            // If A is ancestor of B and B is ancestor of C, then A is ancestor of C
+            #expect(root.isAncestor(of: level1))
+            #expect(level1.isAncestor(of: level2))
+            #expect(level2.isAncestor(of: level3))
+            #expect(root.isAncestor(of: level2))
+            #expect(root.isAncestor(of: level3))
+            #expect(level1.isAncestor(of: level3))
+        }
+
+        @Test func dfsRangeConsistencyAfterMultipleOperations() async throws {
+            let root = Node()
+            let nodes = (0..<10).map { _ in Node() }
+
+            // Add all nodes
+            for node in nodes {
+                root.addChild(node)
+            }
+
+            // Verify initial consistency
+            verifyDFSConsistency(root)
+
+            // Remove some nodes
+            nodes[2].removeFromParent()
+            nodes[7].removeFromParent()
+
+            // Verify consistency after removal
+            verifyDFSConsistency(root)
+
+            // Add new nodes
+            let newNode1 = Node()
+            let newNode2 = Node()
+            root.insertChild(newNode1, at: 2)
+            nodes[5].addChild(newNode2)
+
+            // Verify final consistency
+            verifyDFSConsistency(root)
+        }
+
+        @Test func largeDFSTree() async throws {
+            // Test with a larger tree to ensure scalability
+            let root = Node()
+            var allNodes = [root]
+
+            // Create a binary-ish tree
+            func buildTree(_ node: Node, depth: Int, maxDepth: Int) {
+                guard depth < maxDepth else { return }
+
+                let left = Node()
+                let right = Node()
+                node.addChild(left)
+                node.addChild(right)
+                allNodes.append(left)
+                allNodes.append(right)
+
+                buildTree(left, depth: depth + 1, maxDepth: maxDepth)
+                buildTree(right, depth: depth + 1, maxDepth: maxDepth)
+            }
+
+            buildTree(root, depth: 0, maxDepth: 6) // Creates 127 nodes total
+
+            // Verify consistency
+            verifyDFSConsistency(root)
+
+            // Test some specific relationships
+            let firstChild = root.children[0]
+            let secondChild = root.children[1]
+
+            #expect(firstChild.isBefore(secondChild))
+            #expect(root.isAncestor(of: firstChild))
+            #expect(root.isAncestor(of: secondChild))
+        }
+
+        private func verifyDFSConsistency(_ root: Node) {
+            var visited = Set<ObjectIdentifier>()
+
+            func traverse(_ node: Node) {
+                let id = ObjectIdentifier(node)
+                #expect(!visited.contains(id), "Node visited twice in DFS traversal")
+                visited.insert(id)
+
+                // Parent should contain all children
+                for child in node.children {
+                    #expect(node.isAncestor(of: child), "Parent should be ancestor of child")
+                    #expect(!child.isAncestor(of: node), "Child should not be ancestor of parent")
+                }
+
+                // Siblings should not overlap and should be ordered
+                for i in 0..<node.children.count {
+                    for j in (i+1)..<node.children.count {
+                        let child1 = node.children[i]
+                        let child2 = node.children[j]
+
+                        #expect(!child1.isAncestor(of: child2), "Siblings should not be ancestors of each other")
+                        #expect(!child2.isAncestor(of: child1), "Siblings should not be ancestors of each other")
+                        #expect(child1.isBefore(child2), "Earlier sibling should come before later sibling")
+                    }
+                }
+
+                for child in node.children {
+                    traverse(child)
+                }
+            }
+
+            traverse(root)
         }
     }
 }

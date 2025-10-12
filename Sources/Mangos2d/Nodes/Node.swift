@@ -1,5 +1,7 @@
 import Foundation
 
+fileprivate let maxDfsRange = 0...Int.max-1
+
 @MainActor
 open class Node {
     /// The node's assignable name.
@@ -25,9 +27,6 @@ open class Node {
     /// A speed modifier applied to all actions executed by a node and its descendants.
     public var speed: Double = 1.0
 
-    /// Whether the node survives scene transitions.
-    public var survivesSceneTransition: Bool = false
-
     /// Whether the node is interactive.
     public var userInteractionEnabled: Bool = false
 
@@ -42,7 +41,6 @@ open class Node {
     public var zPosition: Double = 0 {
         didSet {
             setWorldZPositionDirty()
-            zPositionUpdateCount += 1
         }
     }
 
@@ -78,11 +76,11 @@ open class Node {
     /// The parent of the node.
     private weak var parent: Node?
 
-    /// The scene the node is currently in.
-    internal weak var scene: Scene? = nil
+    /// The render queue handling the node when the node is in the active scene.
+    internal var renderQueue: RenderQueue?
 
-    /// Whether the node is in an active scene.
-    private var inActiveScene: Bool = false
+    /// The depth-first search index range (when entering and leaving this node).
+    private var dfsRange: ClosedRange<Int> = maxDfsRange
 
     /// The actions currently running on the node.
     private var runningActions: [String: (action: Action, context: ActionContext, elapsedTime: TimeInterval)] = [:]
@@ -101,9 +99,6 @@ open class Node {
 
     /// The total number of updates made to the children property.
     private var childrenUpdateCount: UInt64 = 0
-
-    /// The total number of udpates made to the zPosition property.
-    private var zPositionUpdateCount: UInt64 = 0
 
     /// The cached inherited alpha value, taking into account the alpha of all ancestors.
     private var inheritedAlphaCache: Double = 1
@@ -135,36 +130,16 @@ open class Node {
     }
 
     /// Callback when the node enters the presented scene.
-    open func onEnter() {
-        for child in children {
-            child.onEnter()
-        }
-
-        inActiveScene = true
-    }
+    open func onEnter() {}
 
     /// Callback called when the node is inside a scene that finished its transition as the new presented scene.
-    open func onEnterTransitionDidFinish() {
-        for child in children {
-            child.onEnterTransitionDidFinish()
-        }
-    }
+    open func onEnterTransitionDidFinish() {}
 
     /// Callback called when the node is inside a scene that started its transition out of the presented scene.
-    open func onExitTransitionDidStart() {
-        for child in children {
-            child.onExitTransitionDidStart()
-        }
-    }
+    open func onExitTransitionDidStart() {}
 
     /// Callback when the node exits the presented scene.
-    open func onExit() {
-        inActiveScene = false
-
-        for child in children {
-            child.onExit()
-        }
-    }
+    open func onExit() {}
 
     internal func setWorldTransformDirty() {
         isWorldTransformDirty = true
@@ -186,7 +161,7 @@ extension Node {
     /// - Parameters:
     ///     - node: The node to add. The node must not already have a parent.
     public func addChild(_ node: Node) {
-        insertChild(node, at: children.count)
+        insertChild(node, at: children.endIndex)
     }
 
     /// Removes the node from its parent.
@@ -196,11 +171,10 @@ extension Node {
 
     /// Moves the node to a new parent node in the scene.
     /// - Parameters:
-    ///     - parent: A Node object to move the receiver to. This node must be in the same scene as the node’s current parent.
+    ///     - parent: A Node object to move the receiver to.
     /// - Note: The node maintains its current position in scene coordinates.
     public func move(toParent parent: Node) {
-        precondition(parent.scene === scene, "Cannot move node a to a parent in a different scene")
-
+        // TODO: Don't trigger onExit and onEnter during if called from presentScene.
         removeFromParent()
         parent.addChild(self)
         // TODO: Set the node's position to maintain its previous position in scene coordinates.
@@ -218,14 +192,15 @@ extension Node {
         children.insert(node, at: index)
         childrenUpdateCount += 1
         node.parent = self
-        node.setSceneRecursive(scene)
         node.setWorldTransformDirty()
         node.setWorldZPositionDirty()
         node.setInheritedAlphaDirty()
         node.setInheritedHiddenDirty()
 
-        if inActiveScene && !(self is Scene) {
-            node.onEnter()
+        node.assignDFSRange(state: .initial(index: index))
+
+        if let renderQueue {
+            node.onEnterRecursive(renderQueue)
         }
     }
 
@@ -344,6 +319,157 @@ extension Node {
         }
     }
 
+    internal func onEnterRecursive(_ renderQueue: RenderQueue) {
+        self.renderQueue = renderQueue
+
+        if let renderableNode = self as? RenderableNode {
+            renderQueue.addNode(renderableNode)
+        }
+
+        onEnter()
+
+        for child in children {
+            child.onEnterRecursive(renderQueue)
+        }
+    }
+
+    internal func onEnterTransitionDidFinishRecursive() {
+        onEnterTransitionDidFinish()
+
+        for child in children {
+            child.onEnterTransitionDidFinishRecursive()
+        }
+    }
+
+    internal func onExitTransitionDidStartRecursive() {
+        for child in children.reversed() {
+            child.onExitTransitionDidStartRecursive()
+        }
+
+        onExitTransitionDidStart()
+    }
+
+    internal func onExitRecursive() {
+        for child in children.reversed() {
+            child.onExitRecursive()
+        }
+
+        onExit()
+
+        if let renderableNode = self as? RenderableNode {
+            renderQueue!.removeNode(renderableNode)
+        }
+
+        renderQueue = nil
+    }
+
+    /// Check if this node comes before another in depth-first search order.
+    /// - Parameter other: The other node.
+    /// - Note: This operation is O(1).
+    /// - Note: Requires that both nodes are in the same tree.
+    internal func isBefore(_ other: Node) -> Bool {
+        assert(rootNode === other.rootNode)
+        return dfsRange.lowerBound < other.dfsRange.lowerBound
+    }
+
+    /// Check if this node is an ancestor of another.
+    /// - Parameter other: The other node.
+    /// - Note: This operation is O(1). 
+    /// - Note: Requires that both nodes are in the same tree.
+    internal func isAncestor(of other: Node) -> Bool {
+        assert(rootNode === other.rootNode)
+        return dfsRange.contains(other.dfsRange) && self !== other
+    }
+
+    private enum AssignState {
+        case initial(index: Int)
+        case subsequent(child: Node, count: Int)
+    }
+
+    private func assignDFSRange(state: AssignState) {
+        let availableRange = parent.map { parent in
+            let selfIndex: Int
+            switch state {
+            case .initial(index: let index):
+                selfIndex = index
+            case .subsequent:
+                selfIndex = parent.children.firstIndex(where: { $0 === self })!
+            }
+
+            let lowerBound: Int
+            let upperBound: Int
+
+            if selfIndex > 0 {
+                // The available start is the previous sibling's end index + 1.
+                lowerBound = parent.children[selfIndex - 1].dfsRange.upperBound + 1
+            } else {
+                // If if there is no previous node, its the parent's start index + 1.
+                lowerBound = parent.dfsRange.lowerBound + 1
+            }
+
+            if selfIndex < parent.children.count - 1 {
+                // The available end is the next sibling's start index - 1.
+                upperBound = parent.children[selfIndex + 1].dfsRange.lowerBound - 1
+            } else {
+                // If there is no next sibling, its the parent's end index - 1.
+                upperBound = parent.dfsRange.upperBound - 1
+            }
+
+            // Return the range, making sure that end doesn't end up less than start.
+            return lowerBound...max(lowerBound, upperBound)
+        } ?? (maxDfsRange.lowerBound+1)...(maxDfsRange.upperBound-1)
+
+        var nodeCount: Int
+        switch state {
+        case .initial:
+            nodeCount = 0
+            countNodes(into: &nodeCount)
+        case .subsequent(child: let child, count: let count):
+            nodeCount = count
+            countNodes(into: &nodeCount, skippingChild: child)
+        }
+
+        let requiredSpace = nodeCount * 2
+        guard availableRange.count >= requiredSpace else {
+            guard let parent else {
+                fatalError("Integer space exhausted - cannot add more nodes")
+            }
+
+            parent.assignDFSRange(state: .subsequent(child: self, count: nodeCount))
+            return
+        }
+
+        // Calculate the available space between each node index.
+        let spacing = (availableRange.count - requiredSpace) / (requiredSpace + 1)
+
+        // Assign numbers to the child and all its children, recursively.
+        var counter = availableRange.lowerBound + spacing
+        let step = 1 + spacing
+        assignDFSNumbers(counter: &counter, step: step)
+    }
+
+    private func assignDFSNumbers(counter: inout Int, step: Int) {
+        let lowerBound = counter
+        counter += step
+
+        for child in children {
+            child.assignDFSNumbers(counter: &counter, step: step)
+        }
+
+        let upperBound = counter
+        counter += step
+        dfsRange = lowerBound...upperBound
+    }
+
+    private func countNodes(into counter: inout Int, skippingChild: Node? = nil) {
+        counter += 1
+        for child in children {
+            if child !== skippingChild {
+                child.countNodes(into: &counter)
+            }
+        }
+    }
+
     @discardableResult
     private func enumerateChildren(
         withName name: Substring,
@@ -445,25 +571,16 @@ extension Node {
         return try! Regex(regex)
     }
 
-    private func removeFromHierarchy() {
-        if inActiveScene && !(self is Scene) {
-            onExit()
+    internal func removeFromHierarchy(onExitDisabled: Bool = false) {
+        if !onExitDisabled && renderQueue != nil {
+            onExitRecursive()
         }
 
         parent = nil
-        setSceneRecursive(nil)
         setWorldTransformDirty()
         setWorldZPositionDirty()
         setInheritedAlphaDirty()
         setInheritedHiddenDirty()
-    }
-
-    private func setSceneRecursive(_ scene: Scene?) {
-        self.scene = scene
-
-        for child in children {
-            child.setSceneRecursive(scene)
-        }
     }
 }
 
@@ -564,22 +681,13 @@ extension Node {
         return hasInheritedHiddenCache
     }
 
-    /// The total number of updates for the `children` and `zPosition` properties over this node and all its children.
-    /// - Returns: A tuple with:
-    ///     - children: the total number of updates to the `children` property over this node and all its children.
-    ///     - zPosition: the total number of updates to the `zPosition` property over this node and all its children.
-    internal func totalUpdateCounts() -> (children: UInt64, zPosition: UInt64) {
-        return children.reduce((children: childrenUpdateCount, zPosition: zPositionUpdateCount)) { acc, child in
-            let childCounts = child.totalUpdateCounts()
-            return (
-                children: acc.children + childCounts.children,
-                zPosition: acc.zPosition + childCounts.zPosition
-            )
-        }
-    }
-
     private func setWorldZPositionDirty() {
         isWorldZPositionDirty = true
+
+        if let renderQueue, let renderableNode = self as? RenderableNode {
+            renderQueue.onZPositionChanged(renderableNode)
+        }
+
         for child in children {
             child.setWorldZPositionDirty()
         }

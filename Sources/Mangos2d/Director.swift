@@ -29,6 +29,9 @@ public final class Director {
     /// The currently presented scene.
     public private(set) var scene: Scene?
 
+    /// The queue of nodes to render.
+    private let renderQueue = RenderQueue()
+
     private var window: OpaquePointer!
     internal var renderer: SDLRenderer!
     private var counterFrequency: Double = 0
@@ -36,6 +39,17 @@ public final class Director {
     private var deltaTime: TimeInterval = 0
     private var framesSinceLastFpsUpdate: UInt64 = 0
     private var deltaTimeSinceLastFpsUpdate: TimeInterval = 0
+
+    /// A Boolean value that determines whether the Director ignores sibling order when rendering drawable nodes.
+    ///
+    /// When `true`, drawable nodes are grouped by texture and rendered to minimize texture binding changes,
+    /// which can improve rendering performance. Z-position ordering is still honored - nodes are first
+    /// sorted by z-position, then grouped by texture within each z-position layer.
+    /// When `false` (default), nodes are rendered in strict z-position and sibling order.
+    public var ignoresSiblingOrder: Bool {
+        get { renderQueue.ignoresSiblingOrder }
+        set { renderQueue.ignoresSiblingOrder = newValue }
+    }
 
     private init() {}
 }
@@ -88,7 +102,14 @@ public extension Director {
 
         if let scene {
             scene.update(deltaTime: deltaTime)
-            scene.render(with: renderer)
+
+            // Render the scene's background color.
+            renderer.setDrawColor(scene.backgroundColor)
+            renderer.clear()
+
+            renderQueue.render(with: renderer)
+
+            renderer.present()
         }
 
         if showsFps {
@@ -116,46 +137,37 @@ public extension Director {
     ///     - scene: The new scene to present, or nil to stop presenting the current scene.
     ///     - transition: The optional transition to use between the old and new scene.
     func presentScene(_ scene: Scene?, transition: Transition? = nil) {
-        if let currentScene = self.scene, let newScene = scene {
-            for child in currentScene.children {
-                if child.survivesSceneTransition {
-                    child.move(toParent: newScene)
-                }
-            }
-        }
-
         if let transition, let sourceScene = self.scene, let targetScene = scene {
             let transitionScene = Scene()
             
             sourceScene.name = "Source"
             transitionScene.addChild(sourceScene)
-            sourceScene.onExitTransitionDidStart()
+            sourceScene.onExitTransitionDidStartRecursive()
 
             targetScene.name = "Target"
             transitionScene.addChild(targetScene)
-            targetScene.onEnter()
+            targetScene.onEnterRecursive(renderQueue)
 
             self.scene = transitionScene
 
             let action = transition.start(from: sourceScene, to: targetScene, in: transitionScene)
             transitionScene.run(action) {
                 sourceScene.removeFromParent()
-                sourceScene.onExit()
                 self.scene = targetScene
-                targetScene.removeFromParent()
-                targetScene.onEnterTransitionDidFinish()
+                targetScene.removeFromHierarchy(onExitDisabled: true)
+                targetScene.onEnterTransitionDidFinishRecursive()
             }
         } else {
             if let sourceScene = self.scene {
-                sourceScene.onExitTransitionDidStart()
-                sourceScene.onExit()
+                sourceScene.onExitTransitionDidStartRecursive()
+                sourceScene.onExitRecursive()
             }
 
             self.scene = scene
 
             if let targetScene = scene {
-                targetScene.onEnter()
-                targetScene.onEnterTransitionDidFinish()
+                targetScene.onEnterRecursive(renderQueue)
+                targetScene.onEnterTransitionDidFinishRecursive()
             }
         }
     }

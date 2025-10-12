@@ -1,5 +1,5 @@
 {
-  "originHash" : "c0a1961e83e0a95800c9bfab6ef8b0cf94084a994f46e0fd651a6cd9929ea5f6",
+  "originHash" : "462d9d7d4ce2583eba32d6df152921e53e1bfe092b6ed282487385cec1f319ed",
   "pins" : [
     {
       "identity" : "mockable",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "ee133a696dce312da292b00d0944aafaa808eaca",
         "version" : "0.4.0"
+      }
+    },
+    {
+      "identity" : "swift-algorithms",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/apple/swift-algorithms",
+      "state" : {
+        "revision" : "87e50f483c54e6efd60e885f7f5aa946cee68023",
+        "version" : "1.2.1"
       }
     },
     {

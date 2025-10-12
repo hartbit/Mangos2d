@@ -1,7 +1,7 @@
 import SDL
 
 @MainActor
-public class RenderComponent {
+public final class RenderComponent {
     private var _texture: Texture
     private var _spriteFrame: SpriteFrame?
     private var sourceRect: SDL_FRect = SDL_FRect()
@@ -11,8 +11,12 @@ public class RenderComponent {
     private var isContentDirty: Bool = true
     private var cachedAnchorPoint: Point?
     private var cachedWorldTransform: Matrix?
+
+    #if DEBUG
+    internal var debugId: String?
+    #endif
     
-    var texture: Texture {
+    public var texture: Texture {
         get {
             return _texture
         }
@@ -23,7 +27,7 @@ public class RenderComponent {
         }
     }
     
-    var spriteFrame: SpriteFrame? {
+    public var spriteFrame: SpriteFrame? {
         get {
             return _spriteFrame
         }
@@ -36,21 +40,39 @@ public class RenderComponent {
         }
     }
     
-    var size: Size {
+    public var size: Size {
         return _spriteFrame?.originalSize ?? _texture.size
     }
     
-    init(texture: Texture) {
+    public init(texture: Texture) {
         _texture = texture
         _spriteFrame = nil
+        #if DEBUG
+        debugId = nil
+        #endif
     }
-    
-    init(spriteFrame: SpriteFrame) {
+
+    public init(spriteFrame: SpriteFrame) {
         _texture = spriteFrame.texture
         _spriteFrame = spriteFrame
+        #if DEBUG
+        debugId = nil
+        #endif
     }
+
+    #if DEBUG
+    public convenience init(texture: Texture, debugId: String) {
+        self.init(texture: texture)
+        self.debugId = debugId
+    }
+
+    public convenience init(spriteFrame: SpriteFrame, debugId: String) {
+        self.init(spriteFrame: spriteFrame)
+        self.debugId = debugId
+    }
+    #endif
     
-    func render<R: Renderer>(
+    internal func render<R: Renderer>(
         with renderer: R,
         anchorPoint: Point,
         worldTransform: Matrix,

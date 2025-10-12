@@ -26,7 +26,7 @@ struct TestAction: TypedAction {
 
 struct TestActionContext: ActionContext {}
 
-func createMockSurface(width: Int32, height: Int32) -> UnsafeMutablePointer<SDL_Surface> {
+func createMockSurface(width: Int32 = 32, height: Int32 = 32) -> UnsafeMutablePointer<SDL_Surface> {
     let surface = UnsafeMutablePointer<SDL_Surface>.allocate(capacity: 1)
     surface.pointee = SDL_Surface(
         flags: 0,
@@ -41,7 +41,7 @@ func createMockSurface(width: Int32, height: Int32) -> UnsafeMutablePointer<SDL_
     return surface
 }
 
-func createMockSDLTexture(width: Int32, height: Int32) -> UnsafeMutablePointer<SDL_Texture> {
+func createMockSDLTexture(width: Int32 = 32, height: Int32 = 32) -> UnsafeMutablePointer<SDL_Texture> {
     let texture = UnsafeMutablePointer<SDL_Texture>.allocate(capacity: 1)
     texture.pointee = SDL_Texture(
         format: SDL_PIXELFORMAT_RGBA32,
