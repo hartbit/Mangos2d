@@ -19,6 +19,11 @@ public struct Point: Equatable, Sendable {
     }
 
     @inline(__always)
+    public static prefix func - (point: Point) -> Point {
+        return Point(x: -point.x, y: -point.y)
+    }
+
+    @inline(__always)
     public static func + (left: Point, right: Point) -> Point {
         return Point(x: left.x + right.x, y: left.y + right.y)
     }

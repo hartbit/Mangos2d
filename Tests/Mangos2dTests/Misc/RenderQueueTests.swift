@@ -16,9 +16,7 @@ struct RenderQueueTests {
         init() {
             let sdlTexture = createMockSDLTexture()
             given(mockRenderer).createTexture(from: .any).willReturn(sdlTexture)
-            given(mockRenderer).setTextureColor(.any, color: .any).willReturn()
-            given(mockRenderer).setTextureAlpha(.any, alpha: .any).willReturn()
-            given(mockRenderer).renderTexture(.any, sourceRect: .any, targetTopLeft: .any, targetTopRight: .any, targetBottomLeft: .any).willReturn()
+            given(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).willReturn()
 
             given(mockSDL).destroySurface(.any).willReturn()
             given(mockSDL).destroyTexture(.any).willReturn()
@@ -62,7 +60,7 @@ struct RenderQueueTests {
             )
             #endif
 
-            verify(mockRenderer).renderTexture(.any, sourceRect: .any, targetTopLeft: .any, targetTopRight: .any, targetBottomLeft: .any).called(6)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(6)
         }
 
         @Test func ignoresSiblingOrderTrue() async throws {
@@ -95,7 +93,7 @@ struct RenderQueueTests {
             )
             #endif
 
-            verify(mockRenderer).renderTexture(.any, sourceRect: .any, targetTopLeft: .any, targetTopRight: .any, targetBottomLeft: .any).called(6)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(6)
         }
 
         @Test func onZPositionChanged() async throws {
@@ -129,7 +127,7 @@ struct RenderQueueTests {
             #expect(renderOrder == ["node3_a", "node1_a", "node2_a"])
             #endif
 
-            verify(mockRenderer).renderTexture(.any, sourceRect: .any, targetTopLeft: .any, targetTopRight: .any, targetBottomLeft: .any).called(6)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(6)
         }
 
         @Test func onComponentTextureChanged() async throws {
@@ -155,7 +153,7 @@ struct RenderQueueTests {
             // Change node1's texture from textureB to textureA
             // This should move node1 to be rendered before node2 (since textureA < textureB)
             node1.renderComponents[0].texture = textureA
-            renderQueue.onComponentTextureChanged(node1)
+            renderQueue.onRenderComponentsChanged(node1)
 
             renderQueue.render(with: mockRenderer)
 
@@ -169,7 +167,7 @@ struct RenderQueueTests {
             )
             #endif
 
-            verify(mockRenderer).renderTexture(.any, sourceRect: .any, targetTopLeft: .any, targetTopRight: .any, targetBottomLeft: .any).called(6)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(6)
         }
 
         @Test func onComponentsChanged() async throws {
@@ -207,7 +205,7 @@ struct RenderQueueTests {
             )
             #endif
 
-            verify(mockRenderer).renderTexture(.any, sourceRect: .any, targetTopLeft: .any, targetTopRight: .any, targetBottomLeft: .any).called(6)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(6)
         }
     }
 }

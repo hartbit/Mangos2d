@@ -49,7 +49,7 @@ internal class RenderQueue {
         checkFullSortThreshold()
     }
 
-    func onComponentTextureChanged(_ node: RenderableNode) {
+    func onRenderComponentsChanged(_ node: RenderableNode) {
         guard !needsFullSort else { return }
         dirtyNodes.insert(ObjectIdentifier(node))
         checkFullSortThreshold()
@@ -75,9 +75,7 @@ internal class RenderQueue {
 
                 component.render(
                     with: renderer,
-                    anchorPoint: node.anchorPoint,
                     worldTransform: node.worldTransform,
-                    color: node.color,
                     inheritedAlpha: node.inheritedAlpha
                 )
             }
@@ -148,14 +146,17 @@ internal class RenderQueue {
 
         if ignoresSiblingOrder {
             // When ignoring sibling order, sort by texture for batching across nodes.
-            let lhsTextureId = ObjectIdentifier(lhs.component.texture)
-            let rhsTextureId = ObjectIdentifier(rhs.component.texture)
-            if lhsTextureId != rhsTextureId {
-                return lhsTextureId < rhsTextureId
+            switch (lhs.component.texture, rhs.component.texture) {
+            case (nil, .some(_)):
+                return true
+            case (.some(_), nil):
+                return false
+            case (.some(let lhsTexture), .some(let rhsTexture)) where lhsTexture !== rhsTexture:
+                return ObjectIdentifier(lhsTexture) < ObjectIdentifier(rhsTexture)
+            default:
+                // Then by depth-first search order.
+                return lhs.node.isBefore(rhs.node)
             }
-
-            // Then by depth-first search order.
-            return lhs.node.isBefore(rhs.node)
         } else {
             // When respecting sibling order, sort by depth-first search order.
             if lhs.node !== rhs.node {
@@ -163,7 +164,16 @@ internal class RenderQueue {
             }
 
             // Within the same node, sort by texture for local batching.
-            return ObjectIdentifier(lhs.component.texture) < ObjectIdentifier(rhs.component.texture)
+            switch (lhs.component.texture, rhs.component.texture) {
+            case (nil, .some(_)):
+                return true
+            case (.some(_), nil):
+                return false
+            case (.some(let lhsTexture), .some(let rhsTexture)) where lhsTexture !== rhsTexture:
+                return ObjectIdentifier(lhsTexture) < ObjectIdentifier(rhsTexture)
+            default:
+                return true
+            }
         }
     }
 

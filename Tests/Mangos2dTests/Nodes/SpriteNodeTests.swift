@@ -75,10 +75,7 @@ struct SpriteNodeTests {
         let mockRenderer: MockRenderer
         let mockTexture: UnsafeMutablePointer<SDL_Texture>
         let sprite: SpriteNode
-        var sourceRect: SDL_FRect?
-        var targetTopLeft: SDL_FPoint?
-        var targetTopRight: SDL_FPoint?
-        var targetBottomLeft: SDL_FPoint?
+        var capturedVertices: [SDL_Vertex]?
 
         init() {
             given(mockSDL).destroyTexture(.any).willReturn()
@@ -88,58 +85,62 @@ struct SpriteNodeTests {
             sprite = SpriteNode(texture: createMockTexture(width: 270, height: 280))
 
             given(mockRenderer).createTexture(from: .any).willReturn(mockTexture)
-            given(mockRenderer).setTextureColor(.any, color: .any).willReturn()
-            given(mockRenderer).setTextureAlpha(.any, alpha: .any).willReturn()
             given(mockRenderer)
-                .renderTexture(.any, sourceRect: .any, targetTopLeft: .any, targetTopRight: .any, targetBottomLeft: .any)
-                .willProduce({ [weak self] texture, sourceRect, targetTopLeft, targetTopRight, targetBottomLeft in
+                .renderGeometry(texture: .any, vertices: .any, indices: .any)
+                .willProduce({ [weak self] texture, vertices, indices in
                     guard let self else { return }
-                    self.sourceRect = sourceRect?.pointee
-                    self.targetTopLeft = targetTopLeft?.pointee
-                    self.targetTopRight = targetTopRight?.pointee
-                    self.targetBottomLeft = targetBottomLeft?.pointee
+                    self.capturedVertices = Array(vertices)
                 })
         }
 
         @Test
-        func setsTextureColorBeforeRendering() async throws {
+        func setsVertexColorBeforeRendering() async throws {
             let customColor = Color(red: 0.8, green: 0.6, blue: 0.4, alpha: 1.0)
             sprite.color = customColor
             sprite.position = Point(x: 100, y: 200)
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).setTextureColor(.value(mockTexture), color: .value(customColor)).called(1)
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            // All vertices should have the custom color with full alpha
+            let expectedColor = SDL_FColor(r: 0.8, g: 0.6, b: 0.4, a: 1.0)
+            for vertex in capturedVertices ?? [] {
+                #expect(vertex.color.isApproximatelyEqual(to: expectedColor))
+            }
         }
 
         @Test
-        func setsTextureColorWithDefaultWhite() async throws {
+        func setsVertexColorWithDefaultWhite() async throws {
             sprite.position = Point(x: 100, y: 200)
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).setTextureColor(.value(mockTexture), color: .value(Color.white)).called(1)
+            #expect(capturedVertices?.count == 4)
+            // All vertices should have white color with full alpha
+            let expectedColor = SDL_FColor(r: 1.0, g: 1.0, b: 1.0, a: 1.0)
+            for vertex in capturedVertices ?? [] {
+                #expect(vertex.color.isApproximatelyEqual(to: expectedColor))
+            }
         }
 
         @Test
-        func setsTextureAlphaWithInheritedAlpha() async throws {
+        func setsVertexAlphaWithInheritedAlpha() async throws {
             sprite.alpha = 0.8
             sprite.position = Point(x: 100, y: 200)
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).setTextureAlpha(.value(mockTexture), alpha: .value(0.8)).called(1)
+            #expect(capturedVertices?.count == 4)
+            // All vertices should have white color with inherited alpha
+            let expectedColor = SDL_FColor(r: 1.0, g: 1.0, b: 1.0, a: 0.8)
+            for vertex in capturedVertices ?? [] {
+                #expect(vertex.color.isApproximatelyEqual(to: expectedColor))
+            }
         }
 
         @Test
-        func setsTextureAlphaWithParentInheritedAlpha() async throws {
+        func setsVertexAlphaWithParentInheritedAlpha() async throws {
             let parent = Node()
             parent.alpha = 0.6
             sprite.alpha = 0.5
@@ -148,7 +149,12 @@ struct SpriteNodeTests {
             parent.addChild(sprite)
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).setTextureAlpha(.value(mockTexture), alpha: .value(0.3)).called(1) // 0.6 * 0.5
+            #expect(capturedVertices?.count == 4)
+            // All vertices should have white color with combined inherited alpha (0.6 * 0.5 = 0.3)
+            let expectedColor = SDL_FColor(r: 1.0, g: 1.0, b: 1.0, a: 0.3)
+            for vertex in capturedVertices ?? [] {
+                #expect(vertex.color.isApproximatelyEqual(to: expectedColor))
+            }
         }
 
         @Test
@@ -157,17 +163,18 @@ struct SpriteNodeTests {
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 0, y: 0, w: 270, h: 280)) ?? true)
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 468, y: 1171)) ?? false)
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 738, y: 1171)) ?? false)
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 468, y: 1451)) ?? false)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            // Verify texture coordinates (equivalent to sourceRect: x: 0, y: 0, w: 270, h: 280)
+            #expect(capturedVertices?[0].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 0)) ?? false)  // topLeft
+            #expect(capturedVertices?[1].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 0)) ?? false)  // topRight
+            #expect(capturedVertices?[2].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 1)) ?? false)  // bottomRight
+            #expect(capturedVertices?[3].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 1)) ?? false)  // bottomLeft
+            // Verify positions
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 468, y: 1171)) ?? false)  // topLeft
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 738, y: 1171)) ?? false)  // topRight
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 738, y: 1451)) ?? false)  // bottomRight
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 468, y: 1451)) ?? false)  // bottomLeft
         }
 
         @Test
@@ -177,17 +184,18 @@ struct SpriteNodeTests {
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 0, y: 0, w: 270, h: 280)) ?? true)
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 603, y: 1031)) ?? false)
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 873, y: 1031)) ?? false)
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 603, y: 1311)) ?? false)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            // Verify texture coordinates
+            #expect(capturedVertices?[0].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 0)) ?? false)
+            #expect(capturedVertices?[1].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 0)) ?? false)
+            #expect(capturedVertices?[2].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 1)) ?? false)
+            #expect(capturedVertices?[3].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 1)) ?? false)
+            // Verify positions
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 603, y: 1031)) ?? false)
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 873, y: 1031)) ?? false)
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 873, y: 1311)) ?? false)
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 603, y: 1311)) ?? false)
         }
 
         @Test
@@ -197,17 +205,18 @@ struct SpriteNodeTests {
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 0, y: 0, w: 270, h: 280)) ?? true)
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 333, y: 1311)) ?? false)
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 603, y: 1311)) ?? false)
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 333, y: 1591)) ?? false)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            // Verify texture coordinates
+            #expect(capturedVertices?[0].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 0)) ?? false)
+            #expect(capturedVertices?[1].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 0)) ?? false)
+            #expect(capturedVertices?[2].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 1)) ?? false)
+            #expect(capturedVertices?[3].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 1)) ?? false)
+            // Verify positions
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 333, y: 1311)) ?? false)
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 603, y: 1311)) ?? false)
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 603, y: 1591)) ?? false)
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 333, y: 1591)) ?? false)
         }
 
         @Test
@@ -217,17 +226,18 @@ struct SpriteNodeTests {
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 0, y: 0, w: 270, h: 280)) ?? true)
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 333, y: 1241)) ?? false)
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 873, y: 1241)) ?? false)
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 333, y: 1381)) ?? false)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            // Verify texture coordinates
+            #expect(capturedVertices?[0].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 0)) ?? false)
+            #expect(capturedVertices?[1].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 0)) ?? false)
+            #expect(capturedVertices?[2].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 1)) ?? false)
+            #expect(capturedVertices?[3].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 1)) ?? false)
+            // Verify positions
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 333, y: 1241)) ?? false)
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 873, y: 1241)) ?? false)
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 873, y: 1381)) ?? false)
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 333, y: 1381)) ?? false)
         }
 
         @Test
@@ -237,17 +247,18 @@ struct SpriteNodeTests {
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 0, y: 0, w: 270, h: 280)) ?? true)
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 738, y: 1171)) ?? false)
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 468, y: 1171)) ?? false)
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 738, y: 1451)) ?? false)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            // Verify texture coordinates
+            #expect(capturedVertices?[0].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 0)) ?? false)
+            #expect(capturedVertices?[1].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 0)) ?? false)
+            #expect(capturedVertices?[2].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 1)) ?? false)
+            #expect(capturedVertices?[3].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 1)) ?? false)
+            // Verify positions
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 738, y: 1171)) ?? false)
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 468, y: 1171)) ?? false)
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 468, y: 1451)) ?? false)
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 738, y: 1451)) ?? false)
         }
 
         @Test
@@ -257,17 +268,16 @@ struct SpriteNodeTests {
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 0, y: 0, w: 270, h: 280)) ?? true)
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 468, y: 1451)) ?? false)
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 738, y: 1451)) ?? false)
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 468, y: 1171)) ?? false)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            #expect(capturedVertices?[0].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 0)) ?? false)
+            #expect(capturedVertices?[1].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 0)) ?? false)
+            #expect(capturedVertices?[2].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 1)) ?? false)
+            #expect(capturedVertices?[3].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 1)) ?? false)
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 468, y: 1451)) ?? false)
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 738, y: 1451)) ?? false)
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 738, y: 1171)) ?? false)
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 468, y: 1171)) ?? false)
         }
 
         @Test
@@ -277,17 +287,16 @@ struct SpriteNodeTests {
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 0, y: 0, w: 270, h: 280)) ?? true)
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 738, y: 1451)) ?? false)
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 468, y: 1451)) ?? false)
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 738, y: 1171)) ?? false)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            #expect(capturedVertices?[0].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 0)) ?? false)
+            #expect(capturedVertices?[1].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 0)) ?? false)
+            #expect(capturedVertices?[2].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 1)) ?? false)
+            #expect(capturedVertices?[3].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 1)) ?? false)
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 738, y: 1451)) ?? false)
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 468, y: 1451)) ?? false)
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 468, y: 1171)) ?? false)
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 738, y: 1171)) ?? false)
         }
 
         @Test
@@ -298,17 +307,16 @@ struct SpriteNodeTests {
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 0, y: 0, w: 270, h: 280)) ?? true)
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 603, y: 1311)) ?? false)
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 1143, y: 1311)) ?? false)
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 603, y: 1451)) ?? false)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            #expect(capturedVertices?[0].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 0)) ?? false)
+            #expect(capturedVertices?[1].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 0)) ?? false)
+            #expect(capturedVertices?[2].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 1)) ?? false)
+            #expect(capturedVertices?[3].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 1)) ?? false)
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 603, y: 1311)) ?? false)
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 1143, y: 1311)) ?? false)
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 1143, y: 1451)) ?? false)
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 603, y: 1451)) ?? false)
         }
 
         @Test
@@ -318,17 +326,16 @@ struct SpriteNodeTests {
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 0, y: 0, w: 270, h: 280)) ?? true)
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 408.545624, y: 1307.46448)) ?? false)
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 599.464478, y: 1116.54565)) ?? false)
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 606.535522, y: 1505.45435)) ?? false)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            #expect(capturedVertices?[0].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 0)) ?? false)
+            #expect(capturedVertices?[1].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 0)) ?? false)
+            #expect(capturedVertices?[2].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 1)) ?? false)
+            #expect(capturedVertices?[3].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 1)) ?? false)
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 408.545624, y: 1307.46448)) ?? false)
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 599.464478, y: 1116.54565)) ?? false)
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 797.454376, y: 1314.53552)) ?? false)
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 606.535522, y: 1505.45435)) ?? false)
         }
 
         @Test
@@ -339,17 +346,16 @@ struct SpriteNodeTests {
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 0, y: 0, w: 270, h: 280)) ?? true)
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 406.424316, y: 1190.79187)) ?? false)
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 597.34314, y: 999.872985)) ?? false)
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 604.414185, y: 1388.78174)) ?? false)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            #expect(capturedVertices?[0].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 0)) ?? false)
+            #expect(capturedVertices?[1].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 0)) ?? false)
+            #expect(capturedVertices?[2].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 1)) ?? false)
+            #expect(capturedVertices?[3].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 1)) ?? false)
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 406.424316, y: 1190.79187)) ?? false)
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 597.34314, y: 999.872985)) ?? false)
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 795.333024, y: 1197.86287)) ?? false)
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 604.414185, y: 1388.78174)) ?? false)
         }
 
         @Test
@@ -358,20 +364,19 @@ struct SpriteNodeTests {
             sprite.scale = Scale(x: 2, y: 0.5)
             sprite.zRotation = .pi / 3
             sprite.anchorPoint = Point(x: 0.2, y: 0.8)
-            
+
             sprite.render(with: mockRenderer)
-            
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 0, y: 0, w: 270, h: 280)) ?? true)
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 452.005157, y: 1348.53076)) ?? false)
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 722.005126, y: 880.877014)) ?? false)
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 573.248718, y: 1418.53076)) ?? false)
+
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            #expect(capturedVertices?[0].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 0)) ?? false)
+            #expect(capturedVertices?[1].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 0)) ?? false)
+            #expect(capturedVertices?[2].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 1, y: 1)) ?? false)
+            #expect(capturedVertices?[3].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: 0, y: 1)) ?? false)
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 452.005157, y: 1348.53076)) ?? false)
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 722.005126, y: 880.877014)) ?? false)
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 843.248779, y: 950.877014)) ?? false)
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 573.248718, y: 1418.53076)) ?? false)
         }
     }
 
@@ -380,10 +385,7 @@ struct SpriteNodeTests {
         let mockRenderer: MockRenderer
         let mockTexture: UnsafeMutablePointer<SDL_Texture>
         let baseTexture: Texture
-        var sourceRect: SDL_FRect?
-        var targetTopLeft: SDL_FPoint?
-        var targetTopRight: SDL_FPoint?
-        var targetBottomLeft: SDL_FPoint?
+        var capturedVertices: [SDL_Vertex]?
 
         init() {
             given(mockSDL).destroySurface(.any).willReturn()
@@ -394,16 +396,11 @@ struct SpriteNodeTests {
             baseTexture = createMockTexture(width: 512, height: 512)
 
             given(mockRenderer).createTexture(from: .any).willReturn(mockTexture)
-            given(mockRenderer).setTextureColor(.any, color: .any).willReturn()
-            given(mockRenderer).setTextureAlpha(.any, alpha: .any).willReturn()
             given(mockRenderer)
-                .renderTexture(.any, sourceRect: .any, targetTopLeft: .any, targetTopRight: .any, targetBottomLeft: .any)
-                .willProduce({ [weak self] texture, sourceRect, targetTopLeft, targetTopRight, targetBottomLeft in
+                .renderGeometry(texture: .any, vertices: .any, indices: .any)
+                .willProduce({ [weak self] texture, vertices, indices in
                     guard let self else { return }
-                    self.sourceRect = sourceRect?.pointee
-                    self.targetTopLeft = targetTopLeft?.pointee
-                    self.targetTopRight = targetTopRight?.pointee
-                    self.targetBottomLeft = targetBottomLeft?.pointee
+                    self.capturedVertices = Array(vertices)
                 })
         }
 
@@ -422,19 +419,22 @@ struct SpriteNodeTests {
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            // Source should match the frame rectangle in spriteSheet
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 64, h: 48)) ?? false)
-            // Target should be positioned based on sprite size with no transformations
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 268, y: 376)) ?? false)    // 300-32, 400-24
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 332, y: 376)) ?? false)   // 300+32, 400-24
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 268, y: 424)) ?? false) // 300-32, 400+24
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            // Texture coordinates should match the frame rectangle (100, 200, 64, 48) in 512x512 texture
+            let left = Float(100.0 / 512.0)
+            let right = Float(164.0 / 512.0)
+            let top = Float(200.0 / 512.0)
+            let bottom = Float(248.0 / 512.0)
+            #expect(capturedVertices?[0].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: left, y: top)) ?? false)
+            #expect(capturedVertices?[1].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: right, y: top)) ?? false)
+            #expect(capturedVertices?[2].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: right, y: bottom)) ?? false)
+            #expect(capturedVertices?[3].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: left, y: bottom)) ?? false)
+            // Positions
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 268, y: 376)) ?? false)    // 300-32, 400-24
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 332, y: 376)) ?? false)   // 300+32, 400-24
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 332, y: 424)) ?? false)   // 300+32, 400+24
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 268, y: 424)) ?? false) // 300-32, 400+24
         }
 
         @Test
@@ -452,22 +452,25 @@ struct SpriteNodeTests {
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            // Source should match the rotated frame rectangle
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 48, h: 64)) ?? false)
-            // Target should account for 90-degree rotation transformation
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 268, y: 424)) ?? false)    // 300-32, 400+24
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 268, y: 376)) ?? false)   // 300-32, 400-24
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 332, y: 424)) ?? false) // 300+32, 400+24
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            // Texture coordinates should match the rotated frame rectangle (100, 200, 48, 64) in 512x512 texture
+            let left = Float(100.0 / 512.0)
+            let right = Float(148.0 / 512.0)
+            let top = Float(200.0 / 512.0)
+            let bottom = Float(264.0 / 512.0)
+            #expect(capturedVertices?[0].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: left, y: top)) ?? false)
+            #expect(capturedVertices?[1].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: right, y: top)) ?? false)
+            #expect(capturedVertices?[2].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: right, y: bottom)) ?? false)
+            #expect(capturedVertices?[3].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: left, y: bottom)) ?? false)
+            // Positions - account for 90-degree rotation transformation
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 268, y: 424)) ?? false)    // 300-32, 400+24
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 268, y: 376)) ?? false)   // 300-32, 400-24
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 332, y: 376)) ?? false)   // 300+32, 400-24
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 332, y: 424)) ?? false) // 300+32, 400+24
         }
 
-        @Test  
+        @Test
         func rendersUnrotatedTrimmedFrame() async throws {
             // Sprite frame with trimming but no rotation
             let spriteFrame = SpriteFrame(
@@ -482,19 +485,22 @@ struct SpriteNodeTests {
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            // Source should match the trimmed frame rectangle
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 48, h: 32)) ?? false)
-            // Target should account for trimming translation offset
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 270, y: 386)) ?? false)    // 300-32+2, 400-24+10
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 318, y: 386)) ?? false)   // 300+32-14, 400-24+10
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 270, y: 418)) ?? false) // 300-32+2, 400+24-6
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            // Texture coordinates should match the trimmed frame rectangle (100, 200, 48, 32) in 512x512 texture
+            let left = Float(100.0 / 512.0)
+            let right = Float(148.0 / 512.0)
+            let top = Float(200.0 / 512.0)
+            let bottom = Float(232.0 / 512.0)
+            #expect(capturedVertices?[0].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: left, y: top)) ?? false)
+            #expect(capturedVertices?[1].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: right, y: top)) ?? false)
+            #expect(capturedVertices?[2].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: right, y: bottom)) ?? false)
+            #expect(capturedVertices?[3].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: left, y: bottom)) ?? false)
+            // Positions - account for trimming translation offset
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 270, y: 386)) ?? false)    // 300-32+2, 400-24+10
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 318, y: 386)) ?? false)   // 300+32-14, 400-24+10
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 318, y: 418)) ?? false)   // 300+32-14, 400+24-6
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 270, y: 418)) ?? false) // 300-32+2, 400+24-6
         }
 
         @Test
@@ -512,19 +518,22 @@ struct SpriteNodeTests {
 
             sprite.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            // Source should match the rotated and trimmed frame rectangle
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 100, y: 200, w: 32, h: 48)) ?? false)
-            // Target should account for both rotation and trimming transformations combined
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 270, y: 418)) ?? false)
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 270, y: 386)) ?? false)
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 318, y: 418)) ?? false) 
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            // Texture coordinates should match the rotated and trimmed frame rectangle (100, 200, 32, 48) in 512x512 texture
+            let left = Float(100.0 / 512.0)
+            let right = Float(132.0 / 512.0)
+            let top = Float(200.0 / 512.0)
+            let bottom = Float(248.0 / 512.0)
+            #expect(capturedVertices?[0].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: left, y: top)) ?? false)
+            #expect(capturedVertices?[1].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: right, y: top)) ?? false)
+            #expect(capturedVertices?[2].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: right, y: bottom)) ?? false)
+            #expect(capturedVertices?[3].tex_coord.isApproximatelyEqual(to: SDL_FPoint(x: left, y: bottom)) ?? false)
+            // Positions - account for both rotation and trimming transformations combined
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 270, y: 418)) ?? false)
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 270, y: 386)) ?? false)
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 318, y: 386)) ?? false)
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 318, y: 418)) ?? false)
         }
     }
 }

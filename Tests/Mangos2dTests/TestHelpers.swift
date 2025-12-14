@@ -78,6 +78,15 @@ extension SDL_FPoint {
     }
 }
 
+extension SDL_FColor {
+    func isApproximatelyEqual(to other: SDL_FColor) -> Bool {
+        return r.isApproximatelyEqual(to: other.r) &&
+            g.isApproximatelyEqual(to: other.g) &&
+            b.isApproximatelyEqual(to: other.b) &&
+            a.isApproximatelyEqual(to: other.a)
+    }
+}
+
 func createMockSpriteSheetData(
     frameNames: [String],
     imageName: String = "test-atlas.png",
@@ -140,9 +149,7 @@ extension RenderableNode {
         for component in renderComponents {
             component.render(
                 with: renderer,
-                anchorPoint: anchorPoint,
                 worldTransform: worldTransform,
-                color: color,
                 inheritedAlpha: inheritedAlpha
             )
         }

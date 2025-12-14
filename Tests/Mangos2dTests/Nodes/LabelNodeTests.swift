@@ -125,10 +125,7 @@ struct LabelNodeTests {
         let mockTexture: UnsafeMutablePointer<SDL_Texture>
         let mockSurface: UnsafeMutablePointer<SDL_Surface>
         let label: LabelNode
-        var sourceRect: SDL_FRect?
-        var targetTopLeft: SDL_FPoint?
-        var targetTopRight: SDL_FPoint?
-        var targetBottomLeft: SDL_FPoint?
+        var capturedVertices: [SDL_Vertex]?
 
         init() {
             given(mockSDL).destroyTexture(.any).willReturn()
@@ -142,16 +139,11 @@ struct LabelNodeTests {
             label = LabelNode(ttfFont: createMockFont())
 
             given(mockRenderer).createTexture(from: .any).willReturn(mockTexture)
-            given(mockRenderer).setTextureColor(.any, color: .any).willReturn()
-            given(mockRenderer).setTextureAlpha(.any, alpha: .any).willReturn()
             given(mockRenderer)
-                .renderTexture(.any, sourceRect: .any, targetTopLeft: .any, targetTopRight: .any, targetBottomLeft: .any)
-                .willProduce({ [weak self] texture, sourceRect, targetTopLeft, targetTopRight, targetBottomLeft in
+                .renderGeometry(texture: .any, vertices: .any, indices: .any)
+                .willProduce({ [weak self] texture, vertices, indices in
                     guard let self else { return }
-                    self.sourceRect = sourceRect?.pointee
-                    self.targetTopLeft = targetTopLeft?.pointee
-                    self.targetTopRight = targetTopRight?.pointee
-                    self.targetBottomLeft = targetBottomLeft?.pointee
+                    self.capturedVertices = Array(vertices)
                 })
 
             given(mockSDL).setFontLineSkip(.any, .any).willReturn()
@@ -170,14 +162,13 @@ struct LabelNodeTests {
 
             label.render(with: mockRenderer)
 
-            verify(mockRenderer).setTextureColor(.value(mockTexture), color: .value(customColor)).called(1)
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            #expect(capturedVertices?.count == 4)
+            // All vertices should have white with full alpha (no inherited alpha)
+            let expectedColor = SDL_FColor(r: 1.0, g: 1.0, b: 1.0, a: 1.0)
+            for vertex in capturedVertices ?? [] {
+                #expect(vertex.color.isApproximatelyEqual(to: expectedColor))
+            }
         }
 
         @Test
@@ -189,11 +180,16 @@ struct LabelNodeTests {
 
             label.render(with: mockRenderer)
 
-            verify(mockRenderer).setTextureColor(.value(mockTexture), color: .value(Color.black)).called(1)
+            #expect(capturedVertices?.count == 4)
+            // All vertices should have white with full alpha
+            let expectedColor = SDL_FColor(r: 1.0, g: 1.0, b: 1.0, a: 1.0)
+            for vertex in capturedVertices ?? [] {
+                #expect(vertex.color.isApproximatelyEqual(to: expectedColor))
+            }
         }
 
         @Test
-        func setsTextureAlphaWithInheritedAlpha() async throws {
+        func setsVertexAlphaWithInheritedAlpha() async throws {
             given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
 
             label.alpha = 0.7
@@ -202,11 +198,16 @@ struct LabelNodeTests {
 
             label.render(with: mockRenderer)
 
-            verify(mockRenderer).setTextureAlpha(.value(mockTexture), alpha: .value(0.7)).called(1)
+            #expect(capturedVertices?.count == 4)
+            // All vertices should have white color with inherited alpha
+            let expectedColor = SDL_FColor(r: 1.0, g: 1.0, b: 1.0, a: 0.7)
+            for vertex in capturedVertices ?? [] {
+                #expect(vertex.color.isApproximatelyEqual(to: expectedColor))
+            }
         }
 
         @Test
-        func setsTextureAlphaWithParentInheritedAlpha() async throws {
+        func setsVertexAlphaWithParentInheritedAlpha() async throws {
             given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
 
             let parent = Node()
@@ -218,53 +219,48 @@ struct LabelNodeTests {
             parent.addChild(label)
             label.render(with: mockRenderer)
 
-            verify(mockRenderer).setTextureAlpha(.value(mockTexture), alpha: .value(0.4)).called(1) // 0.5 * 0.8
+            #expect(capturedVertices?.count == 4)
+            // All vertices should have white color with combined inherited alpha (0.5 * 0.8 = 0.4)
+            let expectedColor = SDL_FColor(r: 1.0, g: 1.0, b: 1.0, a: 0.4)
+            for vertex in capturedVertices ?? [] {
+                #expect(vertex.color.isApproximatelyEqual(to: expectedColor))
+            }
         }
 
         @Test
         func positionWithCenteredAnchor() async throws {
             given(mockSDL).getFontStringSize(.any, text: .value("Test"), wrapWidth: .value(nil)).willReturn(Size(width: 100, height: 30))
-            
+
             label.text = "Test"
             label.position = Point(x: 300, y: 400)
             label.anchorPoint = Point(x: 0.5, y: 0.5)
 
             label.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 0, y: 0, w: 100, h: 30)) ?? true)
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 250, y: 385)) ?? false)
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 350, y: 385)) ?? false)
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 250, y: 415)) ?? false)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            try #require(capturedVertices?.count == 4)
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 250, y: 385)) ?? false) // topLeft
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 350, y: 385)) ?? false) // topRight
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 350, y: 415)) ?? false) // bottomRight
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 250, y: 415)) ?? false) // bottomLeft
         }
 
         @Test
         func positionWithTopLeftAnchor() async throws {
             given(mockSDL).getFontStringSize(.any, text: .value("Test"), wrapWidth: .value(nil)).willReturn(Size(width: 100, height: 30))
-            
+
             label.text = "Test"
             label.position = Point(x: 300, y: 400)
             label.anchorPoint = Point(x: 0, y: 1)
 
             label.render(with: mockRenderer)
 
-            verify(mockRenderer).renderTexture(
-                .value(mockTexture),
-                sourceRect: .any,
-                targetTopLeft: .any,
-                targetTopRight: .any,
-                targetBottomLeft: .any
-            ).called(1)
-            #expect(sourceRect?.isApproximatelyEqual(to: SDL_FRect(x: 0, y: 0, w: 100, h: 30)) ?? true)
-            #expect(targetTopLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 300, y: 370)) ?? false)
-            #expect(targetTopRight?.isApproximatelyEqual(to: SDL_FPoint(x: 400, y: 370)) ?? false)
-            #expect(targetBottomLeft?.isApproximatelyEqual(to: SDL_FPoint(x: 300, y: 400)) ?? false)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(1)
+            try #require(capturedVertices?.count == 4)
+            #expect(capturedVertices?[0].position.isApproximatelyEqual(to: SDL_FPoint(x: 300, y: 370)) ?? false) // topLeft
+            #expect(capturedVertices?[1].position.isApproximatelyEqual(to: SDL_FPoint(x: 400, y: 370)) ?? false) // topRight
+            #expect(capturedVertices?[2].position.isApproximatelyEqual(to: SDL_FPoint(x: 400, y: 400)) ?? false) // bottomRight
+            #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 300, y: 400)) ?? false) // bottomLeft
         }
 
         @Test
@@ -335,7 +331,7 @@ struct LabelNodeTests {
             // Should only create texture once
             verify(mockRenderer).createTexture(from: .any).called(1)
             // But should render twice
-            verify(mockRenderer).renderTexture(.any, sourceRect: .any, targetTopLeft: .any, targetTopRight: .any, targetBottomLeft: .any).called(2)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(2)
         }
 
         @Test
@@ -356,7 +352,7 @@ struct LabelNodeTests {
 
             // Should create texture twice
             verify(mockRenderer).createTexture(from: .any).called(2)
-            verify(mockRenderer).renderTexture(.any, sourceRect: .any, targetTopLeft: .any, targetTopRight: .any, targetBottomLeft: .any).called(2)
+            verify(mockRenderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(2)
         }
     }
 

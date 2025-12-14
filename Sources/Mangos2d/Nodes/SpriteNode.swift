@@ -3,7 +3,11 @@ import Foundation
 
 /// A drawable node that displays a texture or sprite frame.
 open class SpriteNode: Node, @MainActor RenderableNode {
-    public var anchorPoint: Point = Point(x: 0.5, y: 0.5)
+    public var anchorPoint: Point = Point(x: 0.5, y: 0.5) {
+        didSet {
+            updateOffset(of: renderComponents[0])
+        }
+    }
 
     public private(set) var renderComponents: [RenderComponent]
 
@@ -19,7 +23,7 @@ open class SpriteNode: Node, @MainActor RenderableNode {
         set {
             if let newValue = newValue {
                 renderComponents[0].texture = newValue
-                renderQueue?.onComponentTextureChanged(self)
+                renderQueue?.onRenderComponentsChanged(self)
             }
         }
     }
@@ -33,24 +37,33 @@ open class SpriteNode: Node, @MainActor RenderableNode {
             let oldTexture = renderComponents[0].texture
             renderComponents[0].spriteFrame = newValue
             if newValue?.texture !== oldTexture {
-                renderQueue?.onComponentTextureChanged(self)
+                renderQueue?.onRenderComponentsChanged(self)
             }
         }
     }
 
     /// The sprite’s color. Defaults to white.
-    public var color: Color = .white
+    public var color: Color {
+        get { renderComponents[0].color }
+        set { renderComponents[0].color = newValue }
+    }
 
     /// Initializes a sprite using an existing `Texture`.
     /// - Parameter texture: The texture to initialize with.
     public init(texture: Texture) {
-        renderComponents = [RenderComponent(texture: texture)]
+        let renderComponent = RenderComponent(texture: texture)
+        renderComponents = [renderComponent]
+        super.init()
+        updateOffset(of: renderComponent)
     }
 
     /// Initializes a sprite using an existing `SpriteFrame`.
     /// - Parameter spriteFrame: The `SpriteFrame` to initialize with.
     public init(spriteFrame: SpriteFrame) {
-        renderComponents = [RenderComponent(spriteFrame: spriteFrame)]
+        let renderComponent = RenderComponent(spriteFrame: spriteFrame)
+        renderComponents = [renderComponent]
+        super.init()
+        updateOffset(of: renderComponent)
     }
     
     /// Initializes a sprite by loading a texture from the specified path via the TextureCache.
@@ -69,5 +82,9 @@ open class SpriteNode: Node, @MainActor RenderableNode {
     public convenience init(spriteFrameNamed name: String) {
         let spriteFrame = SpriteFrameCache.shared.spriteFrame(named: name)!
         self.init(spriteFrame: spriteFrame)
+    }
+
+    private func updateOffset(of renderComponent: RenderComponent) {
+        renderComponent.setSizeRelativeOffset(offset: -anchorPoint)
     }
 }

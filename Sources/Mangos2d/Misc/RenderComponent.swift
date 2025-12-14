@@ -2,28 +2,29 @@ import SDL
 
 @MainActor
 public final class RenderComponent {
-    private var _texture: Texture
-    private var _spriteFrame: SpriteFrame?
-    private var sourceRect: SDL_FRect = SDL_FRect()
-    private var targetTopLeft: SDL_FPoint = SDL_FPoint()
-    private var targetTopRight: SDL_FPoint = SDL_FPoint()
-    private var targetBottomLeft: SDL_FPoint = SDL_FPoint()
-    private var isContentDirty: Bool = true
-    private var cachedAnchorPoint: Point?
+    private var _texture: Texture? = nil
+    private var _spriteFrame: SpriteFrame? = nil
+    private var _size: Size = .zero
+    private var targetQuad: Quad = .zero
+    private var vertices: InlineArray<4, SDL_Vertex> = .init(repeating: SDL_Vertex())
     private var cachedWorldTransform: Matrix?
 
     #if DEBUG
     internal var debugId: String?
     #endif
     
-    public var texture: Texture {
+    public var texture: Texture? {
         get {
             return _texture
         }
         set {
-            _texture = newValue
-            _spriteFrame = nil
-            isContentDirty = true
+            if let newValue {
+                _texture = newValue
+                _spriteFrame = nil
+                _size = newValue.size
+                updateTargetQuad()
+                updateTextureCoordinates(texture: newValue, sourceRect: Rect(origin: .zero, size: newValue.size))
+            }
         }
     }
     
@@ -32,32 +33,61 @@ public final class RenderComponent {
             return _spriteFrame
         }
         set {
-            if let newValue = newValue {
+            if let newValue {
                 _texture = newValue.texture
                 _spriteFrame = newValue
-                isContentDirty = true
+                _size = newValue.originalSize
+                updateTargetQuad()
+                updateTextureCoordinates(texture: newValue.texture, sourceRect: newValue.frame)
             }
         }
     }
-    
-    public var size: Size {
-        return _spriteFrame?.originalSize ?? _texture.size
+
+    public var offset: Point = .zero {
+        didSet {
+            if offset != oldValue {
+                updateTargetQuad()
+            }
+        }
     }
-    
+
+    public var size: Size {
+        get {
+            return _size
+        }
+        set {
+            _texture = nil
+            _spriteFrame = nil
+            _size = newValue
+            updateTargetQuad()
+        }
+    }
+
+    public var color: Color = .white {
+        didSet {
+            updateColors()
+        }
+    }
+
     public init(texture: Texture) {
-        _texture = texture
-        _spriteFrame = nil
+        self.texture = texture
+        updateColors()
         #if DEBUG
         debugId = nil
         #endif
     }
 
     public init(spriteFrame: SpriteFrame) {
-        _texture = spriteFrame.texture
-        _spriteFrame = spriteFrame
+        self.spriteFrame = spriteFrame
+        updateColors()
         #if DEBUG
         debugId = nil
         #endif
+    }
+
+    public init(size: Size) {
+        self.size = size
+        updateColors()
     }
 
     #if DEBUG
@@ -71,80 +101,61 @@ public final class RenderComponent {
         self.debugId = debugId
     }
     #endif
-    
+
+    public func setSizeRelativeOffset(offset: Point) {
+        let size = self.size
+        self.offset = Point(x: size.width * offset.x, y: size.height * offset.y)
+    }
+
     internal func render<R: Renderer>(
         with renderer: R,
-        anchorPoint: Point,
         worldTransform: Matrix,
-        color: Color,
         inheritedAlpha: Double
     ) {
-        let needsGeometryUpdate = isContentDirty || 
-            cachedAnchorPoint != anchorPoint ||
-            cachedWorldTransform != worldTransform
-        
-        if needsGeometryUpdate {
-            let geometry = computeRenderGeometry(
-                anchorPoint: anchorPoint,
-                worldTransform: worldTransform
-            )
-
-            sourceRect = geometry.sourceRect.sdlRect
-            targetTopLeft = geometry.targetQuad.topLeft.sdlPoint
-            targetTopRight = geometry.targetQuad.topRight.sdlPoint
-            targetBottomLeft = geometry.targetQuad.bottomLeft.sdlPoint
-            
-            isContentDirty = false
-            cachedAnchorPoint = anchorPoint
+        if cachedWorldTransform != worldTransform {
+            updatePositions(worldTransform: worldTransform)
             cachedWorldTransform = worldTransform
         }
-        
-        let sdlTexture = _texture.sdlTexture(with: renderer)
-        renderer.setTextureColor(sdlTexture, color: color)
-        renderer.setTextureAlpha(sdlTexture, alpha: inheritedAlpha)
-        renderer.renderTexture(
-            sdlTexture,
-            sourceRect: &sourceRect,
-            targetTopLeft: &targetTopLeft,
-            targetTopRight: &targetTopRight,
-            targetBottomLeft: &targetBottomLeft
-        )
+
+        updateAlpha(inheritedAlpha: inheritedAlpha)
+
+        vertices.span.withUnsafeBufferPointer { vertices in
+            indices.span.withUnsafeBufferPointer { indices in
+                renderer.renderGeometry(
+                    texture: texture?.sdlTexture(with: renderer),
+                    vertices: vertices,
+                    indices: indices
+                )
+            }
+        }
     }
-    
-    
-    private func computeRenderGeometry(
-        anchorPoint: Point,
-        worldTransform: Matrix
-    ) -> (sourceRect: Rect, targetQuad: Quad) {
-        let textureSize = _texture.size
-        let sourceRect = _spriteFrame?.frame ?? Rect(origin: .zero, size: textureSize)
-        let sourceSize = sourceRect.size
-        let targetSize = _spriteFrame?.originalSize ?? textureSize
-        
-        let targetRect = Rect(
-            origin: Point(x: -sourceSize.width / 2, y: -sourceSize.height / 2),
-            size: sourceSize
-        )
-        
-        let textureTransform = computeTextureTransform(
-            sourceSize: sourceSize,
-            targetSize: targetSize,
-            anchorPoint: anchorPoint
-        )
-        
-        let targetQuad = worldTransform * (textureTransform * targetRect)
-        
-        return (sourceRect: sourceRect, targetQuad: targetQuad)
+
+    private func updateTargetQuad() {
+        if let texture = _texture {
+            let sourceSize = _spriteFrame?.frame.size ?? texture.size
+            let targetRect = Rect(
+                origin: Point(x: -sourceSize.width / 2, y: -sourceSize.height / 2),
+                size: sourceSize
+            )
+            let textureTransform = computeTextureTransform(sourceSize: sourceSize)
+            targetQuad = textureTransform * targetRect
+        } else {
+            targetQuad = Rect(
+                x: offset.x,
+                y: offset.y,
+                width: size.width,
+                height: size.height,
+            ).quad
+        }
+
+        // Force positions update on next render call.
+        cachedWorldTransform = nil
     }
-    
-    private func computeTextureTransform(
-        sourceSize: Size,
-        targetSize: Size,
-        anchorPoint: Point
-    ) -> Matrix {
+
+    private func computeTextureTransform(sourceSize: Size) -> Matrix {
         var translation = Point(
-            x: (0.5 - anchorPoint.x) * targetSize.width,
-            y: (0.5 - anchorPoint.y) * targetSize.height
+            x: offset.x + size.width / 2,
+            y: offset.y + size.height / 2
         )
         var rotation: Double = 0
         
@@ -152,8 +163,8 @@ public final class RenderComponent {
             rotation = spriteFrame.rotated ? Double.pi / 2 : 0
             let rotatedSourceSize = spriteFrame.rotated ? 
                 Size(width: sourceSize.height, height: sourceSize.width) : sourceSize
-            translation.x += (rotatedSourceSize.width - targetSize.width) / 2 + spriteFrame.offset.x
-            translation.y += (rotatedSourceSize.height - targetSize.height) / 2 + spriteFrame.offset.y
+            translation.x += (rotatedSourceSize.width - size.width) / 2 + spriteFrame.offset.x
+            translation.y += (rotatedSourceSize.height - size.height) / 2 + spriteFrame.offset.y
         }
         
         return Matrix(
@@ -162,4 +173,41 @@ public final class RenderComponent {
             scale: .identity
         )
     }
+
+    private func updatePositions(worldTransform: Matrix) {
+        let worldQuad = worldTransform * targetQuad
+        vertices[0].position = worldQuad.topLeft.sdlPoint
+        vertices[1].position = worldQuad.topRight.sdlPoint
+        vertices[2].position = worldQuad.bottomRight.sdlPoint
+        vertices[3].position = worldQuad.bottomLeft.sdlPoint
+    }
+
+    private func updateColors() {
+        let sdlColor = color.sdlFColor
+        vertices[0].color = sdlColor
+        vertices[1].color = sdlColor
+        vertices[2].color = sdlColor
+        vertices[3].color = sdlColor
+    }
+
+    private func updateAlpha(inheritedAlpha: Double) {
+        let alpha = Float(color.alpha * inheritedAlpha)
+        vertices[0].color.a = alpha
+        vertices[1].color.a = alpha
+        vertices[2].color.a = alpha
+        vertices[3].color.a = alpha
+    }
+
+    private func updateTextureCoordinates(texture: Texture, sourceRect: Rect) {
+        let left = Float(sourceRect.x / texture.size.width)
+        let right = Float((sourceRect.x + sourceRect.width) / texture.size.width)
+        let top = Float(sourceRect.y / texture.size.height)
+        let bottom = Float((sourceRect.y + sourceRect.height) / texture.size.height)
+        vertices[0].tex_coord = SDL_FPoint(x: left, y: top)
+        vertices[1].tex_coord = SDL_FPoint(x: right, y: top)
+        vertices[2].tex_coord = SDL_FPoint(x: right, y: bottom)
+        vertices[3].tex_coord = SDL_FPoint(x: left, y: bottom)
+    }
 }
+
+private let indices: InlineArray<6, Int32> = [0, 1, 2, 0, 2, 3]

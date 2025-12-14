@@ -48,7 +48,11 @@ public class LabelNode: Node, @MainActor RenderableNode {
     private var font: Font
     private var isTextureDirty: Bool = true
 
-    public var anchorPoint: Point = Point(x: 0.5, y: 0.5)
+    public var anchorPoint: Point = Point(x: 0.5, y: 0.5) {
+        didSet {
+            updateOffset(of: renderComponents[0])
+        }
+    }
 
     public var renderComponents: [RenderComponent] {
         switch font {
@@ -56,7 +60,9 @@ public class LabelNode: Node, @MainActor RenderableNode {
             if isTextureDirty || _renderComponents.isEmpty {
                 let texture = createTTFTexture()
                 if _renderComponents.isEmpty {
-                    _renderComponents = [RenderComponent(texture: texture)]
+                    let renderComponent = RenderComponent(texture: texture)
+                    updateOffset(of: renderComponent)
+                    _renderComponents = [renderComponent]
                 } else {
                     _renderComponents[0].texture = texture
                 }
@@ -175,5 +181,9 @@ public class LabelNode: Node, @MainActor RenderableNode {
                 return renderer.createTexture(from: surface)
             }
         }
+    }
+
+    private func updateOffset(of renderComponent: RenderComponent) {
+        renderComponent.setSizeRelativeOffset(offset: -anchorPoint)
     }
 }

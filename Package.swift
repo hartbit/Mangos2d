@@ -4,8 +4,8 @@ import PackageDescription
 let package = Package(
     name: "Mangos2d",
     platforms: [
-        .macOS(.v15),
-        .iOS(.v16),
+        .macOS(.v26),
+        .iOS(.v26),
         .custom("android", versionString: "24"),
     ],
     products: [

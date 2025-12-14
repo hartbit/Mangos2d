@@ -5,7 +5,7 @@ let package = Package(
     name: "Game",
     platforms: [
         .macOS(.v15),
-        .iOS(.v16),
+        .iOS(.v26),
         .custom("android", versionString: "24"),
     ],
     products: [
