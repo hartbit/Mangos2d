@@ -33,6 +33,7 @@ let package = Package(
                 "SDL",
                 "SDLImage",
                 "SDLTTF",
+                "SDLMixer",
                 .product(name: "SystemPackage", package: "swift-system"),
                 .product(name: "Algorithms", package: "swift-algorithms"),
                 .product(name: "Parsing", package: "swift-parsing"),
@@ -51,6 +52,10 @@ let package = Package(
                     "../../Dependencies/SDL_ttf/include",
                     .when(platforms: [.android])
                 ),
+                .headerSearchPath(
+                    "../../Dependencies/SDL_mixer/include",
+                    .when(platforms: [.android])
+                ),
             ],
             swiftSettings: [
                 .define("MOCKING", .when(configuration: .debug))
@@ -59,6 +64,7 @@ let package = Package(
                 .linkedLibrary("SDL3", .when(platforms: [.android])),
                 .linkedLibrary("SDL3_image", .when(platforms: [.android])),
                 .linkedLibrary("SDL3_ttf", .when(platforms: [.android])),
+                .linkedLibrary("SDL3_mixer", .when(platforms: [.android])),
                 .unsafeFlags(
                     [
                         "-L",
@@ -67,6 +73,8 @@ let package = Package(
                         "Dependencies/SDL_image/build/android/lib/arm64-v8a",
                         "-L",
                         "Dependencies/SDL_ttf/build/android/lib/arm64-v8a",
+                        "-L",
+                        "Dependencies/SDL_mixer/build/android/lib/arm64-v8a",
                     ], .when(platforms: [.android])),
             ]
         ),

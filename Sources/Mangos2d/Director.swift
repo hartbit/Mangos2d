@@ -2,6 +2,7 @@ import Foundation
 import SDL
 import SDLImage
 import SDLTTF
+import SDLMixer
 
 @MainActor
 public final class Director {
@@ -64,8 +65,9 @@ public extension Director {
         windowHeight: Int32 = 0
     ) throws {
         try! sdlCall(SDL_SetAppMetadata(appName, appVersion, appIdentifier))
-        try! sdlCall(SDL_Init(SDL_INIT_VIDEO))
+        try! sdlCall(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO))
         try! sdlCall(TTF_Init())
+        try! sdlCall(MIX_Init())
 
         let windowFlags: SDL_WindowFlags = .highPixelDensity
         var rendererPtr: OpaquePointer!
@@ -129,6 +131,8 @@ public extension Director {
             SDL_DestroyWindow(window)
         }
 
+        MIX_Quit()
+        TTF_Quit()
         SDL_Quit()
     }
     
