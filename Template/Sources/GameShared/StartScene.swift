@@ -1,10 +1,29 @@
 import Mangos2d
 
 final class StartScene: Scene {
-//    let sprite: SpriteNode
+    let labelNode: LabelNode
 //    var isReducingAlpha = true
 
     override init() {
+        let winSize = Director.shared.windowSizeInPixels
+
+        let rectNode = RectNode(size: Size(width: 400, height: 400))
+        rectNode.position = Point(x: winSize.width / 2, y: winSize.height / 2)
+//        rectNode.anchorPoint = .zero
+        rectNode.color = Color(red: 1, green: 0, blue: 0, alpha: 1)
+
+//        let font = TTFFontCache.shared.addFont(atPath: "Assets/ChopinScript.otf")
+//        font.size = 100
+//        font.style = [.underlined]
+//        let labelNode = LabelNode(ttfFont: font)
+//        labelNode.anchorPoint = .zero
+
+        labelNode = LabelNode(bmFontAtPath: "Assets/FontNormal-hd.fnt")
+        labelNode.text = "Here is a longish prose area made as a calm parade of ideas and forms.\nIt uses letters and space only and aims to be clear and serene."
+        labelNode.wrapWidth = 400
+        labelNode.horizontalAlignment = .center
+        labelNode.position = Point(x: winSize.width / 2, y: winSize.height / 2)
+//        labelNode.anchorPoint = .zero
 //        SpriteFrameCache.shared.addSpriteFrames(fromSheetAtPath: "Assets/Pack1-Low.json")
 //        sprite = SpriteNode(spriteFrame: .named("PackInterfaceTop"))
 //        let winSize = Director.shared.windowSizeInPixels
@@ -13,33 +32,11 @@ final class StartScene: Scene {
 //        sprite.position = .zero
         super.init()
         backgroundColor = .white
-
-        let winSize = Director.shared.windowSizeInPixels
-
-        let font = TTFFontCache.shared.addFont(atPath: "Assets/ChopinScript.otf")
-        font.size = 100
-        font.style = [.underlined]
-        let labelNode = LabelNode(ttfFont: font)
-        labelNode.text = "Mangos2d is the best 2d engine ever!"
-        labelNode.wrapWidth = 800
-        labelNode.horizontalAlignment = .center
-        labelNode.color = Color(red: 0, green: 0, blue: 1, alpha: 1)
-        labelNode.position = Point(x: winSize.width / 2, y: winSize.height / 2)
-//        labelNode.anchorPoint = .zero
+        addChild(rectNode)
         addChild(labelNode)
     }
 
-//    override func update(deltaTime: Double) {
-//        if isReducingAlpha {
-//            sprite.alpha -= deltaTime * 0.5
-//            if sprite.alpha < 0 {
-//                isReducingAlpha = false
-//            }
-//        } else {
-//            sprite.alpha += deltaTime * 0.5
-//            if sprite.alpha > 1 {
-//                isReducingAlpha = true
-//            }
-//        }
-//    }
+    override func update(deltaTime: Double) {
+        labelNode.zRotation += deltaTime
+    }
 }

@@ -199,7 +199,7 @@ private extension Director {
             deltaTimeSinceLastFpsUpdate = 0
             
             if showsFps {
-                log("FPS: \(framesPerSecond)")
+                logInfo("FPS: \(framesPerSecond)")
             }
         }
     }
@@ -213,7 +213,7 @@ public func doCatch(_ callback: () throws -> Void) -> SDL_AppResult {
         try callback()
         return SDL_APP_CONTINUE
     } catch {
-        log("Error: \(error.localizedDescription)")
+        logError(error.localizedDescription)
         return SDL_APP_FAILURE
     }
 }

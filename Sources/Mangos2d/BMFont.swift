@@ -1,3 +1,4 @@
+import System
 import Foundation
 import Parsing
 
@@ -131,7 +132,7 @@ public struct BMFont: Equatable, Sendable {
         }
 
         /// Character id.
-        public let id: UInt32
+        public let id: Unicode.Scalar
 
         /// The x-position of the character in the texture.
         public let x: UInt16
@@ -166,20 +167,38 @@ public struct BMFont: Equatable, Sendable {
 
     public struct Kerning: Equatable, Sendable {
         /// The first character id.
-        public let first: UInt32
+        public let first: Unicode.Scalar
 
         // The second character id.
-        public let second: UInt32
+        public let second: Unicode.Scalar
 
         /// The amount of kerning.
         public let amount: Int16
     }
 
+    public struct KerningPair: Equatable, Hashable, Sendable {
+        /// The first character.
+        public let first: Unicode.Scalar
+        
+        /// The second character.
+        public let second: Unicode.Scalar
+        
+        public init(first: Unicode.Scalar, second: Unicode.Scalar) {
+            self.first = first
+            self.second = second
+        }
+    }
+
     public let info: Info
     public let common: Common
-    public let pages: [String]
-    public let chars: [Char]
-    public let kernings: [Kerning]
+    public let pagePaths: [String]
+    public let chars: [Unicode.Scalar: Char]
+    public let kernings: [KerningPair: Kerning]
+
+    public func kerning(between scalar: Unicode.Scalar, and nextScalar: Unicode.Scalar) -> Int16 {
+        let kerningPair = BMFont.KerningPair(first: scalar, second: nextScalar)
+        return kernings[kerningPair]?.amount ?? 0
+    }
 }
 
 //MARK: - Text Format
@@ -452,7 +471,7 @@ extension BMFont {
                 Property("letter").map { $0.first! }.optional()
             }.map {
                 Char(
-                    id: $0.0,
+                    id: Unicode.Scalar($0.0)!,
                     x: $0.1,
                     y: $0.2,
                     width: $0.3,
@@ -487,7 +506,13 @@ extension BMFont {
                 Property("first") { UInt32.parser() }
                 Property("second") { UInt32.parser() }
                 Property("amount") { Int16.parser() }
-            }.map { Kerning(first: $0.0, second: $0.1, amount: $0.2) }
+            }.map {
+                Kerning(
+                    first: Unicode.Scalar($0.0)!,
+                    second: Unicode.Scalar($0.1)!,
+                    amount: $0.2
+                )
+            }
         }
     }
 
@@ -505,21 +530,39 @@ extension BMFont {
     }
 
     private struct BMFontParser: Parser {
+        let dir: String
+
         var body: some Parser<Substring, BMFont> {
             Parse {
-                BMFont(info: $0.0, common: $0.1, pages: $0.2, chars: $0.3, kernings: $0.4)
-            } with: {
                 InfoLine()
                 CommonLine()
                 PageLines()
                 CharLines()
                 KerningLines()
+            }.map { info, common, pages, charsList, kerningsList in
+                let fontDir = FilePath(dir)
+                let pagePaths = pages.map { fontDir.appending($0).string }
+                let chars = Dictionary(uniqueKeysWithValues: charsList.map { ($0.id, $0) })
+                let kernings = Dictionary(uniqueKeysWithValues: kerningsList.map { kerning in
+                    return (KerningPair(first: kerning.first, second: kerning.second), kerning)
+                })
+                return BMFont(info: info, common: common, pagePaths: pagePaths, chars: chars, kernings: kernings)
             }
         }
     }
 
-    internal init(text: String) throws {
-        let parser = BMFontParser()
+    internal init(path: String) throws {
+        let data = sdl.loadFile(at: path)
+        guard let text = String(data: data, encoding: .utf8) else {
+            preconditionFailure("Invalid bmfont contents")
+        }
+
+        let dir = FilePath(path).removingLastComponent().string
+        try self.init(text: text, dir: dir)
+    }
+
+    internal init(text: String, dir: String) throws {
+        let parser = BMFontParser(dir: dir)
         self = try parser.parse(text[...])
     }
 }

@@ -89,10 +89,6 @@ public final class BMFontCache {
     }
 
     private func parseFont(atPath path: String) -> BMFont {
-        let data = sdl.loadFile(at: path)
-        guard let text = String(data: data, encoding: .utf8) else {
-            preconditionFailure("Invalid bmfont contents")
-        }
-        return try! BMFont(text: text)
+        return try! BMFont(path: path)
     }
 }

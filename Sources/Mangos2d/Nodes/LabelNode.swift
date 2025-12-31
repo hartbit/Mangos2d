@@ -1,5 +1,6 @@
 import SDL
 import SDLTTF
+import Foundation
 
 /// A drawable node that displays text using TTF fonts.
 ///
@@ -13,7 +14,7 @@ import SDLTTF
 /// label.text = "Hello, World!"
 /// label.color = .white
 /// label.anchorPoint = Point(x: 0.5, y: 0.5) // Center anchor
-/// 
+///
 /// // For wrapped text
 /// label.wrapWidth = 200
 /// label.horizontalAlignment = .center
@@ -42,43 +43,51 @@ public class LabelNode: Node, @MainActor RenderableNode {
 
     private enum Font {
         case ttf(TTFFont)
+        case bm(BMFont)
     }
 
-    private var _renderComponents: [RenderComponent]
+    private var _renderComponents: [RenderComponent] = []
+    private var _bmSize: Size = .zero
     private var font: Font
-    private var isTextureDirty: Bool = true
 
     public var anchorPoint: Point = Point(x: 0.5, y: 0.5) {
         didSet {
-            updateOffset(of: renderComponents[0])
+            if anchorPoint != oldValue {
+                switch font {
+                case .ttf:
+            		updateOffset(of: renderComponents[0])
+                case .bm:
+                    setRenderComponentsDirty()
+                }
+            }
         }
     }
 
     public var renderComponents: [RenderComponent] {
-        switch font {
-        case .ttf:
-            if isTextureDirty || _renderComponents.isEmpty {
-                let texture = createTTFTexture()
-                if _renderComponents.isEmpty {
-                    let renderComponent = RenderComponent(texture: texture)
-                    updateOffset(of: renderComponent)
-                    _renderComponents = [renderComponent]
-                } else {
-                    _renderComponents[0].texture = texture
-                }
-
-                isTextureDirty = false
+        if _renderComponents.isEmpty {
+            switch font {
+            case .ttf(let ttfFont):
+                _renderComponents = createTTFRenderComponents(from: ttfFont)
+            case .bm(let bmFont):
+                _renderComponents = createBMRenderComponents(from: bmFont)
             }
         }
 
         return _renderComponents
     }
 
-    /// The color of the text. Defaults to black.
-    public var color: Color = .black {
+    /// The color of the text. Defaults to black for TTF fonts and white for BM fonts.
+    public var color: Color {
         didSet {
             if color != oldValue {
-                isTextureDirty = true
+                switch font {
+                case .ttf:
+                    setRenderComponentsDirty()
+                case .bm:
+                    for component in _renderComponents {
+                        component.color = color
+                    }
+                }
             }
         }
     }
@@ -87,7 +96,7 @@ public class LabelNode: Node, @MainActor RenderableNode {
     public var text: String = "" {
         didSet {
             if text != oldValue {
-                isTextureDirty = true
+                setRenderComponentsDirty()
             }
         }
     }
@@ -96,7 +105,7 @@ public class LabelNode: Node, @MainActor RenderableNode {
     public var wrapWidth: Int? = nil {
         didSet {
             if wrapWidth != oldValue {
-                isTextureDirty = true
+                setRenderComponentsDirty()
             }
         }
     }
@@ -105,8 +114,8 @@ public class LabelNode: Node, @MainActor RenderableNode {
     /// Defaults to `.left`.
     public var horizontalAlignment: HorizontalAlignment = .left {
         didSet {
-            if case .ttf = font, horizontalAlignment != oldValue {
-                isTextureDirty = true
+            if horizontalAlignment != oldValue {
+                setRenderComponentsDirty()
             }
         }
     }
@@ -115,6 +124,8 @@ public class LabelNode: Node, @MainActor RenderableNode {
         switch font {
         case .ttf:
             return renderComponents[0].size
+        case .bm:
+            return _bmSize
         }
     }
 
@@ -130,8 +141,8 @@ public class LabelNode: Node, @MainActor RenderableNode {
     /// The spacing between lines in pixels.
     public var lineSpacing: Int {
         didSet {
-            if case .ttf = font, lineSpacing != oldValue {
-                isTextureDirty = true
+            if lineSpacing != oldValue {
+                setRenderComponentsDirty()
             }
         }
     }
@@ -142,12 +153,32 @@ public class LabelNode: Node, @MainActor RenderableNode {
             switch font {
             case .ttf(let ttfFont):
                 return ttfFont
+            case .bm:
+                return nil
             }
         }
         set {
             if let newValue {
                 font = .ttf(newValue)
-                isTextureDirty = true
+                setRenderComponentsDirty()
+            }
+        }
+    }
+
+    /// The bitmap font used to render the text.
+    public var bmFont: BMFont? {
+        get {
+            switch font {
+            case .bm(let bmFont):
+                return bmFont
+            case .ttf:
+                return nil
+            }
+        }
+        set {
+            if let newValue {
+                font = .bm(newValue)
+                setRenderComponentsDirty()
             }
         }
     }
@@ -159,7 +190,7 @@ public class LabelNode: Node, @MainActor RenderableNode {
         lineSpacing = sdl.getFontLineSkip(ttfFont.sdlFont)
         // TODO: Support letter spacing once v3.4 of SDL_TTF is out.
         // letterSpacing = try! sdlCall(TTF_GetFontCharSpacing(ttfFont.sdlFont))
-        _renderComponents = []
+        color = .black
         super.init()
     }
 
@@ -170,20 +201,229 @@ public class LabelNode: Node, @MainActor RenderableNode {
         self.init(ttfFont: TTFFontCache.shared.addFont(atPath: path))
     }
 
-    private func createTTFTexture() -> Texture {
-        switch font {
-        case .ttf(let ttfFont):
-            let textSize = sdl.getFontStringSize(ttfFont.sdlFont, text: text, wrapWidth: wrapWidth)
-            return Texture(size: textSize) { [unowned self] renderer in
-                sdl.setFontLineSkip(ttfFont.sdlFont, lineSpacing)
-                sdl.setFontWrapAlignment(ttfFont.sdlFont, horizontalAlignment.ttfAlignment)
-                let surface = sdl.renderFont(ttfFont.sdlFont, text: text, color: color, wrapWidth: wrapWidth)
-                return renderer.createTexture(from: surface)
-            }
-        }
+    public init(bmFont: BMFont) {
+        font = .bm(bmFont)
+        lineSpacing = 0
+        color = .white
+        super.init()
+    }
+
+    public convenience init(bmFontAtPath path: String) {
+        self.init(bmFont: BMFontCache.shared.addFont(atPath: path))
+    }
+
+    private func setRenderComponentsDirty() {
+        _renderComponents = []
+        renderQueue?.onRenderComponentsChanged(self)
     }
 
     private func updateOffset(of renderComponent: RenderComponent) {
         renderComponent.setSizeRelativeOffset(offset: -anchorPoint)
+    }
+
+    private func createTTFRenderComponents(from font: TTFFont) -> [RenderComponent] {
+        let texture = createTTFTexture(from: font)
+        let renderComponent = RenderComponent(texture: texture)
+        updateOffset(of: renderComponent)
+        return [renderComponent]
+    }
+
+    private func createTTFTexture(from font: TTFFont) -> Texture {
+        let textSize = sdl.getFontStringSize(font.sdlFont, text: text, wrapWidth: wrapWidth)
+        return Texture(size: textSize) { [unowned self] renderer in
+            sdl.setFontLineSkip(font.sdlFont, lineSpacing)
+            sdl.setFontWrapAlignment(font.sdlFont, horizontalAlignment.ttfAlignment)
+            let surface = sdl.renderFont(font.sdlFont, text: text, color: color, wrapWidth: wrapWidth)
+            return renderer.createTexture(from: surface)
+        }
+    }
+
+    private func createBMRenderComponents(from font: BMFont) -> [RenderComponent] {
+        let normalizedText = text.precomposedStringWithCanonicalMapping
+        let chars = calculateCharMetrics(for: normalizedText, font: font)
+        let breakBehaviors = LineBreaker().findBreakBehaviors(for: normalizedText)
+        let lines = breakLines(for: chars, with: breakBehaviors)
+        return createBMRenderComponents(for: lines, font: font)
+    }
+
+    /// Calculate the BMFont.Char (if available) for each character in the text and calculate it's advance, including
+    /// kerning.
+    private func calculateCharMetrics(for text: String, font: BMFont) -> [CharMetric] {
+        return text
+            // Get unicode scalars.
+            .unicodeScalars
+            // Zip each scalar with the next one (necessary for kerning calculations).
+            .zipWithNext()
+            // Map to a CharComponent structure.
+            .map { (scalar, nextScalar) in
+                let char = bmChar(for: scalar, font: font)
+                let advance = char.map { Int($0.xadvance + (nextScalar.map { font.kerning(between: scalar, and: $0) } ?? 0)) } ?? 0
+                return CharMetric(char: char, advance: advance)
+            }
+    }
+
+    /// Breaks the characters into lines using the computed break behaviors.
+    private func breakLines(for charMetrics: [CharMetric], with breakBehaviors: [BreakBehavior]) -> [LineMetric] {
+        guard !charMetrics.isEmpty else { return [] }
+
+        var lines: [LineMetric] = []
+
+        var index = 0
+        var cursorX = 0
+        var lineWidth = 0
+        var lineStartIndex = 0
+        var lastBreakOpportunityIndex = 0
+        var lastBreakOpportunityLineWidth = 0
+
+        func addLine(to index: Int, width: Int) {
+            lines.append(LineMetric(chars: charMetrics[lineStartIndex...index], width: width))
+            cursorX = 0
+            lineStartIndex = index + 1
+        }
+
+        // Iterate over each character.
+        while index < charMetrics.count {
+            let metric = charMetrics[index]
+            let breakBehavior = breakBehaviors[index + 1]
+
+            // Update line width, only if the current character is not whitespace.
+            // Whitespace at the end of lines don't contribute to line width.
+            if let char = metric.char, !char.id.properties.isWhitespace {
+                lineWidth = cursorX + Int(char.xoffset) + Int(char.width)
+            }
+
+            let needsWrapping = wrapWidth.map { lineWidth > $0 } ?? false
+
+            // If we need to wrap and there is a previous break opportunity on this line,
+            if needsWrapping && lastBreakOpportunityIndex >= lineStartIndex {
+                // Wrap at that break opportunity,
+                addLine(to: lastBreakOpportunityIndex, width: lastBreakOpportunityLineWidth)
+                // Reset index to the next character after break.
+                index = lineStartIndex
+            }
+            // Otherwise, if we have a mandatory break, or a break opportunity and we need to wrap,
+            else if breakBehavior == .mandatory || (breakBehavior == .opportunity && needsWrapping) {
+                // Break here.
+                addLine(to: index, width: lineWidth)
+                index += 1
+            } else {
+                // Remember break opportunity for later.
+                if breakBehavior == .opportunity {
+                    lastBreakOpportunityIndex = index
+                    lastBreakOpportunityLineWidth = lineWidth
+                }
+
+                cursorX += metric.advance
+                index += 1
+            }
+        }
+
+        return lines
+    }
+
+    private func createBMRenderComponents(for lines: [LineMetric], font: BMFont) -> [RenderComponent] {
+        let width = wrapWidth ?? lines.lazy.map { $0.width }.max() ?? 0
+        let height = lines.count * Int(font.common.lineHeight) + max(lines.count - 1, 0) * lineSpacing
+        _bmSize = Size(width: Double(width), height: Double(height))
+
+        // Apply anchor point.
+        let anchorOffset = Point(
+            x: -_bmSize.width * anchorPoint.x,
+            y: -_bmSize.height * anchorPoint.y
+        )
+
+        var components: [RenderComponent] = []
+        var cursor = Point(x: 0, y: 0)
+        let yAdvance = Double(Int(font.common.lineHeight) + lineSpacing)
+
+        for line in lines {
+            cursor.x = 0
+
+            // Add starting space for horizontal alignment.
+            if let wrapWidth {
+                switch horizontalAlignment {
+                case .left:
+                    break
+                case .center:
+                    cursor.x = Double((wrapWidth - line.width) / 2)
+                case .right:
+                    cursor.x = Double(wrapWidth - line.width)
+                }
+            }
+
+            for metric in line.chars {
+                if let char = metric.char, char.width > 0 {
+                    let texturePath = font.pagePaths[Int(char.page)]
+                    let spriteFrame = SpriteFrame(
+                        texturePath: texturePath,
+                        frame: Rect(
+                            x: Double(char.x),
+                            y: Double(char.y),
+                            width: Double(char.width),
+                            height: Double(char.height)
+                        ),
+                        rotated: false,
+                        offset: .zero,
+                        originalSize: Size(
+                            width: Double(char.width),
+                            height: Double(char.height)
+                        )
+                    )
+
+                    let component = RenderComponent(spriteFrame: spriteFrame)
+                    component.color = self.color
+                    component.offset = Point(
+                        x: cursor.x + Double(char.xoffset) + anchorOffset.x,
+                        y: cursor.y + Double(char.yoffset) + anchorOffset.y
+                    )
+                    components.append(component)
+                }
+
+                cursor.x += Double(metric.advance)
+            }
+
+            cursor.y += yAdvance
+        }
+
+        return components
+    }
+
+    private func bmChar(for scalar: Unicode.Scalar, font: BMFont) -> BMFont.Char? {
+        guard scalar.properties.generalCategory != .control else {
+            return nil
+        }
+
+        guard let char = font.chars[scalar] else {
+            logWarn("Character '\(Character(scalar))' (U+\(String(scalar.value, radix: 16, uppercase: true))) not found in font")
+            return font.chars[Unicode.Scalar(63)]
+        }
+
+        return char
+    }
+}
+
+fileprivate struct CharMetric {
+    let char: BMFont.Char?
+    let advance: Int
+}
+
+fileprivate struct LineMetric {
+    let chars: [CharMetric].SubSequence
+    let width: Int
+}
+
+extension Sequence {
+    func zipWithNext() -> AnySequence<(Element, Element?)> {
+        AnySequence {
+            var it = makeIterator()
+            var current = it.next()
+
+            return AnyIterator<(Element, Element?)> {
+                guard let value = current else { return nil }
+                let next = it.next()
+                current = next
+                return (value, next)
+            }
+        }
     }
 }

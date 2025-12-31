@@ -223,9 +223,12 @@ private func createSampleBMFont(face: String = "Test Font", size: UInt16 = 32) -
         greenChnl: nil,
         blueChnl: nil
     )
-    
+
+    let char65 = Unicode.Scalar(0x0065)! // 'A'
+    let char66 = Unicode.Scalar(0x0066)! // 'B'
+
     let char = BMFont.Char(
-        id: 65, // 'A'
+        id: char65,
         x: 0,
         y: 0,
         width: 32,
@@ -239,17 +242,17 @@ private func createSampleBMFont(face: String = "Test Font", size: UInt16 = 32) -
     )
     
     let kerning = BMFont.Kerning(
-        first: 65,
-        second: 86,
+        first: char65,
+        second: char66,
         amount: -2
     )
     
     return BMFont(
         info: info,
         common: common,
-        pages: ["test.png"],
-        chars: [char],
-        kernings: [kerning]
+        pagePaths: ["test.png"],
+        chars: [char65: char],
+        kernings: [BMFont.KerningPair(first: char65, second: char66): kerning]
     )
 }
 
