@@ -30,6 +30,9 @@ public final class Director {
     /// The currently presented scene.
     public private(set) var scene: Scene?
 
+    internal var orgName: String = ""
+    internal var appName: String = ""
+
     /// The queue of nodes to render.
     private let renderQueue = RenderQueue()
 
@@ -58,12 +61,16 @@ public final class Director {
 public extension Director {
     /// Function to call on the Director at SDL_AppInit.
     func initialize(
+        orgName: String,
         appName: String,
         appVersion: String,
         appIdentifier: String,
         windowWidth: Int32 = 0,
         windowHeight: Int32 = 0
     ) throws {
+        self.orgName = orgName
+        self.appName = appName
+
         try! sdlCall(SDL_SetAppMetadata(appName, appVersion, appIdentifier))
         try! sdlCall(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO))
         try! sdlCall(TTF_Init())

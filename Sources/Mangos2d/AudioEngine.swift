@@ -16,11 +16,17 @@ public class AudioEngine {
         return _backgroundMusicTrack!
     }
 
+    private var effectAudio: [String: OpaquePointer] = [:]
+
     private init() {
         mixer = try! sdlCall(MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nil))
     }
 
     isolated deinit {
+        for (_, audio) in effectAudio {
+            MIX_DestroyAudio(audio)
+        }
+
         if let _backgroundMusicTrack {
             MIX_DestroyTrack(_backgroundMusicTrack)
         }
@@ -38,5 +44,25 @@ public class AudioEngine {
         try! sdlCall(SDL_SetNumberProperty(properties, MIX_PROP_PLAY_LOOPS_NUMBER, looping ? -1 : 0))
         try! sdlCall(MIX_PlayTrack(backgroundMusicTrack, properties))
         SDL_DestroyProperties(properties)
+    }
+
+    public func playEffect(at path: String) {
+        let audio = loadEffect(at: path)
+        try! sdlCall(MIX_PlayAudio(mixer, audio))
+    }
+
+    public func preloadEffect(at path: String) {
+        loadEffect(at: path)
+    }
+
+    @discardableResult
+    private func loadEffect(at path: String) -> OpaquePointer {
+        if let audio = effectAudio[path] {
+            return audio
+        }
+
+        let audio = try! sdlCall(MIX_LoadAudio(mixer, path, false))
+        effectAudio[path] = audio
+        return audio
     }
 }
