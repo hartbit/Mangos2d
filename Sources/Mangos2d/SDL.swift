@@ -6,6 +6,7 @@ import Mockable
 
 @Mockable
 internal protocol SDL {
+    func getPathInfo(at path: String) -> SDL_PathInfo?
     func loadFile(at path: String) -> Data
     func loadImage(at path: String) -> UnsafeMutablePointer<SDL_Surface>
     func destroySurface(_ surface: UnsafeMutablePointer<SDL_Surface>)
@@ -25,9 +26,19 @@ internal protocol SDL {
     func getFontStringSize(_ font: OpaquePointer, text: String, wrapWidth: Int?) -> Size
     func renderFont(_ font: OpaquePointer, text: String, color: Color, wrapWidth: Int?) -> UnsafeMutablePointer<SDL_Surface>
     func closeFont(_ font: OpaquePointer)
+
+    // Filesystem
+    func getPrefPath(org: String, app: String) -> String
+    func saveFile(data: Data, at path: String) throws
 }
 
 internal class RealSDL: SDL {
+    func getPathInfo(at path: String) -> SDL_PathInfo? {
+        var pathInfo = SDL_PathInfo()
+        let success = SDL_GetPathInfo(path, &pathInfo)
+        return success ? pathInfo : nil
+    }
+
     func loadFile(at path: String) -> Data {
         var dataSize: size_t = 0
         let dataPtr = try! sdlCall(SDL_LoadFile(path, &dataSize))
@@ -109,6 +120,21 @@ internal class RealSDL: SDL {
 
     func closeFont(_ font: OpaquePointer) {
         TTF_CloseFont(font)
+    }
+
+    func getPrefPath(org: String, app: String) -> String {
+        let cPath = try! sdlCall(SDL_GetPrefPath(org, app))
+        defer { SDL_free(cPath) }
+        return String(cString: cPath)
+    }
+
+    func saveFile(data: Data, at path: String) throws {
+        try data.withUnsafeBytes { bytes in
+            guard let baseAddress = bytes.baseAddress else {
+                throw SDLError(message: "Data buffer is empty")
+            }
+            try sdlCall(SDL_SaveFile(path, baseAddress, bytes.count))
+        }
     }
 }
 
