@@ -18,6 +18,12 @@ public class AudioEngine {
 
     private var effectAudio: [String: OpaquePointer] = [:]
 
+    /// The volume of background music. 0 = silent, 1 = normal.
+    public var backgroundMusicVolume: Float {
+        get { MIX_GetTrackGain(backgroundMusicTrack) }
+        set { try! sdlCall(MIX_SetTrackGain(backgroundMusicTrack, newValue)) }
+    }
+
     private init() {
         mixer = try! sdlCall(MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nil))
     }
@@ -34,7 +40,12 @@ public class AudioEngine {
         MIX_DestroyMixer(mixer)
     }
 
-    public func playBackgroundMusic(at path: String, looping: Bool) {
+    /// Plays background music, optionally with fade-in.
+    /// - Parameters:
+    ///   - path: The file path to the music file.
+    ///   - looping: Whether the music should loop indefinitely.
+    ///   - fadeInDuration: Duration in seconds for the fade-in effect. Use 0 for instant start.
+    public func playBackgroundMusic(at path: String, looping: Bool, fadeInDuration: Double = 0) {
         let audio = try! sdlCall(MIX_LoadAudio(mixer, path, false))
         try! sdlCall(MIX_StopTrack(backgroundMusicTrack, 0))
         try! sdlCall(MIX_SetTrackAudio(backgroundMusicTrack, audio))
@@ -42,8 +53,23 @@ public class AudioEngine {
 
         let properties = try! sdlCall(SDL_CreateProperties())
         try! sdlCall(SDL_SetNumberProperty(properties, MIX_PROP_PLAY_LOOPS_NUMBER, looping ? -1 : 0))
+
+        if fadeInDuration > 0 {
+            let fadeInMs = Int64(fadeInDuration * 1000)
+            try! sdlCall(SDL_SetNumberProperty(properties, MIX_PROP_PLAY_FADE_IN_MILLISECONDS_NUMBER, fadeInMs))
+        }
+
         try! sdlCall(MIX_PlayTrack(backgroundMusicTrack, properties))
         SDL_DestroyProperties(properties)
+    }
+
+    /// Stops the currently playing background music.
+    /// - Parameter fadeOutDuration: Duration in seconds for the fade-out effect. Use 0 for instant stop.
+    public func stopBackgroundMusic(fadeOutDuration: Double = 0) {
+        guard let track = _backgroundMusicTrack else { return }
+
+        let fadeOutFrames = fadeOutDuration > 0 ? MIX_TrackMSToFrames(track, Int64(fadeOutDuration * 1000)) : 0
+        try! sdlCall(MIX_StopTrack(track, fadeOutFrames))
     }
 
     public func playEffect(at path: String) {
