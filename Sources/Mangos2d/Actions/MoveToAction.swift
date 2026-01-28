@@ -20,7 +20,7 @@ private struct MoveToAction: TypedAction {
 
     func update(node: Node, context: inout MoveToActionContext, deltaTime: TimeInterval) {
         context.elapsedTime += deltaTime
-        let t = min(context.elapsedTime / duration, 1.0)
+        let t = duration > 0 ? min(context.elapsedTime / duration, 1.0) : 1.0
 
         node.position = Point(
             x: context.startPosition.x + (targetPosition.x - context.startPosition.x) * t,
