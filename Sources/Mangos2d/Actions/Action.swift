@@ -1,6 +1,7 @@
 import Foundation
 
 /// An object that is run by a node to change its structure or content.
+@MainActor
 public final class Action {
     /// The duration required to complete an action, in seconds.
     public let duration: TimeInterval
@@ -31,6 +32,7 @@ public final class Action {
 
 internal protocol ActionContext {}
 
+@MainActor
 internal protocol TypedAction {
     associatedtype ContextType: ActionContext
 

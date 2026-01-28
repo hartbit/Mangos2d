@@ -17,7 +17,9 @@ struct SequenceActionTests {
     
     @Test func failsPreconditionWithEmptyActionArray() async throws {
         await #expect(processExitsWith: .failure) {
-            _ = Action.sequence([])
+            await MainActor.run {
+                _ = Action.sequence([])
+            }
         }
     }
     
