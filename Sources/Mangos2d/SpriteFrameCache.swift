@@ -98,9 +98,15 @@ public extension SpriteFrameCache {
         let texturePath = FilePath(path).removingLastComponent().appending(definition.meta.image).string
 
         for (name, sprite) in definition.frames {
+            // TexturePacker stores frame dimensions in original (unrotated) space.
+            // For rotated sprites, swap width/height to get actual atlas coordinates.
+            let frame = sprite.rotated
+                ? Rect(x: sprite.frame.x, y: sprite.frame.y, width: sprite.frame.height, height: sprite.frame.width)
+                : sprite.frame
+
             let spriteFrame = SpriteFrame(
                 texturePath: texturePath,
-                frame: sprite.frame,
+                frame: frame,
                 rotated: sprite.rotated,
                 offset: Point(x: sprite.spriteSourceSize.x, y: sprite.spriteSourceSize.y),
                 originalSize: sprite.sourceSize
