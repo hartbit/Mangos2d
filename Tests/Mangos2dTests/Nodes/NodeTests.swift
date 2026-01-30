@@ -2187,15 +2187,63 @@ struct NodeTests {
         @Test func updateWithZeroDuration() async throws {
             let node = Node()
             var executed = false
-            
+
             let testAction = TestAction(onUpdate: { _ in executed = true })
             let action = Action(testAction, duration: 0.0)
-            
+
             node.run(action, withKey: "test")
             node.update(deltaTime: 0.1)
-            
+
             #expect(executed)
             #expect(!node.hasActions()) // Should be removed immediately
+        }
+
+        @Test func updateUpdatesChildActions() async throws {
+            let parent = Node()
+            let child = Node()
+            parent.addChild(child)
+
+            var childActionExecuted = false
+            let action = Action.run { childActionExecuted = true }
+            child.run(action, withKey: "test")
+
+            parent.update(deltaTime: 0.1)
+
+            #expect(childActionExecuted)
+            #expect(!child.hasActions())
+        }
+
+        @Test func updateUpdatesNestedChildActions() async throws {
+            let grandparent = Node()
+            let parent = Node()
+            let child = Node()
+            grandparent.addChild(parent)
+            parent.addChild(child)
+
+            var childActionExecuted = false
+            let action = Action.run { childActionExecuted = true }
+            child.run(action, withKey: "test")
+
+            grandparent.update(deltaTime: 0.1)
+
+            #expect(childActionExecuted)
+            #expect(!child.hasActions())
+        }
+
+        @Test func updateRespectsChildPausedState() async throws {
+            let parent = Node()
+            let child = Node()
+            parent.addChild(child)
+
+            var childActionExecuted = false
+            let action = Action.run { childActionExecuted = true }
+            child.run(action, withKey: "test")
+            child.isPaused = true
+
+            parent.update(deltaTime: 0.1)
+
+            #expect(!childActionExecuted)
+            #expect(child.hasActions())
         }
     }
 

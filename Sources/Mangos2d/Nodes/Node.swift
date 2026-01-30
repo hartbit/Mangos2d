@@ -127,6 +127,10 @@ open class Node {
                 runningActions[key] = actionInfo
             }
         }
+
+        for child in children {
+            child.update(deltaTime: deltaTime)
+        }
     }
 
     /// Callback when the node enters the presented scene.
