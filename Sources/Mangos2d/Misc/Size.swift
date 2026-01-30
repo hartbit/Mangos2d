@@ -28,15 +28,17 @@ public struct Size: Equatable, Sendable {
 }
 
 extension Size: Decodable {
-    private enum CodingKeys: CodingKey {
-        case width, height
+    private enum CodingKeys: String, CodingKey {
+        case width, height, w, h
     }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            width: try values.decode(Double.self, forKey: .width),
-            height: try values.decode(Double.self, forKey: .height)
+            width: try values.decodeIfPresent(Double.self, forKey: .width)
+                ?? values.decode(Double.self, forKey: .w),
+            height: try values.decodeIfPresent(Double.self, forKey: .height)
+                ?? values.decode(Double.self, forKey: .h)
         )
     }
 }

@@ -95,28 +95,27 @@ func createMockSpriteSheetData(
     rotated: Bool = false,
     trimOffset: (x: Int, y: Int) = (0, 0)
 ) -> Data {
-    var sprites: [String: Any] = [:]
+    var frames: [String: Any] = [:]
     let actualOriginalSize = originalSize ?? frameSize
-    
+
     for frameName in frameNames {
-        sprites[frameName] = [
-            "frame": ["x": 0, "y": 0, "width": frameSize.width, "height": frameSize.height],
+        frames[frameName] = [
+            "frame": ["x": 0, "y": 0, "w": frameSize.width, "h": frameSize.height],
             "rotated": rotated,
-            "offset": ["x": trimOffset.x, "y": trimOffset.y],
-            "originalSize": ["width": actualOriginalSize.width, "height": actualOriginalSize.height]
+            "trimmed": trimOffset.x != 0 || trimOffset.y != 0,
+            "spriteSourceSize": ["x": trimOffset.x, "y": trimOffset.y, "w": frameSize.width, "h": frameSize.height],
+            "sourceSize": ["w": actualOriginalSize.width, "h": actualOriginalSize.height]
         ]
     }
-    
+
     let spriteSheetDefinition: [String: Any] = [
-        "version": 1,
-        "metadata": [
+        "frames": frames,
+        "meta": [
             "image": imageName,
-            "scale": "1",
-            "hash": "test"
-        ],
-        "sprites": sprites
+            "scale": "1"
+        ]
     ]
-    
+
     return try! JSONSerialization.data(withJSONObject: spriteSheetDefinition, options: [])
 }
 

@@ -94,22 +94,21 @@ public extension SpriteFrameCache {
         } catch {
             preconditionFailure("Failed to parse sprite sheet at \(path): \(error)")
         }
-        precondition(definition.version == 1, "invalid format version")
 
-        let texturePath = FilePath(path).removingLastComponent().appending(definition.metadata.image).string
+        let texturePath = FilePath(path).removingLastComponent().appending(definition.meta.image).string
 
-        for (name, sprite) in definition.sprites {
+        for (name, sprite) in definition.frames {
             let spriteFrame = SpriteFrame(
                 texturePath: texturePath,
                 frame: sprite.frame,
                 rotated: sprite.rotated,
-                offset: sprite.offset,
-                originalSize: sprite.originalSize
+                offset: Point(x: sprite.spriteSourceSize.x, y: sprite.spriteSourceSize.y),
+                originalSize: sprite.sourceSize
             )
             spriteFrames[name] = SpriteFrameEntry(spriteFrame: spriteFrame, spriteSheetPath: path)
         }
 
-        loadedSpriteSheets[path] = Array(definition.sprites.keys)
+        loadedSpriteSheets[path] = Array(definition.frames.keys)
     }
 
     /// Removes all sprite frames that were previously added from the specified sprite sheet.
@@ -138,19 +137,17 @@ private struct SpriteSheet: Decodable {
     struct Metadata: Decodable {
         let image: String
         let scale: String
-        let hash: String
     }
 
     struct Sprite: Decodable {
         let frame: Rect
         let rotated: Bool
-        let offset: Point
-        let originalSize: Size
+        let spriteSourceSize: Point
+        let sourceSize: Size
     }
 
-    let version: Int
-    let metadata: Metadata
-    let sprites: [String: Sprite]
+    let meta: Metadata
+    let frames: [String: Sprite]
 }
 
 private struct SpriteFrameEntry {

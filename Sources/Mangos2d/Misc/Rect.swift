@@ -85,8 +85,8 @@ internal extension Rect {
 }
 
 extension Rect: Decodable {
-    private enum CodingKeys: CodingKey {
-        case x, y, width, height
+    private enum CodingKeys: String, CodingKey {
+        case x, y, width, height, w, h
     }
 
     public init(from decoder: any Decoder) throws {
@@ -94,8 +94,10 @@ extension Rect: Decodable {
         self.init(
             x: try values.decode(Double.self, forKey: .x),
             y: try values.decode(Double.self, forKey: .y),
-            width: try values.decode(Double.self, forKey: .width),
-            height: try values.decode(Double.self, forKey: .height)
+            width: try values.decodeIfPresent(Double.self, forKey: .width)
+                ?? values.decode(Double.self, forKey: .w),
+            height: try values.decodeIfPresent(Double.self, forKey: .height)
+                ?? values.decode(Double.self, forKey: .h)
         )
     }
 }
