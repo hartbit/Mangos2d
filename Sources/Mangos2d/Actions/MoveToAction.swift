@@ -33,4 +33,8 @@ extension Action {
     public static func moveTo(_ position: Point, duration: TimeInterval) -> Action {
         return Action(MoveToAction(targetPosition: position, duration: duration), duration: duration)
     }
+
+    public static func moveTo(x: Double, y: Double, duration: TimeInterval) -> Action {
+        return Action(MoveToAction(targetPosition: Point(x: x, y: y), duration: duration), duration: duration)
+    }
 }
