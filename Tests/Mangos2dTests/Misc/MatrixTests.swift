@@ -347,4 +347,144 @@ struct MatrixTests {
             #expect(Matrix.identity == Matrix.identity)
         }
     }
+
+    struct InverseTests {
+        @Test
+        func identityInverseIsIdentity() {
+            let inverse = Matrix.identity.inverse
+
+            #expect(inverse.m00.isApproximatelyEqual(to: 1))
+            #expect(inverse.m01.isApproximatelyEqual(to: 0))
+            #expect(inverse.m02.isApproximatelyEqual(to: 0))
+            #expect(inverse.m10.isApproximatelyEqual(to: 0))
+            #expect(inverse.m11.isApproximatelyEqual(to: 1))
+            #expect(inverse.m12.isApproximatelyEqual(to: 0))
+            #expect(inverse.m20.isApproximatelyEqual(to: 0))
+            #expect(inverse.m21.isApproximatelyEqual(to: 0))
+            #expect(inverse.m22.isApproximatelyEqual(to: 1))
+        }
+
+        @Test
+        func inverseOfTranslation() {
+            let matrix = Matrix(
+                translation: Point(x: 10.0, y: 20.0),
+                rotation: 0.0,
+                scale: Scale.identity
+            )
+
+            let inverse = matrix.inverse
+
+            // Inverse should translate by (-10, -20)
+            #expect(inverse.m00.isApproximatelyEqual(to: 1))
+            #expect(inverse.m01.isApproximatelyEqual(to: 0))
+            #expect(inverse.m10.isApproximatelyEqual(to: 0))
+            #expect(inverse.m11.isApproximatelyEqual(to: 1))
+            #expect(inverse.m20.isApproximatelyEqual(to: -10))
+            #expect(inverse.m21.isApproximatelyEqual(to: -20))
+        }
+
+        @Test
+        func inverseOfScale() {
+            let matrix = Matrix(
+                translation: Point.zero,
+                rotation: 0.0,
+                scale: Scale(x: 2.0, y: 4.0)
+            )
+
+            let inverse = matrix.inverse
+
+            // Inverse should scale by (0.5, 0.25)
+            #expect(inverse.m00.isApproximatelyEqual(to: 0.5))
+            #expect(inverse.m11.isApproximatelyEqual(to: 0.25))
+        }
+
+        @Test
+        func inverseOfRotation90Degrees() {
+            let matrix = Matrix(
+                translation: Point.zero,
+                rotation: .pi / 2,
+                scale: Scale.identity
+            )
+
+            let inverse = matrix.inverse
+
+            // Inverse of 90° rotation is -90° rotation
+            #expect(inverse.m00.isApproximatelyEqual(to: 0, absoluteTolerance: 1e-15))
+            #expect(inverse.m01.isApproximatelyEqual(to: 1))
+            #expect(inverse.m10.isApproximatelyEqual(to: -1))
+            #expect(inverse.m11.isApproximatelyEqual(to: 0, absoluteTolerance: 1e-15))
+        }
+
+        @Test
+        func matrixTimesInverseIsIdentity() {
+            let matrix = Matrix(
+                translation: Point(x: 15.0, y: 25.0),
+                rotation: .pi / 3,
+                scale: Scale(x: 2.0, y: 1.5)
+            )
+
+            let result = matrix * matrix.inverse
+
+            #expect(result.m00.isApproximatelyEqual(to: 1))
+            #expect(result.m01.isApproximatelyEqual(to: 0, absoluteTolerance: 1e-14))
+            #expect(result.m02.isApproximatelyEqual(to: 0))
+            #expect(result.m10.isApproximatelyEqual(to: 0, absoluteTolerance: 1e-14))
+            #expect(result.m11.isApproximatelyEqual(to: 1))
+            #expect(result.m12.isApproximatelyEqual(to: 0))
+            #expect(result.m20.isApproximatelyEqual(to: 0, absoluteTolerance: 1e-13))
+            #expect(result.m21.isApproximatelyEqual(to: 0, absoluteTolerance: 1e-13))
+            #expect(result.m22.isApproximatelyEqual(to: 1))
+        }
+
+        @Test
+        func inverseTimesMatrixIsIdentity() {
+            let matrix = Matrix(
+                translation: Point(x: 5.0, y: -10.0),
+                rotation: .pi / 6,
+                scale: Scale(x: 3.0, y: 2.0)
+            )
+
+            let result = matrix.inverse * matrix
+
+            #expect(result.m00.isApproximatelyEqual(to: 1))
+            #expect(result.m01.isApproximatelyEqual(to: 0, absoluteTolerance: 1e-14))
+            #expect(result.m02.isApproximatelyEqual(to: 0))
+            #expect(result.m10.isApproximatelyEqual(to: 0, absoluteTolerance: 1e-14))
+            #expect(result.m11.isApproximatelyEqual(to: 1))
+            #expect(result.m12.isApproximatelyEqual(to: 0))
+            #expect(result.m20.isApproximatelyEqual(to: 0, absoluteTolerance: 1e-13))
+            #expect(result.m21.isApproximatelyEqual(to: 0, absoluteTolerance: 1e-13))
+            #expect(result.m22.isApproximatelyEqual(to: 1))
+        }
+
+        @Test
+        func inverseUndoesPointTransformation() {
+            let matrix = Matrix(
+                translation: Point(x: 100.0, y: 200.0),
+                rotation: .pi / 4,
+                scale: Scale(x: 2.0, y: 3.0)
+            )
+
+            let originalPoint = Point(x: 5.0, y: 10.0)
+            let transformed = matrix * originalPoint
+            let restored = matrix.inverse * transformed
+
+            #expect(restored.x.isApproximatelyEqual(to: originalPoint.x, absoluteTolerance: 1e-13))
+            #expect(restored.y.isApproximatelyEqual(to: originalPoint.y, absoluteTolerance: 1e-13))
+        }
+
+        @Test
+        func singularMatrixReturnsIdentity() {
+            // Create a singular matrix (determinant = 0)
+            let singular = Matrix(
+                m00: 1, m01: 2, m02: 0,
+                m10: 2, m11: 4, m12: 0,  // Row is multiple of first row -> det = 0
+                m20: 0, m21: 0, m22: 1
+            )
+
+            let inverse = singular.inverse
+
+            #expect(inverse == Matrix.identity)
+        }
+    }
 }

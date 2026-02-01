@@ -96,4 +96,33 @@ public struct Matrix: Equatable, Sendable {
             bottomLeft: lhs * rhs.bottomLeft
         )
     }
+
+    /// Returns the inverse of this matrix.
+    /// - Note: For affine transformation matrices, this computes the inverse transformation.
+    @inline(__always)
+    public var inverse: Matrix {
+        // For a 3x3 affine matrix where the last row is [0, 0, 1]:
+        // ⎡a b tx⎤
+        // ⎢c d ty⎥
+        // ⎣0 0  1⎦
+        // The inverse is:
+        // ⎡ d/det -b/det (-d*tx + b*ty)/det⎤
+        // ⎢-c/det  a/det ( c*tx - a*ty)/det⎥
+        // ⎣     0      0                  1⎦
+        let det = m00 * m11 - m01 * m10
+        guard det != 0 else { return .identity }
+
+        let invDet = 1.0 / det
+        return Matrix(
+            m00: m11 * invDet,
+            m01: -m01 * invDet,
+            m02: 0,
+            m10: -m10 * invDet,
+            m11: m00 * invDet,
+            m12: 0,
+            m20: (m10 * m21 - m11 * m20) * invDet,
+            m21: (m01 * m20 - m00 * m21) * invDet,
+            m22: 1
+        )
+    }
 }
