@@ -71,6 +71,39 @@ public extension Rect {
     var bottomRight: Point {
         return Point(x: origin.x + size.width, y: origin.y + size.height)
     }
+
+    /// Returns whether the rectangle contains a specified point.
+    /// - Parameter point: The point to test.
+    func contains(_ point: Point) -> Bool {
+        return point.x >= origin.x
+            && point.x <= origin.x + size.width
+            && point.y >= origin.y
+            && point.y <= origin.y + size.height
+    }
+
+
+    /// Returns the smallest rectangle that contains both this rectangle and the specified rectangle.
+    /// - Parameter other: The other rectangle to union with.
+    /// - Returns: The union of both rectangles.
+    func union(_ other: Rect) -> Rect {
+        // Handle empty rectangles (zero size)
+        if size.width == 0 && size.height == 0 {
+            return other
+        }
+        if other.size.width == 0 && other.size.height == 0 {
+            return self
+        }
+
+        let minX = min(origin.x, other.origin.x)
+        let minY = min(origin.y, other.origin.y)
+        let maxX = max(origin.x + size.width, other.origin.x + other.size.width)
+        let maxY = max(origin.y + size.height, other.origin.y + other.size.height)
+
+        return Rect(
+            origin: Point(x: minX, y: minY),
+            size: Size(width: maxX - minX, height: maxY - minY)
+        )
+    }
 }
 
 internal extension Rect {
