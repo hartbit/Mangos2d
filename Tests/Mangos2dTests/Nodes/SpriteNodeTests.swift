@@ -536,5 +536,180 @@ struct SpriteNodeTests {
             #expect(capturedVertices?[3].position.isApproximatelyEqual(to: SDL_FPoint(x: 318, y: 418)) ?? false)
         }
     }
+
+    @MainActor
+    struct FrameTests {
+        init() {
+            given(mockSDL).destroySurface(.any).willReturn()
+        }
+
+        @Test
+        func frameWithCenteredAnchorPoint() {
+            let texture = createMockTexture(width: 100, height: 50)
+            let sprite = SpriteNode(texture: texture)
+            sprite.position = Point(x: 200, y: 100)
+            sprite.anchorPoint = Point(x: 0.5, y: 0.5)
+
+            let frame = sprite.frame
+
+            // Centered anchor: origin = position - size/2
+            #expect(frame.x.isApproximatelyEqual(to: 150))
+            #expect(frame.y.isApproximatelyEqual(to: 75))
+            #expect(frame.width.isApproximatelyEqual(to: 100))
+            #expect(frame.height.isApproximatelyEqual(to: 50))
+        }
+
+        @Test
+        func frameWithBottomLeftAnchorPoint() {
+            let texture = createMockTexture(width: 100, height: 50)
+            let sprite = SpriteNode(texture: texture)
+            sprite.position = Point(x: 200, y: 100)
+            sprite.anchorPoint = Point(x: 0, y: 0)
+
+            let frame = sprite.frame
+
+            // Bottom-left anchor: origin = position
+            #expect(frame.x.isApproximatelyEqual(to: 200))
+            #expect(frame.y.isApproximatelyEqual(to: 100))
+            #expect(frame.width.isApproximatelyEqual(to: 100))
+            #expect(frame.height.isApproximatelyEqual(to: 50))
+        }
+
+        @Test
+        func frameWithTopRightAnchorPoint() {
+            let texture = createMockTexture(width: 100, height: 50)
+            let sprite = SpriteNode(texture: texture)
+            sprite.position = Point(x: 200, y: 100)
+            sprite.anchorPoint = Point(x: 1, y: 1)
+
+            let frame = sprite.frame
+
+            // Top-right anchor: origin = position - size
+            #expect(frame.x.isApproximatelyEqual(to: 100))
+            #expect(frame.y.isApproximatelyEqual(to: 50))
+            #expect(frame.width.isApproximatelyEqual(to: 100))
+            #expect(frame.height.isApproximatelyEqual(to: 50))
+        }
+
+        @Test
+        func frameAtOrigin() {
+            let texture = createMockTexture(width: 60, height: 40)
+            let sprite = SpriteNode(texture: texture)
+            sprite.position = Point(x: 0, y: 0)
+            sprite.anchorPoint = Point(x: 0.5, y: 0.5)
+
+            let frame = sprite.frame
+
+            #expect(frame.x.isApproximatelyEqual(to: -30))
+            #expect(frame.y.isApproximatelyEqual(to: -20))
+            #expect(frame.width.isApproximatelyEqual(to: 60))
+            #expect(frame.height.isApproximatelyEqual(to: 40))
+        }
+
+        @Test
+        func frameSizeMatchesSpriteSize() {
+            let texture = createMockTexture(width: 123, height: 456)
+            let sprite = SpriteNode(texture: texture)
+
+            let frame = sprite.frame
+
+            #expect(frame.width.isApproximatelyEqual(to: 123))
+            #expect(frame.height.isApproximatelyEqual(to: 456))
+        }
+
+        @Test
+        func frameAccountsForScale() {
+            let texture = createMockTexture(width: 100, height: 50)
+            let sprite = SpriteNode(texture: texture)
+            sprite.position = Point(x: 200, y: 100)
+            sprite.anchorPoint = Point(x: 0.5, y: 0.5)
+            sprite.setScale(2.0)
+
+            let frame = sprite.frame
+
+            // Scaled by 2x: size = (200, 100)
+            // Centered anchor: origin = position - scaledSize/2 = (200, 100) - (100, 50) = (100, 50)
+            #expect(frame.x.isApproximatelyEqual(to: 100))
+            #expect(frame.y.isApproximatelyEqual(to: 50))
+            #expect(frame.width.isApproximatelyEqual(to: 200))
+            #expect(frame.height.isApproximatelyEqual(to: 100))
+        }
+
+        @Test
+        func frameAccountsForNonUniformScale() {
+            let texture = createMockTexture(width: 100, height: 100)
+            let sprite = SpriteNode(texture: texture)
+            sprite.position = Point(x: 0, y: 0)
+            sprite.anchorPoint = Point(x: 0.5, y: 0.5)
+            sprite.scale = Scale(x: 2.0, y: 0.5)
+
+            let frame = sprite.frame
+
+            // Scaled: size = (200, 50)
+            // Centered anchor: origin = (0, 0) - (100, 25) = (-100, -25)
+            #expect(frame.x.isApproximatelyEqual(to: -100))
+            #expect(frame.y.isApproximatelyEqual(to: -25))
+            #expect(frame.width.isApproximatelyEqual(to: 200))
+            #expect(frame.height.isApproximatelyEqual(to: 50))
+        }
+
+        @Test
+        func frameAccountsFor90DegreeRotation() {
+            let texture = createMockTexture(width: 100, height: 50)
+            let sprite = SpriteNode(texture: texture)
+            sprite.position = Point(x: 0, y: 0)
+            sprite.anchorPoint = Point(x: 0.5, y: 0.5)
+            sprite.zRotation = .pi / 2  // 90 degrees
+
+            let frame = sprite.frame
+
+            // After 90° rotation, bounding box swaps width and height
+            // Original size (100, 50) rotated 90° gives bounding box (50, 100)
+            #expect(frame.width.isApproximatelyEqual(to: 50))
+            #expect(frame.height.isApproximatelyEqual(to: 100))
+            // Centered at origin
+            #expect(frame.x.isApproximatelyEqual(to: -25))
+            #expect(frame.y.isApproximatelyEqual(to: -50))
+        }
+
+        @Test
+        func frameAccountsFor45DegreeRotation() {
+            let texture = createMockTexture(width: 100, height: 100)
+            let sprite = SpriteNode(texture: texture)
+            sprite.position = Point(x: 0, y: 0)
+            sprite.anchorPoint = Point(x: 0.5, y: 0.5)
+            sprite.zRotation = .pi / 4  // 45 degrees
+
+            let frame = sprite.frame
+
+            // A 100x100 square rotated 45° has bounding box of ~141.4 x 141.4
+            let diagonal = 100 * sqrt(2.0)
+            #expect(frame.width.isApproximatelyEqual(to: diagonal, absoluteTolerance: 1e-10))
+            #expect(frame.height.isApproximatelyEqual(to: diagonal, absoluteTolerance: 1e-10))
+            // Centered at origin
+            #expect(frame.x.isApproximatelyEqual(to: -diagonal / 2, absoluteTolerance: 1e-10))
+            #expect(frame.y.isApproximatelyEqual(to: -diagonal / 2, absoluteTolerance: 1e-10))
+        }
+
+        @Test
+        func frameAccountsForScaleAndRotationCombined() {
+            let texture = createMockTexture(width: 100, height: 50)
+            let sprite = SpriteNode(texture: texture)
+            sprite.position = Point(x: 100, y: 100)
+            sprite.anchorPoint = Point(x: 0.5, y: 0.5)
+            sprite.setScale(2.0)
+            sprite.zRotation = .pi / 2  // 90 degrees
+
+            let frame = sprite.frame
+
+            // Original size (100, 50), scaled 2x = (200, 100)
+            // Rotated 90°: bounding box = (100, 200)
+            #expect(frame.width.isApproximatelyEqual(to: 100))
+            #expect(frame.height.isApproximatelyEqual(to: 200))
+            // Position (100, 100) with centered anchor
+            #expect(frame.x.isApproximatelyEqual(to: 50))
+            #expect(frame.y.isApproximatelyEqual(to: 0))
+        }
+    }
 }
 

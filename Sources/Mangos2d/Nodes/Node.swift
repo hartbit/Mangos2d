@@ -33,7 +33,7 @@ open class Node {
     /// The position of the node in its parent’s coordinate system.
     public var position: Point = .zero {
         didSet {
-            setWorldTransformDirty()
+            setLocalTransformDirty()
         }
     }
 
@@ -50,7 +50,7 @@ open class Node {
     /// the node’s frame property, hit testing, rendering, and other similar characteristics.
     public var zRotation: Double = 0 {
         didSet {
-            setWorldTransformDirty()
+            setLocalTransformDirty()
         }
     }
 
@@ -60,7 +60,7 @@ open class Node {
     /// The default value is (1.0, 1.0).
     public var scale: Scale = .identity {
         didSet {
-            setWorldTransformDirty()
+            setLocalTransformDirty()
         }
     }
 
@@ -84,6 +84,12 @@ open class Node {
 
     /// The actions currently running on the node.
     private var runningActions: [String: (action: Action, context: ActionContext, elapsedTime: TimeInterval)] = [:]
+
+    /// The cached local transform matrix of this node.
+    private var localTransformCache: Matrix = .identity
+
+    /// Whether the cached local transform matrix of this node is dirty.
+    private var isLocalTransformDirty: Bool = true
 
     /// The cached world transform matrix of this node.
     private var worldTransformCache: Matrix = .identity
@@ -144,6 +150,11 @@ open class Node {
 
     /// Callback when the node exits the presented scene.
     open func onExit() {}
+
+    internal func setLocalTransformDirty() {
+        isLocalTransformDirty = true
+        setWorldTransformDirty()
+    }
 
     internal func setWorldTransformDirty() {
         isWorldTransformDirty = true
@@ -588,6 +599,120 @@ extension Node {
     }
 }
 
+//MARK: - Content Size
+
+extension Node {
+    /// A rectangle in the parent's coordinate system that contains the node's content, ignoring the node's children.
+    /// - Note: For nodes conforming to `RenderableNode`, the frame is computed from the size and anchor point.
+    ///   For other nodes, returns a zero-size rectangle at the node's position.
+    public var frame: Rect {
+        if let renderable = self as? RenderableNode {
+            // Create the content rect in the node's local space (anchor point at origin)
+            let contentRect = Rect(
+                x: -renderable.anchorPoint.x * renderable.size.width,
+                y: -renderable.anchorPoint.y * renderable.size.height,
+                width: renderable.size.width,
+                height: renderable.size.height
+            )
+            // Transform the renderable frame into the parent's coordinate system.
+            let transformedQuad = localTransform * contentRect
+            return transformedQuad.boundingRect
+        } else {
+            return Rect(origin: position, size: .zero)
+        }
+    }
+
+    /// Returns a rectangle in the parent's coordinate system that contains the position and size of itself and all child nodes.
+    /// - Note: The frame takes into the account the cumulative effect of the scale and zRotation properties of each node in the subtree.
+    public func calculateAccumulatedFrame() -> Rect {
+        var accumulated = frame
+
+        for child in children {
+            let childAccumulated = child.calculateAccumulatedFrame()
+            // Transform child's accumulated frame to parent's coordinate system.
+            let transformedQuad = localTransform * childAccumulated
+            accumulated = accumulated.union(transformedQuad.boundingRect)
+        }
+
+        return accumulated
+    }
+}
+
+//MARK: - Hit Testing
+
+extension Node {
+    /// Returns a boolean value that indicates whether a point lies inside the parent's coordinate system.
+    /// - Parameters:
+    ///     - point: The point to test.
+    func contains(_ point: Point) -> Bool {
+        return calculateAccumulatedFrame().contains(point)
+    }
+
+    /// Returns the deepest visible descendant that intersects a point.
+    /// - Parameter point: A point in the node's coordinate system.
+    /// - Returns: The deepest descendant that contains the point, or self if no child nodes contain it but this node does,
+    ///   or self if no nodes contain the point.
+    public func node(at point: Point) -> Node {
+        for child in childrenContaining(point) {
+            return child.node(at: convert(point, to: child))
+        }
+        return self
+    }
+
+    /// Returns an array of all visible descendants that contain a point.
+    /// - Parameter point: A point in the node's coordinate system.
+    /// - Returns: An array of nodes that contain the point, ordered from deepest to shallowest.
+    public func nodes(at point: Point) -> [Node] {
+        var result: [Node] = []
+        collectNodes(at: point, into: &result)
+        return result
+    }
+
+    private func collectNodes(at point: Point, into result: inout [Node]) {
+        // Check children first (deeper nodes come first in result)
+        for child in childrenContaining(point) {
+            child.collectNodes(at: convert(point, to: child), into: &result)
+        }
+
+        // Check if this node's own frame contains the point
+        if frame.contains(point) {
+            result.append(self)
+        }
+    }
+
+    /// Returns children whose accumulated frame contains the given point, in reverse order (front to back).
+    private func childrenContaining(_ point: Point) -> [Node] {
+        return children.reversed().filter { child in
+            guard !child.isHidden && child.alpha > 0 else { return false }
+            return child.calculateAccumulatedFrame().contains(point)
+        }
+    }
+}
+
+//MARK: - Coordinate System Conversions
+
+extension Node {
+    /// Converts a point from the coordinate system of another node to the coordinate system of this node.
+    /// - Parameters:
+    ///   - point: A point in the other node's coordinate system.
+    ///   - node: The node whose coordinate system the point is in.
+    /// - Returns: The point converted to this node's coordinate system.
+    public func convert(_ point: Point, from node: Node) -> Point {
+        // Convert point to world coordinates, then to this node's local coordinates
+        return worldTransform.inverse * (node.worldTransform * point)
+    }
+
+    /// Converts a point from the coordinate system of this node to the coordinate system of another node.
+    /// - Parameters:
+    ///   - point: A point in this node's coordinate system.
+    ///   - node: The node to whose coordinate system the point should be converted.
+    /// - Returns: The point converted to the other node's coordinate system.
+    public func convert(_ point: Point, to node: Node) -> Point {
+        // Convert point to world coordinates, then to target node's local coordinates
+        return node.worldTransform.inverse * (worldTransform * point)
+    }
+}
+
 //MARK: - Actions
 
 extension Node {
@@ -646,10 +771,19 @@ extension Node {
 //MARK: - Geometry
 
 extension Node {
+    /// The local transform matrix of this node.
+    internal var localTransform: Matrix {
+        if isLocalTransformDirty {
+            localTransformCache = Matrix(translation: position, rotation: zRotation, scale: scale)
+            isLocalTransformDirty = false
+        }
+
+        return localTransformCache
+    }
+
     /// The world transform matrix of this node.
     internal var worldTransform: Matrix {
         if isWorldTransformDirty {
-            let localTransform = Matrix(translation: position, rotation: zRotation, scale: scale)
             worldTransformCache = parent.map { $0.worldTransform * localTransform } ?? localTransform
             isWorldTransformDirty = false
         }

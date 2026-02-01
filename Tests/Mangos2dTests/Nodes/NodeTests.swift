@@ -3220,4 +3220,751 @@ struct NodeTests {
             traverse(root)
         }
     }
+
+    @MainActor
+    struct FrameTests {
+        @Test func frameForPlainNodeReturnsZeroSizeAtPosition() {
+            let node = Node()
+            node.position = Point(x: 50, y: 100)
+
+            let frame = node.frame
+
+            #expect(frame.x == 50)
+            #expect(frame.y == 100)
+            #expect(frame.width == 0)
+            #expect(frame.height == 0)
+        }
+
+        @Test func frameForPlainNodeAtOrigin() {
+            let node = Node()
+
+            let frame = node.frame
+
+            #expect(frame.x == 0)
+            #expect(frame.y == 0)
+            #expect(frame.width == 0)
+            #expect(frame.height == 0)
+        }
+
+        @Test func frameForPlainNodeWithNegativePosition() {
+            let node = Node()
+            node.position = Point(x: -25, y: -50)
+
+            let frame = node.frame
+
+            #expect(frame.x == -25)
+            #expect(frame.y == -50)
+            #expect(frame.width == 0)
+            #expect(frame.height == 0)
+        }
+    }
+
+    @MainActor
+    struct NodeAtPointTests {
+        @Test func returnsNodeWhenPointInside() {
+            let node = RectNode(size: Size(width: 100, height: 100))
+            node.position = Point(x: 50, y: 50)
+            node.anchorPoint = Point(x: 0.5, y: 0.5)
+
+            let result = node.node(at:Point(x: 50, y: 50))
+
+            #expect(result === node)
+        }
+
+        @Test func returnsSelfWhenNoChildContainsPoint() {
+            let parent = Node()
+            let child = RectNode(size: Size(width: 50, height: 50))
+            child.position = Point(x: 100, y: 100)
+            child.anchorPoint = Point(x: 0, y: 0)
+
+            parent.addChild(child)
+
+            // Point outside child's frame
+            let result = parent.node(at:Point(x: 10, y: 10))
+
+            #expect(result === parent)
+        }
+
+        @Test func returnsDeepestChildContainingPoint() {
+            let root = Node()
+
+            let child = RectNode(size: Size(width: 100, height: 100))
+            child.position = Point(x: 0, y: 0)
+            child.anchorPoint = Point(x: 0, y: 0)
+
+            let grandchild = RectNode(size: Size(width: 50, height: 50))
+            grandchild.position = Point(x: 10, y: 10)
+            grandchild.anchorPoint = Point(x: 0, y: 0)
+
+            root.addChild(child)
+            child.addChild(grandchild)
+
+            // Point inside grandchild
+            let result = root.node(at:Point(x: 20, y: 20))
+
+            #expect(result === grandchild)
+        }
+
+        @Test func skipsHiddenNodes() {
+            let parent = Node()
+
+            let visibleChild = RectNode(size: Size(width: 100, height: 100))
+            visibleChild.position = Point(x: 0, y: 0)
+            visibleChild.anchorPoint = Point(x: 0, y: 0)
+
+            let hiddenChild = RectNode(size: Size(width: 100, height: 100))
+            hiddenChild.position = Point(x: 0, y: 0)
+            hiddenChild.anchorPoint = Point(x: 0, y: 0)
+            hiddenChild.isHidden = true
+
+            parent.addChild(visibleChild)
+            parent.addChild(hiddenChild)
+
+            let result = parent.node(at:Point(x: 50, y: 50))
+
+            #expect(result === visibleChild)
+        }
+
+        @Test func skipsNodesWithZeroAlpha() {
+            let parent = Node()
+
+            let visibleChild = RectNode(size: Size(width: 100, height: 100))
+            visibleChild.position = Point(x: 0, y: 0)
+            visibleChild.anchorPoint = Point(x: 0, y: 0)
+
+            let transparentChild = RectNode(size: Size(width: 100, height: 100))
+            transparentChild.position = Point(x: 0, y: 0)
+            transparentChild.anchorPoint = Point(x: 0, y: 0)
+            transparentChild.alpha = 0
+
+            parent.addChild(visibleChild)
+            parent.addChild(transparentChild)
+
+            let result = parent.node(at: Point(x: 50, y: 50))
+
+            #expect(result === visibleChild)
+        }
+
+        @Test func prefersLaterChildrenWhenOverlapping() {
+            let parent = Node()
+
+            let child1 = RectNode(size: Size(width: 100, height: 100))
+            child1.name = "child1"
+            child1.position = Point(x: 0, y: 0)
+            child1.anchorPoint = Point(x: 0, y: 0)
+
+            let child2 = RectNode(size: Size(width: 100, height: 100))
+            child2.name = "child2"
+            child2.position = Point(x: 0, y: 0)
+            child2.anchorPoint = Point(x: 0, y: 0)
+
+            parent.addChild(child1)
+            parent.addChild(child2)
+
+            // Both children overlap at this point, should return child2 (added later, on top)
+            let result = parent.node(at:Point(x: 50, y: 50))
+
+            #expect(result === child2)
+        }
+    }
+
+    @MainActor
+    struct NodesAtPointTests {
+        @Test func returnsEmptyArrayWhenNoNodesContainPoint() {
+            let parent = Node()
+            let child = RectNode(size: Size(width: 50, height: 50))
+            child.position = Point(x: 100, y: 100)
+            child.anchorPoint = Point(x: 0, y: 0)
+
+            parent.addChild(child)
+
+            let result = parent.nodes(at: Point(x: 10, y: 10))
+
+            #expect(result.isEmpty)
+        }
+
+        @Test func returnsSingleNodeContainingPoint() {
+            let node = RectNode(size: Size(width: 100, height: 100))
+            node.position = Point(x: 50, y: 50)
+            node.anchorPoint = Point(x: 0.5, y: 0.5)
+
+            let result = node.nodes(at: Point(x: 50, y: 50))
+
+            #expect(result.count == 1)
+            #expect(result[0] === node)
+        }
+
+        @Test func returnsAllOverlappingNodes() {
+            let parent = Node()
+
+            let child1 = RectNode(size: Size(width: 100, height: 100))
+            child1.name = "child1"
+            child1.position = Point(x: 0, y: 0)
+            child1.anchorPoint = Point(x: 0, y: 0)
+
+            let child2 = RectNode(size: Size(width: 100, height: 100))
+            child2.name = "child2"
+            child2.position = Point(x: 0, y: 0)
+            child2.anchorPoint = Point(x: 0, y: 0)
+
+            parent.addChild(child1)
+            parent.addChild(child2)
+
+            let result = parent.nodes(at: Point(x: 50, y: 50))
+
+            #expect(result.count == 2)
+            #expect(result.contains(where: { $0 === child1 }))
+            #expect(result.contains(where: { $0 === child2 }))
+        }
+
+        @Test func returnsNodesInDepthOrder() {
+            let root = Node()
+
+            let child = RectNode(size: Size(width: 100, height: 100))
+            child.name = "child"
+            child.position = Point(x: 0, y: 0)
+            child.anchorPoint = Point(x: 0, y: 0)
+
+            let grandchild = RectNode(size: Size(width: 50, height: 50))
+            grandchild.name = "grandchild"
+            grandchild.position = Point(x: 10, y: 10)
+            grandchild.anchorPoint = Point(x: 0, y: 0)
+
+            root.addChild(child)
+            child.addChild(grandchild)
+
+            // Point inside both child and grandchild
+            let result = root.nodes(at: Point(x: 20, y: 20))
+
+            #expect(result.count == 2)
+            // Deepest first
+            #expect(result[0] === grandchild)
+            #expect(result[1] === child)
+        }
+
+        @Test func skipsHiddenNodes() {
+            let parent = Node()
+
+            let visibleChild = RectNode(size: Size(width: 100, height: 100))
+            visibleChild.name = "visible"
+            visibleChild.position = Point(x: 0, y: 0)
+            visibleChild.anchorPoint = Point(x: 0, y: 0)
+
+            let hiddenChild = RectNode(size: Size(width: 100, height: 100))
+            hiddenChild.name = "hidden"
+            hiddenChild.position = Point(x: 0, y: 0)
+            hiddenChild.anchorPoint = Point(x: 0, y: 0)
+            hiddenChild.isHidden = true
+
+            parent.addChild(visibleChild)
+            parent.addChild(hiddenChild)
+
+            let result = parent.nodes(at: Point(x: 50, y: 50))
+
+            #expect(result.count == 1)
+            #expect(result[0] === visibleChild)
+        }
+
+        @Test func skipsNodesWithZeroAlpha() {
+            let parent = Node()
+
+            let visibleChild = RectNode(size: Size(width: 100, height: 100))
+            visibleChild.name = "visible"
+            visibleChild.position = Point(x: 0, y: 0)
+            visibleChild.anchorPoint = Point(x: 0, y: 0)
+
+            let transparentChild = RectNode(size: Size(width: 100, height: 100))
+            transparentChild.name = "transparent"
+            transparentChild.position = Point(x: 0, y: 0)
+            transparentChild.anchorPoint = Point(x: 0, y: 0)
+            transparentChild.alpha = 0
+
+            parent.addChild(visibleChild)
+            parent.addChild(transparentChild)
+
+            let result = parent.nodes(at: Point(x: 50, y: 50))
+
+            #expect(result.count == 1)
+            #expect(result[0] === visibleChild)
+        }
+
+        @Test func doesNotIncludePlainNodesWithZeroFrame() {
+            let parent = Node()
+            parent.position = Point(x: 50, y: 50)
+
+            let child = RectNode(size: Size(width: 100, height: 100))
+            child.position = Point(x: 0, y: 0)
+            child.anchorPoint = Point(x: 0.5, y: 0.5)
+
+            parent.addChild(child)
+
+            // Point at parent's position but inside child
+            let result = parent.nodes(at: Point(x: 0, y: 0))
+
+            // Only child should be included, not parent (which has zero-size frame)
+            #expect(result.count == 1)
+            #expect(result[0] === child)
+        }
+    }
+
+    @MainActor
+    struct CalculateAccumulatedFrameTests {
+        @Test func accumulatedFrameForSingleNodeEqualsFrame() {
+            let node = Node()
+            node.position = Point(x: 10, y: 20)
+
+            let accumulated = node.calculateAccumulatedFrame()
+            let frame = node.frame
+
+            #expect(accumulated == frame)
+        }
+
+        @Test func accumulatedFrameIncludesChildFrame() {
+            let parent = Node()
+            parent.position = Point(x: 0, y: 0)
+
+            let child = RectNode(size: Size(width: 100, height: 50))
+            child.position = Point(x: 10, y: 20)
+            child.anchorPoint = Point(x: 0, y: 0)
+
+            parent.addChild(child)
+
+            let accumulated = parent.calculateAccumulatedFrame()
+
+            // Parent has zero size at origin, child is at (10, 20) with size (100, 50)
+            // Union should be the child's frame
+            #expect(accumulated.x == 10)
+            #expect(accumulated.y == 20)
+            #expect(accumulated.width == 100)
+            #expect(accumulated.height == 50)
+        }
+
+        @Test func accumulatedFrameIncludesMultipleChildren() {
+            let parent = Node()
+            parent.position = Point(x: 0, y: 0)
+
+            let child1 = RectNode(size: Size(width: 50, height: 50))
+            child1.position = Point(x: 0, y: 0)
+            child1.anchorPoint = Point(x: 0, y: 0)
+
+            let child2 = RectNode(size: Size(width: 50, height: 50))
+            child2.position = Point(x: 100, y: 100)
+            child2.anchorPoint = Point(x: 0, y: 0)
+
+            parent.addChild(child1)
+            parent.addChild(child2)
+
+            let accumulated = parent.calculateAccumulatedFrame()
+
+            // Child1: (0,0) to (50,50)
+            // Child2: (100,100) to (150,150)
+            // Union: (0,0) to (150,150)
+            #expect(accumulated.x == 0)
+            #expect(accumulated.y == 0)
+            #expect(accumulated.width == 150)
+            #expect(accumulated.height == 150)
+        }
+
+        @Test func accumulatedFrameIncludesGrandchildren() {
+            let root = Node()
+            root.position = Point(x: 0, y: 0)
+
+            let child = Node()
+            child.position = Point(x: 10, y: 10)
+
+            let grandchild = RectNode(size: Size(width: 30, height: 20))
+            grandchild.position = Point(x: 5, y: 5)
+            grandchild.anchorPoint = Point(x: 0, y: 0)
+
+            root.addChild(child)
+            child.addChild(grandchild)
+
+            let accumulated = root.calculateAccumulatedFrame()
+
+            // Grandchild is at (5, 5) in child's space
+            // Child is at (10, 10) in root's space
+            // Grandchild in root's space: (10 + 5, 10 + 5) = (15, 15)
+            // Frame: (15, 15) to (45, 35)
+            #expect(accumulated.x == 15)
+            #expect(accumulated.y == 15)
+            #expect(accumulated.width == 30)
+            #expect(accumulated.height == 20)
+        }
+
+        @Test func accumulatedFrameAccountsForParentScale() {
+            let parent = Node()
+            parent.position = Point(x: 0, y: 0)
+            parent.setScale(2.0)
+
+            let child = RectNode(size: Size(width: 50, height: 25))
+            child.position = Point(x: 10, y: 10)
+            child.anchorPoint = Point(x: 0, y: 0)
+
+            parent.addChild(child)
+
+            let accumulated = parent.calculateAccumulatedFrame()
+
+            // Child at (10, 10) with size (50, 25) in parent space
+            // After parent scale of 2: position (20, 20), size (100, 50)
+            #expect(accumulated.x == 20)
+            #expect(accumulated.y == 20)
+            #expect(accumulated.width == 100)
+            #expect(accumulated.height == 50)
+        }
+
+        @Test func accumulatedFrameAccountsForParentPosition() {
+            let parent = Node()
+            parent.position = Point(x: 100, y: 200)
+
+            let child = RectNode(size: Size(width: 50, height: 50))
+            child.position = Point(x: 10, y: 10)
+            child.anchorPoint = Point(x: 0, y: 0)
+
+            parent.addChild(child)
+
+            let accumulated = parent.calculateAccumulatedFrame()
+
+            // Child at (10, 10) in parent space
+            // Parent at (100, 200)
+            // Child in grandparent space: (110, 210)
+            #expect(accumulated.x == 110)
+            #expect(accumulated.y == 210)
+            #expect(accumulated.width == 50)
+            #expect(accumulated.height == 50)
+        }
+
+        @Test func accumulatedFrameWithNoChildren() {
+            let node = RectNode(size: Size(width: 100, height: 50))
+            node.position = Point(x: 25, y: 25)
+            node.anchorPoint = Point(x: 0.5, y: 0.5)
+
+            let accumulated = node.calculateAccumulatedFrame()
+            let frame = node.frame
+
+            #expect(accumulated == frame)
+        }
+
+        @Test func accumulatedFrameWithCenteredAnchorPoint() {
+            let parent = Node()
+            parent.position = Point(x: 0, y: 0)
+
+            let child = RectNode(size: Size(width: 100, height: 100))
+            child.position = Point(x: 50, y: 50)
+            child.anchorPoint = Point(x: 0.5, y: 0.5) // Centered
+
+            parent.addChild(child)
+
+            let accumulated = parent.calculateAccumulatedFrame()
+
+            // Child centered at (50, 50) with size (100, 100)
+            // Frame origin: (50 - 50, 50 - 50) = (0, 0)
+            #expect(accumulated.x == 0)
+            #expect(accumulated.y == 0)
+            #expect(accumulated.width == 100)
+            #expect(accumulated.height == 100)
+        }
+
+        @Test func accumulatedFrameAccountsForParentRotation() {
+            let parent = Node()
+            parent.position = Point(x: 0, y: 0)
+            parent.zRotation = .pi / 2  // 90 degrees
+
+            let child = RectNode(size: Size(width: 100, height: 50))
+            child.position = Point(x: 50, y: 0)
+            child.anchorPoint = Point(x: 0.5, y: 0.5)
+
+            parent.addChild(child)
+
+            let accumulated = parent.calculateAccumulatedFrame()
+
+            // Child's frame in parent space: centered at (50, 0) with size (100, 50)
+            // So child frame is (0, -25) to (100, 25)
+            // After parent's 90° rotation, the bounding box changes:
+            // The child frame quad corners get rotated, resulting in a different bounding box
+            // Width and height swap due to rotation
+            #expect(accumulated.width.isApproximatelyEqual(to: 50))
+            #expect(accumulated.height.isApproximatelyEqual(to: 100))
+        }
+
+        @Test func accumulatedFrameAccountsForParentRotationAndScale() {
+            let parent = Node()
+            parent.position = Point(x: 100, y: 100)
+            parent.zRotation = .pi / 4  // 45 degrees
+            parent.setScale(2.0)
+
+            let child = RectNode(size: Size(width: 50, height: 50))
+            child.position = Point(x: 25, y: 0)
+            child.anchorPoint = Point(x: 0.5, y: 0.5)
+
+            parent.addChild(child)
+
+            let accumulated = parent.calculateAccumulatedFrame()
+
+            // Child's frame in parent space: centered at (25, 0) with size (50, 50)
+            // So child frame is (0, -25) to (50, 25)
+            // After parent's scale of 2 and 45° rotation:
+            // - Scaled: (0, -50) to (100, 50)
+            // - Rotated 45°: bounding box expands to diagonal
+            let scaledDiagonal = 100 * sqrt(2.0)  // diagonal of scaled 100x100 square
+            #expect(accumulated.width.isApproximatelyEqual(to: scaledDiagonal, absoluteTolerance: 1e-10))
+            #expect(accumulated.height.isApproximatelyEqual(to: scaledDiagonal, absoluteTolerance: 1e-10))
+        }
+    }
+
+    @MainActor
+    struct ConvertFromNodeTests {
+        @Test func convertFromSelfReturnsOriginalPoint() {
+            let node = Node()
+            node.position = Point(x: 100, y: 200)
+
+            let point = Point(x: 10, y: 20)
+            let result = node.convert(point, from: node)
+
+            #expect(result.x.isApproximatelyEqual(to: point.x))
+            #expect(result.y.isApproximatelyEqual(to: point.y))
+        }
+
+        @Test func convertFromChildWithTranslation() {
+            let parent = Node()
+            parent.position = Point(x: 50, y: 100)
+
+            let child = Node()
+            child.position = Point(x: 20, y: 30)
+
+            parent.addChild(child)
+
+            // Point (5, 10) in child's local space
+            // Child is at (20, 30) in parent space
+            // So point should be at (5 + 20, 10 + 30) = (25, 40) in parent space
+            let result = parent.convert(Point(x: 5, y: 10), from: child)
+
+            #expect(result.x.isApproximatelyEqual(to: 25))
+            #expect(result.y.isApproximatelyEqual(to: 40))
+        }
+
+        @Test func convertFromParentWithTranslation() {
+            let parent = Node()
+            parent.position = Point(x: 50, y: 100)
+
+            let child = Node()
+            child.position = Point(x: 20, y: 30)
+
+            parent.addChild(child)
+
+            // Point (25, 40) in parent's local space
+            // Child is at (20, 30) in parent space
+            // So point should be at (25 - 20, 40 - 30) = (5, 10) in child space
+            let result = child.convert(Point(x: 25, y: 40), from: parent)
+
+            #expect(result.x.isApproximatelyEqual(to: 5))
+            #expect(result.y.isApproximatelyEqual(to: 10))
+        }
+
+        @Test func convertFromSiblingWithTranslation() {
+            let parent = Node()
+
+            let child1 = Node()
+            child1.position = Point(x: 10, y: 20)
+
+            let child2 = Node()
+            child2.position = Point(x: 50, y: 60)
+
+            parent.addChild(child1)
+            parent.addChild(child2)
+
+            // Point (5, 5) in child1's local space
+            // In parent space: (5 + 10, 5 + 20) = (15, 25)
+            // In child2's local space: (15 - 50, 25 - 60) = (-35, -35)
+            let result = child2.convert(Point(x: 5, y: 5), from: child1)
+
+            #expect(result.x.isApproximatelyEqual(to: -35))
+            #expect(result.y.isApproximatelyEqual(to: -35))
+        }
+
+        @Test func convertFromNodeWithScale() {
+            let parent = Node()
+            parent.setScale(2.0)
+
+            let child = Node()
+            child.position = Point(x: 10, y: 10)
+
+            parent.addChild(child)
+
+            // Point (5, 5) in child's local space
+            // Child's worldTransform: parent.worldTransform * child.localTransform
+            // = scale(2) * translate(10, 10)
+            // Point in world: scale(2) * (translate(10,10) * (5,5))
+            // = scale(2) * (15, 15) = (30, 30)
+            // Convert back to parent: (30, 30) / 2 = (15, 15)
+            let result = parent.convert(Point(x: 5, y: 5), from: child)
+
+            #expect(result.x.isApproximatelyEqual(to: 15))
+            #expect(result.y.isApproximatelyEqual(to: 15))
+        }
+
+        @Test func convertFromNodeWithRotation() {
+            let parent = Node()
+            parent.zRotation = .pi / 2  // 90 degrees
+
+            let child = Node()
+            child.position = Point(x: 10, y: 0)
+
+            parent.addChild(child)
+
+            // Point (0, 0) in child's local space (child's origin)
+            // Child is at (10, 0) in parent's unrotated space
+            // After parent rotation of 90°, in parent's local space child position stays (10, 0)
+            let result = parent.convert(Point(x: 0, y: 0), from: child)
+
+            #expect(result.x.isApproximatelyEqual(to: 10))
+            #expect(result.y.isApproximatelyEqual(to: 0))
+        }
+
+        @Test func convertThroughDeepHierarchy() {
+            let root = Node()
+            root.position = Point(x: 100, y: 100)
+
+            let level1 = Node()
+            level1.position = Point(x: 10, y: 20)
+
+            let level2 = Node()
+            level2.position = Point(x: 5, y: 10)
+
+            let level3 = Node()
+            level3.position = Point(x: 2, y: 3)
+
+            root.addChild(level1)
+            level1.addChild(level2)
+            level2.addChild(level3)
+
+            // Point (1, 1) in level3
+            // In level2: (1 + 2, 1 + 3) = (3, 4)
+            // In level1: (3 + 5, 4 + 10) = (8, 14)
+            // In root: (8 + 10, 14 + 20) = (18, 34)
+            let result = root.convert(Point(x: 1, y: 1), from: level3)
+
+            #expect(result.x.isApproximatelyEqual(to: 18))
+            #expect(result.y.isApproximatelyEqual(to: 34))
+        }
+    }
+
+    @MainActor
+    struct ConvertToNodeTests {
+        @Test func convertToSelfReturnsOriginalPoint() {
+            let node = Node()
+            node.position = Point(x: 100, y: 200)
+
+            let point = Point(x: 10, y: 20)
+            let result = node.convert(point, to: node)
+
+            #expect(result.x.isApproximatelyEqual(to: point.x))
+            #expect(result.y.isApproximatelyEqual(to: point.y))
+        }
+
+        @Test func convertToChildWithTranslation() {
+            let parent = Node()
+            parent.position = Point(x: 50, y: 100)
+
+            let child = Node()
+            child.position = Point(x: 20, y: 30)
+
+            parent.addChild(child)
+
+            // Point (25, 40) in parent's local space
+            // Child is at (20, 30) in parent space
+            // So point should be at (25 - 20, 40 - 30) = (5, 10) in child space
+            let result = parent.convert(Point(x: 25, y: 40), to: child)
+
+            #expect(result.x.isApproximatelyEqual(to: 5))
+            #expect(result.y.isApproximatelyEqual(to: 10))
+        }
+
+        @Test func convertToParentWithTranslation() {
+            let parent = Node()
+            parent.position = Point(x: 50, y: 100)
+
+            let child = Node()
+            child.position = Point(x: 20, y: 30)
+
+            parent.addChild(child)
+
+            // Point (5, 10) in child's local space
+            // Child is at (20, 30) in parent space
+            // So point should be at (5 + 20, 10 + 30) = (25, 40) in parent space
+            let result = child.convert(Point(x: 5, y: 10), to: parent)
+
+            #expect(result.x.isApproximatelyEqual(to: 25))
+            #expect(result.y.isApproximatelyEqual(to: 40))
+        }
+
+        @Test func convertToSiblingWithTranslation() {
+            let parent = Node()
+
+            let child1 = Node()
+            child1.position = Point(x: 10, y: 20)
+
+            let child2 = Node()
+            child2.position = Point(x: 50, y: 60)
+
+            parent.addChild(child1)
+            parent.addChild(child2)
+
+            // Point (5, 5) in child1's local space
+            // In parent space: (5 + 10, 5 + 20) = (15, 25)
+            // In child2's local space: (15 - 50, 25 - 60) = (-35, -35)
+            let result = child1.convert(Point(x: 5, y: 5), to: child2)
+
+            #expect(result.x.isApproximatelyEqual(to: -35))
+            #expect(result.y.isApproximatelyEqual(to: -35))
+        }
+
+        @Test func convertFromAndToAreInverses() {
+            let parent = Node()
+            parent.position = Point(x: 50, y: 100)
+            parent.setScale(1.5)
+            parent.zRotation = .pi / 4
+
+            let child = Node()
+            child.position = Point(x: 20, y: 30)
+            child.setScale(0.8)
+
+            parent.addChild(child)
+
+            let originalPoint = Point(x: 15, y: 25)
+
+            // Convert from child to parent, then back to child
+            let inParent = parent.convert(originalPoint, from: child)
+            let backToChild = parent.convert(inParent, to: child)
+
+            #expect(backToChild.x.isApproximatelyEqual(to: originalPoint.x, absoluteTolerance: 1e-13))
+            #expect(backToChild.y.isApproximatelyEqual(to: originalPoint.y, absoluteTolerance: 1e-13))
+        }
+
+        @Test func convertToThroughDeepHierarchy() {
+            let root = Node()
+            root.position = Point(x: 100, y: 100)
+
+            let level1 = Node()
+            level1.position = Point(x: 10, y: 20)
+
+            let level2 = Node()
+            level2.position = Point(x: 5, y: 10)
+
+            let level3 = Node()
+            level3.position = Point(x: 2, y: 3)
+
+            root.addChild(level1)
+            level1.addChild(level2)
+            level2.addChild(level3)
+
+            // Point (18, 34) in root
+            // In level1: (18 - 10, 34 - 20) = (8, 14)
+            // In level2: (8 - 5, 14 - 10) = (3, 4)
+            // In level3: (3 - 2, 4 - 3) = (1, 1)
+            let result = root.convert(Point(x: 18, y: 34), to: level3)
+
+            #expect(result.x.isApproximatelyEqual(to: 1))
+            #expect(result.y.isApproximatelyEqual(to: 1))
+        }
+    }
 }
