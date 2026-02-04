@@ -120,6 +120,12 @@ open class Node {
 
     public init() {}
 
+    /// Calculates the local transform matrix for this node.
+    /// Subclasses can override this to customize the transform calculation.
+    internal func calculateLocalTransform() -> Matrix {
+        return Matrix(translation: position, rotation: zRotation, scale: scale)
+    }
+
     open func update(deltaTime: Double) {
         guard !isPaused else { return }
 
@@ -774,7 +780,7 @@ extension Node {
     /// The local transform matrix of this node.
     internal var localTransform: Matrix {
         if isLocalTransformDirty {
-            localTransformCache = Matrix(translation: position, rotation: zRotation, scale: scale)
+            localTransformCache = calculateLocalTransform()
             isLocalTransformDirty = false
         }
 

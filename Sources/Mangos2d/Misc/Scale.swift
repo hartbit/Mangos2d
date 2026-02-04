@@ -14,4 +14,9 @@ public struct Scale: Equatable, Sendable {
         self.x = x
         self.y = y
     }
+
+    @inline(__always)
+    public static func * (left: Scale, right: Double) -> Scale {
+       return Scale(x: left.x * right, y: left.y * right)
+    }
 }

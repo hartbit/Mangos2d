@@ -21,9 +21,6 @@ public final class Director {
     /// The size of the window in points.
     public private(set) var windowSize: Size = .zero
 
-    /// The size of the window in pixels.
-    public private(set) var windowSizeInPixels: Size = .zero
-    
     /// The display scale.
     public private(set) var displayScale: Double = 1
 
@@ -85,11 +82,6 @@ public extension Director {
         var height: Int32 = 0
         try sdlCall(SDL_GetWindowSize(window, &width, &height))
         windowSize = Size(width: Double(width), height: Double(height))
-
-        var widthInPixels: Int32 = 0
-        var heightInPixels: Int32 = 0
-        try sdlCall(SDL_GetWindowSizeInPixels(window, &widthInPixels, &heightInPixels))
-        windowSizeInPixels = Size(width: Double(widthInPixels), height: Double(heightInPixels))
         displayScale = Double(try sdlCall(SDL_GetWindowDisplayScale(window)))
 
         try sdlCall(SDL_ShowWindow(window))

@@ -8,4 +8,10 @@ open class Scene: Node {
         super.init()
         userInteractionEnabled = true
     }
+
+    /// Calculates the local transform for the scene, including the display scale to convert from points to pixels.
+    override internal func calculateLocalTransform() -> Matrix {
+        let totalScale = scale * Director.shared.displayScale
+        return Matrix(translation: position, rotation: zRotation, scale: totalScale)
+    }
 }
