@@ -25,7 +25,7 @@ public final class Director {
     public private(set) var windowSizeInPixels: Size = .zero
     
     /// The display scale.
-    public private(set) var displayScale: Float = 1
+    public private(set) var displayScale: Double = 1
 
     /// The currently presented scene.
     public private(set) var scene: Scene?
@@ -90,9 +90,7 @@ public extension Director {
         var heightInPixels: Int32 = 0
         try sdlCall(SDL_GetWindowSizeInPixels(window, &widthInPixels, &heightInPixels))
         windowSizeInPixels = Size(width: Double(widthInPixels), height: Double(heightInPixels))
-
-        let display = try sdlCall(SDL_GetDisplayForWindow(window))
-        displayScale = try sdlCall(SDL_GetDisplayContentScale(display))
+        displayScale = Double(try sdlCall(SDL_GetWindowDisplayScale(window)))
 
         try sdlCall(SDL_ShowWindow(window))
         renderer.setVSync(interval: 1)
