@@ -318,6 +318,11 @@ public class LabelNode: Node, @MainActor RenderableNode {
             }
         }
 
+        // Add the last line if there are remaining characters.
+        if lineStartIndex < charMetrics.count {
+            lines.append(LineMetric(chars: charMetrics[lineStartIndex...charMetrics.count - 1], width: lineWidth))
+        }
+
         return lines
     }
 
