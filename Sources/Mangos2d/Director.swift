@@ -19,7 +19,7 @@ public final class Director {
     public private(set) var framesPerSecond: Double = 0
 
     /// The size of the window in points.
-    public private(set) var windowSize: Size = .zero
+    public internal(set) var windowSize: Size = .zero
 
     /// The display scale.
     public private(set) var displayScale: Double = 1
@@ -40,6 +40,7 @@ public final class Director {
     private var deltaTime: TimeInterval = 0
     private var framesSinceLastFpsUpdate: UInt64 = 0
     private var deltaTimeSinceLastFpsUpdate: TimeInterval = 0
+    private let eventDispatcher = EventDispatcher()
 
     /// A Boolean value that determines whether the Director ignores sibling order when rendering drawable nodes.
     ///
@@ -117,9 +118,10 @@ public extension Director {
     }
     
     /// Function to call on the Director at SDL_AppEvent.
-    func event(_ event: UnsafeMutablePointer<SDL_Event>?) throws {
+    func event(_ event: UnsafeMutablePointer<SDL_Event>) throws {
+        eventDispatcher.dispatchEvent(event)
     }
-    
+
     /// Function to call on the Director at SDL_AppQuit.
     func quit() {
         renderer = nil

@@ -27,8 +27,8 @@ open class Node {
     /// A speed modifier applied to all actions executed by a node and its descendants.
     public var speed: Double = 1.0
 
-    /// Whether the node is interactive.
-    public var userInteractionEnabled: Bool = false
+    /// Whether the node receives touch events.
+    public var isUserInteractionEnabled: Bool = false
 
     /// The position of the node in its parent’s coordinate system.
     public var position: Point = .zero {
@@ -119,12 +119,6 @@ open class Node {
     private var isInheritedHiddenDirty: Bool = true
 
     public init() {}
-
-    /// Calculates the local transform matrix for this node.
-    /// Subclasses can override this to customize the transform calculation.
-    internal func calculateLocalTransform() -> Matrix {
-        return Matrix(translation: position, rotation: zRotation, scale: scale)
-    }
 
     open func update(deltaTime: Double) {
         guard !isPaused else { return }
@@ -650,7 +644,7 @@ extension Node {
     /// Returns a boolean value that indicates whether a point lies inside the parent's coordinate system.
     /// - Parameters:
     ///     - point: The point to test.
-    func contains(_ point: Point) -> Bool {
+    public func contains(_ point: Point) -> Bool {
         return calculateAccumulatedFrame().contains(point)
     }
 
@@ -692,6 +686,30 @@ extension Node {
             guard !child.isHidden && child.alpha > 0 else { return false }
             return child.calculateAccumulatedFrame().contains(point)
         }
+    }
+
+    /// Performs hit-testing to find the first responder at a point.
+    /// - Parameter point: The touch location in this node's coordinate system.
+    /// - Returns: The responder that should handle the touch, or nil if none found.
+    /// - Note: Traverses in reverse drawing order (front to back). Only considers nodes
+    ///   with `isUserInteractionEnabled` set to true that conform to `Responder`.
+    /// - Warning: This method should only be called on the scene. Calling it on other nodes
+    ///   may produce unexpected results since the accumulated frame filtering only applies to children.
+    internal func hitTest(at point: Point) -> Responder? {
+        // Check children first in reverse order (front to back)
+        for child in childrenContaining(point) {
+            if let hit = child.hitTest(at: convert(point, to: child)) {
+                return hit
+            }
+        }
+
+        // If no child claimed the hit, check if this node should claim it.
+        // No bounds check needed since childrenContaining already filters by accumulated frame.
+        if let responder = self as? Responder, isUserInteractionEnabled {
+            return responder
+        }
+
+        return nil
     }
 }
 
@@ -780,7 +798,7 @@ extension Node {
     /// The local transform matrix of this node.
     internal var localTransform: Matrix {
         if isLocalTransformDirty {
-            localTransformCache = calculateLocalTransform()
+            localTransformCache = Matrix(translation: position, rotation: zRotation, scale: scale)
             isLocalTransformDirty = false
         }
 

@@ -1,0 +1,40 @@
+import Foundation
+import SDL
+
+@MainActor
+final class EventDispatcher {
+    private var touchCapturingResponders: [UInt64: Responder] = [:]
+
+    func dispatchEvent(_ event: UnsafeMutablePointer<SDL_Event>) {
+        switch SDL_EventType(rawValue: event.pointee.type) {
+        case SDL_EVENT_FINGER_DOWN:
+            guard let scene = Director.shared.scene else { return }
+            let touch = Touch(event: event.pointee.tfinger)
+            let touchLocation = touch.location(in: nil)
+
+            // Hit-test to find a responder for this touch
+            if let responder = scene.hitTest(at: touchLocation) {
+                touchCapturingResponders[event.pointee.tfinger.fingerID] = responder
+                responder.touchBegan(touch)
+            }
+
+        case SDL_EVENT_FINGER_MOTION:
+            guard let responder = touchCapturingResponders[event.pointee.tfinger.fingerID] else { return }
+            let touch = Touch(event: event.pointee.tfinger)
+            responder.touchMoved(touch)
+
+        case SDL_EVENT_FINGER_UP:
+            guard let responder = touchCapturingResponders.removeValue(forKey: event.pointee.tfinger.fingerID) else { return }
+            let touch = Touch(event: event.pointee.tfinger)
+            responder.touchEnded(touch)
+
+        case SDL_EVENT_FINGER_CANCELED:
+            guard let responder = touchCapturingResponders.removeValue(forKey: event.pointee.tfinger.fingerID) else { return }
+            let touch = Touch(event: event.pointee.tfinger)
+            responder.touchCancelled(touch)
+
+        default:
+            break
+        }
+    }
+}

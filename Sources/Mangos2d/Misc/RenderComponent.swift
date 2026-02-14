@@ -2,6 +2,12 @@ import SDL
 
 @MainActor
 public final class RenderComponent {
+    private static let displayTansform = Matrix(
+        translation: .zero,
+        rotation: 0,
+        scale: Scale(x: Director.shared.displayScale, y: Director.shared.displayScale)
+    )
+
     private var _texture: Texture? = nil
     private var _spriteFrame: SpriteFrame? = nil
     private var _size: Size = .zero
@@ -12,7 +18,7 @@ public final class RenderComponent {
     #if DEBUG
     internal var debugId: String?
     #endif
-    
+
     public var texture: Texture? {
         get {
             return _texture
@@ -27,7 +33,7 @@ public final class RenderComponent {
             }
         }
     }
-    
+
     public var spriteFrame: SpriteFrame? {
         get {
             return _spriteFrame
@@ -158,15 +164,15 @@ public final class RenderComponent {
             y: offset.y + size.height / 2
         )
         var rotation: Double = 0
-        
+
         if let spriteFrame = _spriteFrame {
             rotation = spriteFrame.rotated ? Double.pi / 2 : 0
-            let rotatedSourceSize = spriteFrame.rotated ? 
+            let rotatedSourceSize = spriteFrame.rotated ?
                 Size(width: sourceSize.height, height: sourceSize.width) : sourceSize
             translation.x += (rotatedSourceSize.width - size.width) / 2 + spriteFrame.offset.x
             translation.y += (rotatedSourceSize.height - size.height) / 2 + spriteFrame.offset.y
         }
-        
+
         return Matrix(
             translation: translation,
             rotation: rotation,
@@ -175,7 +181,7 @@ public final class RenderComponent {
     }
 
     private func updatePositions(worldTransform: Matrix) {
-        let worldQuad = worldTransform * targetQuad
+        let worldQuad = Self.displayTansform * worldTransform * targetQuad
         vertices[0].position = worldQuad.topLeft.sdlPoint
         vertices[1].position = worldQuad.topRight.sdlPoint
         vertices[2].position = worldQuad.bottomRight.sdlPoint

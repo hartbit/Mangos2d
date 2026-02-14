@@ -214,7 +214,7 @@ public class LabelNode: Node, @MainActor RenderableNode {
 
     private func setRenderComponentsDirty() {
         _renderComponents = []
-        renderQueue?.onRenderComponentsChanged(self)
+        renderQueue?.onComponentsChanged(self)
     }
 
     private func updateOffset(of renderComponent: RenderComponent) {

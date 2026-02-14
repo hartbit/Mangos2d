@@ -75,7 +75,8 @@ public extension Rect {
     /// Returns whether the rectangle contains a specified point.
     /// - Parameter point: The point to test.
     func contains(_ point: Point) -> Bool {
-        return point.x >= origin.x
+        return size.width > 0 && size.height > 0
+            && point.x >= origin.x
             && point.x <= origin.x + size.width
             && point.y >= origin.y
             && point.y <= origin.y + size.height
