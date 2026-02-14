@@ -127,10 +127,10 @@ struct RectTests {
             #expect(!rect.contains(Point(x: 51, y: 0)))
         }
 
-        @Test func zeroSizeRectContainsOnlyOrigin() {
+        @Test func zeroSizeRectContainsNothing() {
             let rect = Rect(x: 25, y: 25, width: 0, height: 0)
 
-            #expect(rect.contains(Point(x: 25, y: 25)))
+            #expect(!rect.contains(Point(x: 25, y: 25)))
             #expect(!rect.contains(Point(x: 26, y: 25)))
             #expect(!rect.contains(Point(x: 25, y: 26)))
         }
