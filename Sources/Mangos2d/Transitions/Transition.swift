@@ -1,14 +1,11 @@
 import Foundation
 import Mockable
 
+@MainActor
 public final class Transition {
-    /// Duration of the transition, in seconds.
-    public let duration: Float
-
     private let typedTransition: TypedTransition
 
-    internal init(_ typedTransition: TypedTransition, duration: Float) {
-        self.duration = duration
+    internal init(_ typedTransition: TypedTransition) {
         self.typedTransition = typedTransition
     }
 
@@ -17,6 +14,7 @@ public final class Transition {
     }
 }
 
+@MainActor
 @Mockable
 internal protocol TypedTransition {
     func start(from sourceScene: Scene, to targetScene: Scene, in transitionScene: Scene) -> Action
