@@ -24,6 +24,16 @@ public final class Director {
     /// The display scale.
     public private(set) var displayScale: Double = 1
 
+    /// The safe area of the window in points, accounting for system UI like notches and status bars.
+    public var safeArea: Rect {
+        var rect = SDL_Rect()
+        SDL_GetWindowSafeArea(window, &rect)
+        return Rect(
+            origin: Point(x: Double(rect.x), y: Double(rect.y)),
+            size: Size(width: Double(rect.w), height: Double(rect.h))
+        )
+    }
+
     /// The currently presented scene.
     public private(set) var scene: Scene?
 

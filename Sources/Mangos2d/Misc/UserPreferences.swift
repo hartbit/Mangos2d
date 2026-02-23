@@ -183,6 +183,15 @@ public final class UserPreferences {
         }
     }
 
+    // MARK: - Inspection
+
+    /// Returns a dictionary containing the union of all defaults and explicitly set values.
+    ///
+    /// Explicitly set values take precedence over registered defaults.
+    public func dictionaryRepresentation() -> [String: Any] {
+        defaults.merging(values) { _, explicit in explicit }
+    }
+
     // MARK: - Removal
 
     /// Removes the value for the specified key.
