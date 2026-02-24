@@ -106,7 +106,7 @@ struct DirectorTests {
             let director = Director.shared
             let scene = MockScene()
             let typedTransition = MockTypedTransition()
-            let transition = Transition(typedTransition, duration: 1)
+            let transition = Transition(typedTransition)
             given(typedTransition).start(from: .any, to: .any, in: .any).willReturn(.run {})
 
             // Present first scene (no previous scene)
@@ -129,7 +129,7 @@ struct DirectorTests {
             given(typedTransition).start(from: .any, to: .any, in: .any).willReturn(.run {
                 actionCalled = true
             })
-            let transition = Transition(typedTransition, duration: 1)
+            let transition = Transition(typedTransition)
 
             // Set up source scene
             director.presentScene(sourceScene)
@@ -176,7 +176,7 @@ struct DirectorTests {
             let director = Director.shared
             let scene = MockScene()
             let typedTransition = MockTypedTransition()
-            let transition = Transition(typedTransition, duration: 1)
+            let transition = Transition(typedTransition)
             given(typedTransition).start(from: .any, to: .any, in: .any).willReturn(.run {})
 
             // Set up initial scene
