@@ -125,14 +125,23 @@ public final class RenderComponent {
 
         updateAlpha(inheritedAlpha: inheritedAlpha)
 
+        let sdlTexture = texture?.sdlTexture(with: renderer)
+        if sdlTexture == nil {
+            renderer.setDrawBlendMode(SDL_BLENDMODE_BLEND)
+        }
+
         vertices.span.withUnsafeBufferPointer { vertices in
             indices.span.withUnsafeBufferPointer { indices in
                 renderer.renderGeometry(
-                    texture: texture?.sdlTexture(with: renderer),
+                    texture: sdlTexture,
                     vertices: vertices,
                     indices: indices
                 )
             }
+        }
+
+        if sdlTexture == nil {
+            renderer.setDrawBlendMode(SDL_BLENDMODE_NONE)
         }
     }
 

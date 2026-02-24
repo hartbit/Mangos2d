@@ -43,6 +43,7 @@ struct RectNodeTests {
             mockRenderer = MockRenderer()
             rect = RectNode(size: Size(width: 270, height: 280))
 
+            given(mockRenderer).setDrawBlendMode(.any).willReturn()
             given(mockRenderer)
                 .renderGeometry(texture: .any, vertices: .any, indices: .any)
                 .willProduce({ [weak self] texture, vertices, indices in

@@ -4,6 +4,7 @@ import Mockable
 @Mockable
 public protocol Renderer {
     func setDrawColor(_ color: Color)
+    func setDrawBlendMode(_ blendMode: SDL_BlendMode)
     func clear()
     func present()
     func createTexture(from surface: UnsafeMutablePointer<SDL_Surface>) -> UnsafeMutablePointer<SDL_Texture>
@@ -38,6 +39,10 @@ internal class SDLRenderer: Renderer {
             Float(color.blue),
             Float(color.alpha)
         ))
+    }
+
+    func setDrawBlendMode(_ blendMode: SDL_BlendMode) {
+        try! sdlCall(SDL_SetRenderDrawBlendMode(renderer, blendMode))
     }
 
     func clear() {
