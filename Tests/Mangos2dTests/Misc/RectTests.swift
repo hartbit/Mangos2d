@@ -92,6 +92,36 @@ struct RectTests {
     }
 
     @MainActor
+    struct EdgeTests {
+        @Test func edgesAtOrigin() {
+            let rect = Rect(x: 10, y: 20, width: 100, height: 200)
+
+            #expect(rect.left == 10)
+            #expect(rect.right == 110)
+            #expect(rect.top == 20)
+            #expect(rect.bottom == 220)
+        }
+
+        @Test func edgesWithNegativeOrigin() {
+            let rect = Rect(x: -30, y: -40, width: 60, height: 80)
+
+            #expect(rect.left == -30)
+            #expect(rect.right == 30)
+            #expect(rect.top == -40)
+            #expect(rect.bottom == 40)
+        }
+
+        @Test func edgesWithZeroSize() {
+            let rect = Rect(x: 5, y: 10, width: 0, height: 0)
+
+            #expect(rect.left == 5)
+            #expect(rect.right == 5)
+            #expect(rect.top == 10)
+            #expect(rect.bottom == 10)
+        }
+    }
+
+    @MainActor
     struct ContainsTests {
         @Test func containsPointInside() {
             let rect = Rect(x: 0, y: 0, width: 100, height: 100)
@@ -102,10 +132,12 @@ struct RectTests {
         @Test func containsPointOnEdges() {
             let rect = Rect(x: 0, y: 0, width: 100, height: 100)
 
-            #expect(rect.contains(Point(x: 0, y: 0)))      // Origin
-            #expect(rect.contains(Point(x: 100, y: 0)))    // Right edge
-            #expect(rect.contains(Point(x: 0, y: 100)))    // Top edge
-            #expect(rect.contains(Point(x: 100, y: 100)))  // Top-right corner
+            #expect(rect.contains(Point(x: 0, y: 0)))       // Origin (inclusive)
+            #expect(!rect.contains(Point(x: 100, y: 0)))    // Right edge (exclusive)
+            #expect(!rect.contains(Point(x: 0, y: 100)))    // Bottom edge (exclusive)
+            #expect(!rect.contains(Point(x: 100, y: 100)))  // Bottom-right corner (exclusive)
+            #expect(rect.contains(Point(x: 99, y: 0)))      // Just inside right edge
+            #expect(rect.contains(Point(x: 0, y: 99)))      // Just inside bottom edge
         }
 
         @Test func doesNotContainPointOutside() {
@@ -122,7 +154,8 @@ struct RectTests {
 
             #expect(rect.contains(Point(x: 0, y: 0)))
             #expect(rect.contains(Point(x: -50, y: -50)))
-            #expect(rect.contains(Point(x: 50, y: 50)))
+            #expect(!rect.contains(Point(x: 50, y: 50)))   // Upper bound exclusive
+            #expect(rect.contains(Point(x: 49, y: 49)))    // Just inside upper bound
             #expect(!rect.contains(Point(x: -51, y: 0)))
             #expect(!rect.contains(Point(x: 51, y: 0)))
         }

@@ -48,6 +48,30 @@ public extension Rect {
         return size.height
     }
 
+    /// The bottom-left point of the rectangle.
+    @inline(__always)
+    var left: Double {
+        return origin.x
+    }
+
+    /// The bottom-left point of the rectangle.
+    @inline(__always)
+    var right: Double {
+        return origin.x + size.width
+    }
+
+    /// The bottom-left point of the rectangle.
+    @inline(__always)
+    var top: Double {
+        return origin.y
+    }
+
+    /// The bottom-left point of the rectangle.
+    @inline(__always)
+    var bottom: Double {
+        return origin.y + size.height
+    }
+
     /// The top-left point of the rectangle (same as origin).
     @inline(__always)
     var topLeft: Point {
@@ -75,11 +99,10 @@ public extension Rect {
     /// Returns whether the rectangle contains a specified point.
     /// - Parameter point: The point to test.
     func contains(_ point: Point) -> Bool {
-        return size.width > 0 && size.height > 0
-            && point.x >= origin.x
-            && point.x <= origin.x + size.width
+        return point.x >= origin.x
+            && point.x < origin.x + size.width
             && point.y >= origin.y
-            && point.y <= origin.y + size.height
+            && point.y < origin.y + size.height
     }
 
 
