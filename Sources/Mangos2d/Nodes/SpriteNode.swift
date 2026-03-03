@@ -42,6 +42,12 @@ open class SpriteNode: Node, @MainActor RenderableNode {
         }
     }
 
+    /// How many times the texture repeats horizontally and vertically.
+    public var textureScale: Scale {
+        get { renderComponents[0].textureScale }
+        set { renderComponents[0].textureScale = newValue }
+    }
+
     /// The sprite’s color. Defaults to white.
     public var color: Color {
         get { renderComponents[0].color }

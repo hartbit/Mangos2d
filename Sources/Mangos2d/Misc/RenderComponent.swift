@@ -29,7 +29,7 @@ public final class RenderComponent {
                 _spriteFrame = nil
                 _size = newValue.size
                 updateTargetQuad()
-                updateTextureCoordinates(texture: newValue, sourceRect: Rect(origin: .zero, size: newValue.size))
+                updateTextureCoordinates()
             }
         }
     }
@@ -44,7 +44,7 @@ public final class RenderComponent {
                 _spriteFrame = newValue
                 _size = newValue.originalSize
                 updateTargetQuad()
-                updateTextureCoordinates(texture: newValue.texture, sourceRect: newValue.frame)
+                updateTextureCoordinates()
             }
         }
     }
@@ -66,6 +66,14 @@ public final class RenderComponent {
             _spriteFrame = nil
             _size = newValue
             updateTargetQuad()
+        }
+    }
+
+    public var textureScale: Scale = .identity {
+        didSet {
+            if textureScale != oldValue {
+                updateTextureCoordinates()
+            }
         }
     }
 
@@ -213,15 +221,24 @@ public final class RenderComponent {
         vertices[3].color.a = alpha
     }
 
-    private func updateTextureCoordinates(texture: Texture, sourceRect: Rect) {
-        let left = Float(sourceRect.x / texture.size.width)
-        let right = Float((sourceRect.x + sourceRect.width) / texture.size.width)
-        let top = Float(sourceRect.y / texture.size.height)
-        let bottom = Float((sourceRect.y + sourceRect.height) / texture.size.height)
-        vertices[0].tex_coord = SDL_FPoint(x: left, y: top)
-        vertices[1].tex_coord = SDL_FPoint(x: right, y: top)
-        vertices[2].tex_coord = SDL_FPoint(x: right, y: bottom)
-        vertices[3].tex_coord = SDL_FPoint(x: left, y: bottom)
+    private func updateTextureCoordinates() {
+        guard let texture = _texture else { return }
+        let sourceRect = _spriteFrame?.frame ?? Rect(origin: .zero, size: texture.size)
+
+        let left = sourceRect.x / texture.size.width
+        let right = (sourceRect.x + sourceRect.width) / texture.size.width
+        let top = sourceRect.y / texture.size.height
+        let bottom = (sourceRect.y + sourceRect.height) / texture.size.height
+
+        let leftF = Float(left)
+        let topF = Float(top)
+        let tiledRightF = Float(left + (right - left) * textureScale.x)
+        let tiledBottomF = Float(top + (bottom - top) * textureScale.y)
+
+        vertices[0].tex_coord = SDL_FPoint(x: leftF, y: topF)
+        vertices[1].tex_coord = SDL_FPoint(x: tiledRightF, y: topF)
+        vertices[2].tex_coord = SDL_FPoint(x: tiledRightF, y: tiledBottomF)
+        vertices[3].tex_coord = SDL_FPoint(x: leftF, y: tiledBottomF)
     }
 }
 
