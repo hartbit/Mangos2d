@@ -74,7 +74,7 @@ open class Node {
     public private(set) var children: [Node] = []
 
     /// The parent of the node.
-    private weak var parent: Node?
+    public private(set) weak var parent: Node?
 
     /// The render queue handling the node when the node is in the active scene.
     internal var renderQueue: RenderQueue?
@@ -335,6 +335,7 @@ extension Node {
     }
 
     internal func onEnterRecursive(_ renderQueue: RenderQueue) {
+        guard self.renderQueue == nil else { return }
         self.renderQueue = renderQueue
 
         if let renderableNode = self as? RenderableNode {

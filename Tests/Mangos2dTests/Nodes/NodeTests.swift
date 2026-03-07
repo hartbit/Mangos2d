@@ -575,6 +575,34 @@ struct NodeTests {
             #expect(child.onEnterCallCount == 1)
             #expect(grandchild.onEnterCallCount == 1)
         }
+
+        @Test func childAddedDuringOnEnterIsNotEnteredTwice() async throws {
+            class ParentNode: Node {
+                let dynamicChild = ChildNode()
+
+                override func onEnter() {
+                    super.onEnter()
+                    addChild(dynamicChild)
+                }
+            }
+
+            class ChildNode: Node {
+                var onEnterCallCount = 0
+
+                override func onEnter() {
+                    super.onEnter()
+                    onEnterCallCount += 1
+                }
+            }
+
+            let scene = Scene()
+            let parent = ParentNode()
+            scene.addChild(parent)
+
+            Director.shared.presentScene(scene)
+
+            #expect(parent.dynamicChild.onEnterCallCount == 1)
+        }
     }
 
     @MainActor
