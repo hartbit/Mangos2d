@@ -19,7 +19,7 @@ private struct GroupAction: TypedAction {
 
     func update(node: Node, context: inout GroupActionContext, deltaTime: TimeInterval) {
         for (i, action) in actions.enumerated() {
-            if context.childElapsedTimes[i] < action.duration {
+            if context.childElapsedTimes[i] < action.duration || (action.duration == 0 && context.childElapsedTimes[i] == 0) {
                 action.update(node, context: &context.childContexts[i], deltaTime: deltaTime)
                 context.childElapsedTimes[i] += deltaTime
             }

@@ -37,6 +37,20 @@ struct GroupActionTests {
         #expect(second == true)
     }
 
+    @Test func executesZeroDurationActionsInGroup() async throws {
+        let node = Node()
+        var executed = false
+
+        let action = Action.group([
+            .wait(forDuration: 0.5),
+            .run { executed = true }
+        ])
+        node.run(action)
+
+        node.update(deltaTime: 0.1)
+        #expect(executed == true)
+    }
+
     @Test func completesWhenLongestChildCompletes() async throws {
         let node = Node()
         let action = Action.group([
