@@ -131,6 +131,30 @@ struct SequenceActionTests {
         #expect(!node.hasActions())
     }
     
+    @Test func doesNotSkipActionsWhenPreviousActionIsLonger() async throws {
+        let node = Node()
+        var secondRan = false
+        var thirdRan = false
+
+        let action = Action.sequence([
+            .wait(forDuration: 2.0),
+            .wait(forDuration: 1.0),
+            .run { secondRan = true },
+            .run { thirdRan = true },
+        ])
+        node.run(action)
+
+        // Complete the first wait
+        node.update(deltaTime: 2.0)
+        #expect(secondRan == false, "Should not skip past the second wait")
+        #expect(thirdRan == false)
+
+        // Complete the second wait
+        node.update(deltaTime: 1.0)
+        #expect(secondRan == true)
+        #expect(thirdRan == true)
+    }
+
     @Test func handlesNestedSequences() async throws {
         let node = Node()
         var executionOrder: [Int] = []

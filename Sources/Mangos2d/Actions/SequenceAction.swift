@@ -34,6 +34,7 @@ private struct SequenceAction: TypedAction {
             }
 
             dt = context.currentActionElapsedTime - currentAction.duration
+            context.currentActionElapsedTime = 0
             context.currentActionIndex += 1
             currentAction = actions[context.currentActionIndex]
             context.currentActionContext = currentAction.start(with: node)
