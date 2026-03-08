@@ -6,13 +6,22 @@ private struct FadeColorTransition: TypedTransition {
 
     func start(from sourceScene: Scene, to targetScene: Scene, in transitionScene: Scene) -> Action {
         let halfDuration = TimeInterval(duration / 2)
-
-        transitionScene.backgroundColor = color
-        targetScene.alpha = 0
+        let overlay = RectNode(size: Director.shared.windowSize)
+        overlay.name = "Overlay"
+        overlay.color = color
+        overlay.anchorPoint = .zero
+        overlay.alpha = 0
+        overlay.zPosition = 1000
+        transitionScene.addChild(overlay)
+        targetScene.isHidden = true
 
         return .sequence([
-            .runOnChild(withName: "Source", action: .fadeOut(withDuration: halfDuration)),
-            .runOnChild(withName: "Target", action: .fadeIn(withDuration: halfDuration))
+            .runOnChild(withName: "Overlay", action: .fadeIn(withDuration: halfDuration)),
+            .run {
+                sourceScene.isHidden = true
+                targetScene.isHidden = false
+            },
+            .runOnChild(withName: "Overlay", action: .fadeOut(withDuration: halfDuration))
         ])
     }
 }

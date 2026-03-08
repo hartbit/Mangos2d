@@ -163,11 +163,14 @@ public extension Director {
 
             self.scene = transitionScene
 
+            transitionScene.renderQueue = renderQueue
             let action = transition.start(from: sourceScene, to: targetScene, in: transitionScene)
             transitionScene.run(action) {
                 sourceScene.removeFromParent()
-                self.scene = targetScene
                 targetScene.removeFromHierarchy(onExitDisabled: true)
+                let remainingChildren = transitionScene.children.filter { $0 !== sourceScene && $0 !== targetScene }
+                transitionScene.removeChildren(in: remainingChildren)
+                self.scene = targetScene
                 targetScene.onEnterTransitionDidFinishRecursive()
             }
         } else {
