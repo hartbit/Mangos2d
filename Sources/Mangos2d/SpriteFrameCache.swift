@@ -70,6 +70,19 @@ public extension SpriteFrameCache {
         return entry.spriteFrame
     }
 
+    #if DEBUG
+    /// Returns the name of a sprite frame in the cache by matching its texture and frame rect.
+    func name(of spriteFrame: SpriteFrame) -> String? {
+        for (name, entry) in spriteFrames {
+            let cached = entry.spriteFrame
+            if cached.texture === spriteFrame.texture && cached.frame == spriteFrame.frame {
+                return name
+            }
+        }
+        return nil
+    }
+    #endif
+
     /// Removes all sprite frames from the cache.
     func removeAllSpriteFrames() {
         spriteFrames.removeAll()

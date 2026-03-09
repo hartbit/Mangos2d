@@ -199,6 +199,20 @@ internal class RenderQueue {
         return result
     }
 
+    #if DEBUG
+    /// Returns a mapping from node ObjectIdentifier to its first render order index.
+    internal func renderOrderMap() -> [ObjectIdentifier: Int] {
+        var map: [ObjectIdentifier: Int] = [:]
+        for (index, pair) in sortedComponents.enumerated() {
+            let id = ObjectIdentifier(pair.node)
+            if map[id] == nil {
+                map[id] = index
+            }
+        }
+        return map
+    }
+    #endif
+
     private func checkFullSortThreshold() {
         let uniqueNodeCount = Set(sortedComponents.map { ObjectIdentifier($0.node) }).count
         if dirtyNodes.count > Int(Double(uniqueNodeCount) * RenderQueue.fullSortThreshold) {
