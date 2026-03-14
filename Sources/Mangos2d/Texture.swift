@@ -11,11 +11,15 @@ public final class Texture {
 
     private var state: State
 
-    internal init(surface: UnsafeMutablePointer<SDL_Surface>) {
+    public let contentScaleFactor: Int
+
+    internal init(surface: UnsafeMutablePointer<SDL_Surface>, contentScaleFactor: Int = 1) {
+        self.contentScaleFactor = contentScaleFactor
         state = .surface(surface)
     }
 
     internal init(size: Size, createTexture: @escaping (any Renderer) -> UnsafeMutablePointer<SDL_Texture>) {
+        self.contentScaleFactor = 1
         state = .callback(size, createTexture)
     }
 

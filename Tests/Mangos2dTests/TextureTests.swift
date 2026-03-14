@@ -9,6 +9,7 @@ struct TextureTests {
     @MainActor
     struct TextureCacheIntegrationTests {
         init() {
+            Director.shared.displayScale = 1
             given(mockSDL).destroySurface(.any).willReturn()
         }
 

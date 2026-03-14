@@ -22,7 +22,7 @@ public final class Director {
     public internal(set) var windowSize: Size = .zero
 
     /// The display scale.
-    public private(set) var displayScale: Double = 1
+    public internal(set) var displayScale: Double = 1
 
     /// The safe area of the window in points, accounting for system UI like notches and status bars.
     public var safeArea: Rect {

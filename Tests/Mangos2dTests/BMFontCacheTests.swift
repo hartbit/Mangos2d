@@ -16,6 +16,7 @@ struct BMFontCacheTests {
     @MainActor
     struct AddFontAtPathTests {
         init() {
+            Director.shared.displayScale = 1
             BMFontCache.shared.removeAllFonts()
         }
 
@@ -153,6 +154,7 @@ struct BMFontCacheTests {
     @MainActor
     struct RemoveAllFontsTests {
         init() {
+            Director.shared.displayScale = 1
             BMFontCache.shared.removeAllFonts()
         }
 
@@ -252,7 +254,8 @@ private func createSampleBMFont(face: String = "Test Font", size: UInt16 = 32) -
         common: common,
         pagePaths: ["test.png"],
         chars: [char65: char],
-        kernings: [BMFont.KerningPair(first: char65, second: char66): kerning]
+        kernings: [BMFont.KerningPair(first: char65, second: char66): kerning],
+        contentScaleFactor: 1
     )
 }
 

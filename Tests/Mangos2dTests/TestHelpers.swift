@@ -133,6 +133,7 @@ struct MockSDLTrait: TestTrait, SuiteTrait, TestScoping {
             sdl = mockSDL
             try await function()
             mockSDL.reset()
+            await MainActor.run { Director.shared.displayScale = 1 }
             sdl = realSDL
         }
     }

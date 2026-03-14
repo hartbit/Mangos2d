@@ -89,6 +89,7 @@ public final class BMFontCache {
     }
 
     private func parseFont(atPath path: String) -> BMFont {
-        return try! BMFont(path: path)
+        let resolved = resolveAssetPath(path)
+        return try! BMFont(path: resolved.path, contentScaleFactor: resolved.scaleFactor)
     }
 }

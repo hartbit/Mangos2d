@@ -27,7 +27,7 @@ public final class RenderComponent {
             if let newValue {
                 _texture = newValue
                 _spriteFrame = nil
-                _size = newValue.size
+                _size = newValue.size / Double(newValue.contentScaleFactor)
                 updateTargetQuad()
                 updateTextureCoordinates()
             }
@@ -155,7 +155,8 @@ public final class RenderComponent {
 
     private func updateTargetQuad() {
         if let texture = _texture {
-            let sourceSize = _spriteFrame?.frame.size ?? texture.size
+            let scaleFactor = _spriteFrame?.contentScaleFactor ?? texture.contentScaleFactor
+            let sourceSize = (_spriteFrame?.frame.size ?? texture.size) / Double(scaleFactor)
             let targetRect = Rect(
                 origin: Point(x: -sourceSize.width / 2, y: -sourceSize.height / 2),
                 size: sourceSize

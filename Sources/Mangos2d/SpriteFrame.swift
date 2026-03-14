@@ -8,6 +8,9 @@ public struct SpriteFrame {
 
     private let textureSource: TextureSource
 
+    /// The content scale factor for this sprite frame (1 for @1x, 2 for @2x, etc.).
+    public let contentScaleFactor: Int
+
     /// Gets the texture's path, if available.
     public var texturePath: String? {
         switch textureSource {
@@ -22,7 +25,7 @@ public struct SpriteFrame {
     public var texture: Texture {
         switch textureSource {
         case .path(let path):
-            return TextureCache.shared.addTexture(atPath: path)
+            return TextureCache.shared.addTexture(atExactPath: path)
         case .reference(let texture):
             return texture
         }
@@ -47,14 +50,16 @@ public struct SpriteFrame {
     ///     - rotated: Whether the sprite was rotated 90 degrees when packed into the sheet.
     ///     - offset: The offset from the top-left corner of the sprite that was trimmed when packed.
     ///     - originalSize: The original size of the sprite before packing.
-    public init(texturePath: String, frame: Rect, rotated: Bool, offset: Point, originalSize: Size) {
+    ///     - contentScaleFactor: The content scale factor (1 for @1x, 2 for @2x, etc.).
+    public init(texturePath: String, frame: Rect, rotated: Bool, offset: Point, originalSize: Size, contentScaleFactor: Int = 1) {
         self.textureSource = .path(texturePath)
         self.frame = frame
         self.rotated = rotated
-        self.offset = offset
-        self.originalSize = originalSize
+        self.contentScaleFactor = contentScaleFactor
+        self.offset = offset / Double(contentScaleFactor)
+        self.originalSize = originalSize / Double(contentScaleFactor)
     }
-    
+
     /// Creates a sprite frame with a direct texture reference.
     /// - Parameters:
     ///     - texturePath: The path to the sprite sheet `Texture` on disk.
@@ -62,11 +67,13 @@ public struct SpriteFrame {
     ///     - rotated: Whether the sprite was rotated 90 degrees when packed into the sheet.
     ///     - offset: The offset from the top-left corner of the sprite that was trimmed when packed.
     ///     - originalSize: The original size of the sprite before packing.
-    public init(texture: Texture, frame: Rect, rotated: Bool, offset: Point, originalSize: Size) {
+    ///     - contentScaleFactor: The content scale factor (1 for @1x, 2 for @2x, etc.).
+    public init(texture: Texture, frame: Rect, rotated: Bool, offset: Point, originalSize: Size, contentScaleFactor: Int = 1) {
         self.textureSource = .reference(texture)
         self.frame = frame
         self.rotated = rotated
-        self.offset = offset
-        self.originalSize = originalSize
+        self.contentScaleFactor = contentScaleFactor
+        self.offset = offset / Double(contentScaleFactor)
+        self.originalSize = originalSize / Double(contentScaleFactor)
     }
 }

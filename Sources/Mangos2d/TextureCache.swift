@@ -38,6 +38,21 @@ public final class TextureCache {
         if let texture = texture(forKey: path) {
             return texture
         } else {
+            let resolved = resolveAssetPath(path)
+            let surface = sdl.loadImage(at: resolved.path)
+            let texture = Texture(surface: surface, contentScaleFactor: resolved.scaleFactor)
+            textures[path] = Weak(value: texture)
+            return texture
+        }
+    }
+
+    /// Loads a texture from the exact path without resolving @2x/@3x variants.
+    /// Used internally when the path already points to a resolved asset.
+    @discardableResult
+    internal func addTexture(atExactPath path: String) -> Texture {
+        if let texture = texture(forKey: path) {
+            return texture
+        } else {
             let surface = sdl.loadImage(at: path)
             let texture = Texture(surface: surface)
             textures[path] = Weak(value: texture)

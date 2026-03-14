@@ -7,6 +7,56 @@ import Mockable
 struct RenderComponentTests {
 
     @MainActor
+    struct ContentScaleFactorTests {
+        init() {
+            given(mockSDL).destroySurface(.any).willReturn()
+            given(mockSDL).destroyTexture(.any).willReturn()
+        }
+
+        @Test
+        func textureSetterDividesSizeByContentScaleFactor() {
+            let surface = createMockSurface(width: 200, height: 200)
+            let texture = Texture(surface: surface, contentScaleFactor: 2)
+
+            let component = RenderComponent(texture: texture)
+
+            #expect(component.size.width.isApproximatelyEqual(to: 100))
+            #expect(component.size.height.isApproximatelyEqual(to: 100))
+        }
+
+        @Test
+        func spriteFrameWithContentScaleFactorProducesLogicalSize() {
+            let surface = createMockSurface(width: 200, height: 200)
+            let texture = Texture(surface: surface)
+            let spriteFrame = SpriteFrame(
+                texture: texture,
+                frame: Rect(x: 0, y: 0, width: 200, height: 200),
+                rotated: false,
+                offset: .zero,
+                originalSize: Size(width: 200, height: 200),
+                contentScaleFactor: 2
+            )
+
+            let component = RenderComponent(spriteFrame: spriteFrame)
+
+            // originalSize is halved by contentScaleFactor in SpriteFrame init
+            #expect(component.size.width.isApproximatelyEqual(to: 100))
+            #expect(component.size.height.isApproximatelyEqual(to: 100))
+        }
+
+        @Test
+        func at1xTextureKeepsOriginalSize() {
+            let surface = createMockSurface(width: 100, height: 100)
+            let texture = Texture(surface: surface, contentScaleFactor: 1)
+
+            let component = RenderComponent(texture: texture)
+
+            #expect(component.size.width.isApproximatelyEqual(to: 100))
+            #expect(component.size.height.isApproximatelyEqual(to: 100))
+        }
+    }
+
+    @MainActor
     struct BlendModeTests {
         @Test
         func setsBlendModeAroundRenderWhenNoTexture() {

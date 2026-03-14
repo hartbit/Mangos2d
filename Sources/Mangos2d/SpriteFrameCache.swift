@@ -99,16 +99,17 @@ public extension SpriteFrameCache {
             return
         }
 
-        let data = sdl.loadFile(at: path)
+        let resolved = resolveAssetPath(path)
+        let data = sdl.loadFile(at: resolved.path)
 
         let definition: SpriteSheet
         do {
             definition = try decoder.decode(SpriteSheet.self, from: data)
         } catch {
-            preconditionFailure("Failed to parse sprite sheet at \(path): \(error)")
+            preconditionFailure("Failed to parse sprite sheet at \(resolved.path): \(error)")
         }
 
-        let texturePath = FilePath(path).removingLastComponent().appending(definition.meta.image).string
+        let texturePath = FilePath(resolved.path).removingLastComponent().appending(definition.meta.image).string
 
         for (name, sprite) in definition.frames {
             // TexturePacker stores frame dimensions in original (unrotated) space.
@@ -122,7 +123,8 @@ public extension SpriteFrameCache {
                 frame: frame,
                 rotated: sprite.rotated,
                 offset: Point(x: sprite.spriteSourceSize.x, y: sprite.spriteSourceSize.y),
-                originalSize: sprite.sourceSize
+                originalSize: sprite.sourceSize,
+                contentScaleFactor: resolved.scaleFactor
             )
             spriteFrames[name] = SpriteFrameEntry(spriteFrame: spriteFrame, spriteSheetPath: path)
         }

@@ -242,13 +242,14 @@ public class LabelNode: Node, @MainActor RenderableNode {
         let normalizedText = text.precomposedStringWithCanonicalMapping
         let chars = calculateCharMetrics(for: normalizedText, font: font)
         let breakBehaviors = LineBreaker().findBreakBehaviors(for: normalizedText)
-        let lines = breakLines(for: chars, with: breakBehaviors)
+        let lines = breakLines(for: chars, with: breakBehaviors, font: font)
         return createBMRenderComponents(for: lines, font: font)
     }
 
     /// Calculate the BMFont.Char (if available) for each character in the text and calculate it's advance, including
     /// kerning.
     private func calculateCharMetrics(for text: String, font: BMFont) -> [CharMetric] {
+        let scaleFactor = Double(font.contentScaleFactor)
         return text
             // Get unicode scalars.
             .unicodeScalars
@@ -257,25 +258,29 @@ public class LabelNode: Node, @MainActor RenderableNode {
             // Map to a CharComponent structure.
             .map { (scalar, nextScalar) in
                 let char = bmChar(for: scalar, font: font)
-                let advance = char.map { Int($0.xadvance + (nextScalar.map { font.kerning(between: scalar, and: $0) } ?? 0)) } ?? 0
+                let advance = char.map { char in
+                    let kerning = nextScalar.map { font.kerning(between: scalar, and: $0) } ?? 0
+                    return Double(char.xadvance + kerning) / scaleFactor
+                } ?? 0
                 return CharMetric(char: char, advance: advance)
             }
     }
 
     /// Breaks the characters into lines using the computed break behaviors.
-    private func breakLines(for charMetrics: [CharMetric], with breakBehaviors: [BreakBehavior]) -> [LineMetric] {
+    private func breakLines(for charMetrics: [CharMetric], with breakBehaviors: [BreakBehavior], font: BMFont) -> [LineMetric] {
         guard !charMetrics.isEmpty else { return [] }
 
         var lines: [LineMetric] = []
 
         var index = 0
-        var cursorX = 0
-        var lineWidth = 0
+        var cursorX = 0.0
+        var lineWidth = 0.0
         var lineStartIndex = 0
         var lastBreakOpportunityIndex = 0
-        var lastBreakOpportunityLineWidth = 0
+        var lastBreakOpportunityLineWidth = 0.0
+        let scaleFactor = Double(font.contentScaleFactor)
 
-        func addLine(to index: Int, width: Int) {
+        func addLine(to index: Int, width: Double) {
             lines.append(LineMetric(chars: charMetrics[lineStartIndex...index], width: width))
             cursorX = 0
             lineStartIndex = index + 1
@@ -289,10 +294,10 @@ public class LabelNode: Node, @MainActor RenderableNode {
             // Update line width, only if the current character is not whitespace.
             // Whitespace at the end of lines don't contribute to line width.
             if let char = metric.char, !char.id.properties.isWhitespace {
-                lineWidth = cursorX + Int(char.xoffset) + Int(char.width)
+                lineWidth = cursorX + Double(char.xoffset) / scaleFactor + Double(char.width) / scaleFactor
             }
 
-            let needsWrapping = wrapWidth.map { lineWidth > $0 } ?? false
+            let needsWrapping = wrapWidth.map { lineWidth > Double($0) } ?? false
 
             // If we need to wrap and there is a previous break opportunity on this line,
             if needsWrapping && lastBreakOpportunityIndex >= lineStartIndex {
@@ -327,9 +332,11 @@ public class LabelNode: Node, @MainActor RenderableNode {
     }
 
     private func createBMRenderComponents(for lines: [LineMetric], font: BMFont) -> [RenderComponent] {
-        let width = wrapWidth ?? lines.lazy.map { $0.width }.max() ?? 0
-        let height = lines.count * Int(font.common.lineHeight) + max(lines.count - 1, 0) * lineSpacing
-        _bmSize = Size(width: Double(width), height: Double(height))
+        let scaleFactor = Double(font.contentScaleFactor)
+        let scaledLineHeight = Double(font.common.lineHeight) / scaleFactor
+        let width = wrapWidth.map(Double.init) ?? lines.lazy.map { $0.width }.max() ?? 0
+        let height = Double(lines.count) * scaledLineHeight + Double(max(lines.count - 1, 0) * lineSpacing)
+        _bmSize = Size(width: width, height: height)
 
         // Apply anchor point.
         let anchorOffset = Point(
@@ -339,7 +346,7 @@ public class LabelNode: Node, @MainActor RenderableNode {
 
         var components: [RenderComponent] = []
         var cursor = Point(x: 0, y: 0)
-        let yAdvance = Double(Int(font.common.lineHeight) + lineSpacing)
+        let yAdvance = scaledLineHeight + Double(lineSpacing)
 
         for line in lines {
             cursor.x = 0
@@ -350,9 +357,9 @@ public class LabelNode: Node, @MainActor RenderableNode {
                 case .left:
                     break
                 case .center:
-                    cursor.x = Double((wrapWidth - line.width) / 2)
+                    cursor.x = (Double(wrapWidth) - line.width) / 2
                 case .right:
-                    cursor.x = Double(wrapWidth - line.width)
+                    cursor.x = Double(wrapWidth) - line.width
                 }
             }
 
@@ -372,19 +379,20 @@ public class LabelNode: Node, @MainActor RenderableNode {
                         originalSize: Size(
                             width: Double(char.width),
                             height: Double(char.height)
-                        )
+                        ),
+                        contentScaleFactor: font.contentScaleFactor
                     )
 
                     let component = RenderComponent(spriteFrame: spriteFrame)
                     component.color = self.color
                     component.offset = Point(
-                        x: cursor.x + Double(char.xoffset) + anchorOffset.x,
-                        y: cursor.y + Double(char.yoffset) + anchorOffset.y
+                        x: cursor.x + Double(char.xoffset) / scaleFactor + anchorOffset.x,
+                        y: cursor.y + Double(char.yoffset) / scaleFactor + anchorOffset.y
                     )
                     components.append(component)
                 }
 
-                cursor.x += Double(metric.advance)
+                cursor.x += metric.advance
             }
 
             cursor.y += yAdvance
@@ -409,12 +417,12 @@ public class LabelNode: Node, @MainActor RenderableNode {
 
 fileprivate struct CharMetric {
     let char: BMFont.Char?
-    let advance: Int
+    let advance: Double
 }
 
 fileprivate struct LineMetric {
     let chars: [CharMetric].SubSequence
-    let width: Int
+    let width: Double
 }
 
 extension Sequence {

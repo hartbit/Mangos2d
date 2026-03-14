@@ -9,6 +9,7 @@ struct TextureCacheTests {
     @MainActor
     struct AddTextureTests {
         init() {
+            Director.shared.displayScale = 1
             given(mockSDL).destroySurface(.any).willReturn()
             given(mockSDL).destroyTexture(.any).willReturn()
         }
@@ -54,8 +55,58 @@ struct TextureCacheTests {
     }
     
     @MainActor
+    struct AssetResolutionTests {
+        init() {
+            given(mockSDL).destroySurface(.any).willReturn()
+            given(mockSDL).destroyTexture(.any).willReturn()
+        }
+
+        @Test
+        func addTextureResolvesToAt2x() throws {
+            Director.shared.displayScale = 2
+            let mockSurface = createMockSurface(width: 64, height: 64)
+            given(mockSDL).getPathInfo(at: .value("sprite@2x.png")).willReturn(SDL_PathInfo())
+            given(mockSDL).loadImage(at: .value("sprite@2x.png")).willReturn(mockSurface)
+
+            let cache = TextureCache.shared
+            let texture = cache.addTexture(atPath: "sprite.png")
+
+            #expect(texture.contentScaleFactor == 2)
+        }
+
+        @Test
+        func addTextureAtExactPathSkipsResolution() throws {
+            Director.shared.displayScale = 2
+            let mockSurface = createMockSurface(width: 64, height: 64)
+            given(mockSDL).loadImage(at: .value("sprite@2x.png")).willReturn(mockSurface)
+
+            let cache = TextureCache.shared
+            let texture = cache.addTexture(atExactPath: "sprite@2x.png")
+
+            // Should not have called getPathInfo since resolution is skipped
+            verify(mockSDL).getPathInfo(at: .any).called(0)
+            #expect(texture.contentScaleFactor == 1) // exact path doesn't set scale factor
+        }
+
+        @Test
+        func cachesWithBasePathKey() throws {
+            Director.shared.displayScale = 2
+            let mockSurface = createMockSurface(width: 64, height: 64)
+            given(mockSDL).getPathInfo(at: .value("sprite@2x.png")).willReturn(SDL_PathInfo())
+            given(mockSDL).loadImage(at: .value("sprite@2x.png")).willReturn(mockSurface)
+
+            let cache = TextureCache.shared
+            let texture1 = cache.addTexture(atPath: "sprite.png")
+            let texture2 = cache.texture(forKey: "sprite.png")
+
+            #expect(texture1 === texture2)
+        }
+    }
+
+    @MainActor
     struct TextureRetrievalTests {
         init() {
+            Director.shared.displayScale = 1
             given(mockSDL).destroySurface(.any).willReturn()
         }
 
@@ -88,6 +139,7 @@ struct TextureCacheTests {
     @MainActor
     struct WeakReferenceTests {
         init() {
+            Director.shared.displayScale = 1
             given(mockSDL).destroySurface(.any).willReturn()
             given(mockSDL).destroyTexture(.any).willReturn()
         }
@@ -132,6 +184,7 @@ struct TextureCacheTests {
     @MainActor
     struct CacheManagementTests {
         init() {
+            Director.shared.displayScale = 1
             given(mockSDL).destroySurface(.any).willReturn()
             given(mockSDL).destroyTexture(.any).willReturn()
         }

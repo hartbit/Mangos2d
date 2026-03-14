@@ -96,6 +96,7 @@ struct SpriteFrameCacheTests {
     @MainActor
     struct SpriteSheetLoadingTests {
         init() {
+            Director.shared.displayScale = 1
             given(mockSDL).destroySurface(.any).willReturn()
         }
 
@@ -249,6 +250,54 @@ struct SpriteFrameCacheTests {
             #expect(cache.spriteFrame(named: "shared_name") == nil)
         }
         
+        @Test
+        func loadsAt2xSheetWhenAvailable() throws {
+            Director.shared.displayScale = 2
+            given(mockSDL).getPathInfo(at: .value("retina_sheet@2x.json")).willReturn(SDL_PathInfo())
+            given(mockSDL).loadFile(at: .value("retina_sheet@2x.json")).willReturn(
+                createMockSpriteSheetData(
+                    frameNames: ["retina_sprite1"],
+                    imageName: "retina_sheet@2x.png",
+                    frameSize: (64, 64),
+                    originalSize: (64, 64)
+                )
+            )
+
+            let cache = SpriteFrameCache.shared
+            cache.addSpriteFrames(fromSheetAtPath: "retina_sheet.json")
+
+            let frame = cache.spriteFrame(named: "retina_sprite1")
+            #expect(frame != nil)
+            #expect(frame?.contentScaleFactor == 2)
+            // originalSize should be halved to logical points
+            #expect(frame?.originalSize.width.isApproximatelyEqual(to: 32) ?? false)
+            #expect(frame?.originalSize.height.isApproximatelyEqual(to: 32) ?? false)
+            // frame stays in pixel coordinates
+            #expect(frame?.frame.width.isApproximatelyEqual(to: 64) ?? false)
+            #expect(frame?.frame.height.isApproximatelyEqual(to: 64) ?? false)
+        }
+
+        @Test
+        func fallsBackToBaseSheetWhenNoAt2xExists() throws {
+            Director.shared.displayScale = 2
+            given(mockSDL).getPathInfo(at: .value("fallback_sheet@2x.json")).willReturn(nil)
+            given(mockSDL).loadFile(at: .value("fallback_sheet.json")).willReturn(
+                createMockSpriteSheetData(
+                    frameNames: ["fallback_sprite1"],
+                    imageName: "fallback_sheet.png",
+                    frameSize: (32, 32)
+                )
+            )
+
+            let cache = SpriteFrameCache.shared
+            cache.addSpriteFrames(fromSheetAtPath: "fallback_sheet.json")
+
+            let frame = cache.spriteFrame(named: "fallback_sprite1")
+            #expect(frame != nil)
+            #expect(frame?.contentScaleFactor == 1)
+            #expect(frame?.originalSize.width.isApproximatelyEqual(to: 32) ?? false)
+        }
+
         @Test
         func removeSpriteFrameFromSheetTrackedFrameUnloadsSheet() throws {
             given(mockSDL).loadFile(at: .value("tracked_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["tracked_frame"], imageName: "tracked_sheet.png"))

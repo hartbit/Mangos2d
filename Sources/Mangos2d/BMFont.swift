@@ -194,6 +194,7 @@ public struct BMFont: Equatable, Sendable {
     public let pagePaths: [String]
     public let chars: [Unicode.Scalar: Char]
     public let kernings: [KerningPair: Kerning]
+    public let contentScaleFactor: Int
 
     public func kerning(between scalar: Unicode.Scalar, and nextScalar: Unicode.Scalar) -> Int16 {
         let kerningPair = BMFont.KerningPair(first: scalar, second: nextScalar)
@@ -531,6 +532,7 @@ extension BMFont {
 
     private struct BMFontParser: Parser {
         let dir: String
+        let contentScaleFactor: Int
 
         var body: some Parser<Substring, BMFont> {
             Parse {
@@ -546,23 +548,30 @@ extension BMFont {
                 let kernings = Dictionary(uniqueKeysWithValues: kerningsList.map { kerning in
                     return (KerningPair(first: kerning.first, second: kerning.second), kerning)
                 })
-                return BMFont(info: info, common: common, pagePaths: pagePaths, chars: chars, kernings: kernings)
+                return BMFont(
+                    info: info,
+                    common: common,
+                    pagePaths: pagePaths,
+                    chars: chars,
+                    kernings: kernings,
+                    contentScaleFactor: contentScaleFactor
+                )
             }
         }
     }
 
-    internal init(path: String) throws {
+    internal init(path: String, contentScaleFactor: Int = 1) throws {
         let data = sdl.loadFile(at: path)
         guard let text = String(data: data, encoding: .utf8) else {
             preconditionFailure("Invalid bmfont contents")
         }
 
         let dir = FilePath(path).removingLastComponent().string
-        try self.init(text: text, dir: dir)
+        try self.init(text: text, dir: dir, contentScaleFactor: contentScaleFactor)
     }
 
-    internal init(text: String, dir: String) throws {
-        let parser = BMFontParser(dir: dir)
+    internal init(text: String, dir: String, contentScaleFactor: Int = 1) throws {
+        let parser = BMFontParser(dir: dir, contentScaleFactor: contentScaleFactor)
         self = try parser.parse(text[...])
     }
 }
