@@ -1,5 +1,9 @@
 import Foundation
+#if canImport(ICU)
 import ICU
+#else
+import _FoundationICU
+#endif
 
 /// Represents the break behavior at a position between characters
 internal enum BreakBehavior: String, Equatable, CustomStringConvertible {
@@ -49,19 +53,31 @@ internal struct LineBreaker {
         let generalCategory = memoize { $0.properties.generalCategory }
         let eastAsianWidth = memoize { scalar in
             let char = UChar32(scalar.value)
+            #if canImport(ICU)
             let value = u_getIntPropertyValue(char, UCHAR_EAST_ASIAN_WIDTH)
+            #else
+            let value = swift_u_getIntPropertyValue(char, UCHAR_EAST_ASIAN_WIDTH)
+            #endif
             return UEastAsianWidth(rawValue: UInt32(value))
         }
 
         let extendedPictographic = memoize { scalar in
             let char = UChar32(scalar.value)
+            #if canImport(ICU)
             let value = u_getIntPropertyValue(char, UCHAR_EXTENDED_PICTOGRAPHIC)
+            #else
+            let value = swift_u_getIntPropertyValue(char, UCHAR_EXTENDED_PICTOGRAPHIC)
+            #endif
             return value > 0
         }
 
         let lineBreak = memoize { scalar -> ULineBreak in
             let char = UChar32(scalar.value)
+            #if canImport(ICU)
             let value = u_getIntPropertyValue(char, UCHAR_LINE_BREAK)
+            #else
+            let value = swift_u_getIntPropertyValue(char, UCHAR_LINE_BREAK)
+            #endif
             let lineBreak = ULineBreak(rawValue: UInt32(value))
 
             // LB1: Assign a line breaking class to each code point of the input. Resolve AI, CB, CJ, SA, SG, and XX into other line breaking classes depending on criteria outside the scope of this algorithm.
@@ -623,11 +639,19 @@ fileprivate extension UEastAsianWidth {
 
 extension Unicode.Scalar {
     public var lineBreak: ULineBreak {
+        #if canImport(ICU)
         return ULineBreak(rawValue: UInt32(u_getIntPropertyValue(UChar32(value), UCHAR_LINE_BREAK)))
+        #else
+        return ULineBreak(rawValue: UInt32(swift_u_getIntPropertyValue(UChar32(value), UCHAR_LINE_BREAK)))
+        #endif
     }
 
     public var extendedPictographic: Bool {
+        #if canImport(ICU)
         return u_getIntPropertyValue(UChar32(value), UCHAR_EXTENDED_PICTOGRAPHIC) > 0
+        #else
+        return swift_u_getIntPropertyValue(UChar32(value), UCHAR_EXTENDED_PICTOGRAPHIC) > 0
+        #endif
     }
 }
 

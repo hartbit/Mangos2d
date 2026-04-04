@@ -68,13 +68,13 @@ let package = Package(
                 .unsafeFlags(
                     [
                         "-L",
-                        "Dependencies/SDL/build/android/lib/arm64-v8a",
+                        "\(Context.packageDirectory)/Dependencies/SDL/build/android/lib/arm64-v8a",
                         "-L",
-                        "Dependencies/SDL_image/build/android/lib/arm64-v8a",
+                        "\(Context.packageDirectory)/Dependencies/SDL_image/build/android/lib/arm64-v8a",
                         "-L",
-                        "Dependencies/SDL_ttf/build/android/lib/arm64-v8a",
+                        "\(Context.packageDirectory)/Dependencies/SDL_ttf/build/android/lib/arm64-v8a",
                         "-L",
-                        "Dependencies/SDL_mixer/build/android/lib/arm64-v8a",
+                        "\(Context.packageDirectory)/Dependencies/SDL_mixer/build/android/lib/arm64-v8a",
                     ], .when(platforms: [.android])),
             ]
         ),
@@ -154,6 +154,10 @@ let package = Package(
                     .when(platforms: [.iOS])
                 ),
                 .headerSearchPath(
+                    "../../Dependencies/SDL/include",
+                    .when(platforms: [.android])
+                ),
+                .headerSearchPath(
                     "../../Dependencies/SDL_ttf/include",
                     .when(platforms: [.android])
                 ),
@@ -176,6 +180,10 @@ let package = Package(
                 .headerSearchPath(
                     "Sources/SDL3_mixer.xcframework/macos-arm64_x86_64/Headers",
                     .when(platforms: [.iOS])
+                ),
+                .headerSearchPath(
+                    "../../Dependencies/SDL/include",
+                    .when(platforms: [.android])
                 ),
                 .headerSearchPath(
                     "../../Dependencies/SDL_mixer/include",

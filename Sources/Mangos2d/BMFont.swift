@@ -1,4 +1,4 @@
-import System
+import SystemPackage
 import Foundation
 import Parsing
 
@@ -179,10 +179,10 @@ public struct BMFont: Equatable, Sendable {
     public struct KerningPair: Equatable, Hashable, Sendable {
         /// The first character.
         public let first: Unicode.Scalar
-        
+
         /// The second character.
         public let second: Unicode.Scalar
-        
+
         public init(first: Unicode.Scalar, second: Unicode.Scalar) {
             self.first = first
             self.second = second

@@ -28,9 +28,15 @@ public final class Director {
     public var safeArea: Rect {
         var rect = SDL_Rect()
         SDL_GetWindowSafeArea(window, &rect)
+        // Android returns pixel coordinates, iOS returns point coordinates.
+        #if os(Android)
+        let scale = displayScale
+        #else
+        let scale = 1.0
+        #endif
         return Rect(
-            origin: Point(x: Double(rect.x), y: Double(rect.y)),
-            size: Size(width: Double(rect.w), height: Double(rect.h))
+            origin: Point(x: Double(rect.x) / scale, y: Double(rect.y) / scale),
+            size: Size(width: Double(rect.w) / scale, height: Double(rect.h) / scale)
         )
     }
 
@@ -89,11 +95,11 @@ public extension Director {
         try sdlCall(SDL_CreateWindowAndRenderer(appName, windowWidth, windowHeight, windowFlags, &window, &rendererPtr))
         renderer = SDLRenderer(rendererPtr)
 
-        var width: Int32 = 0
-        var height: Int32 = 0
-        try sdlCall(SDL_GetWindowSize(window, &width, &height))
-        windowSize = Size(width: Double(width), height: Double(height))
+        var pixelWidth: Int32 = 0
+        var pixelHeight: Int32 = 0
+        try sdlCall(SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight))
         displayScale = Double(try sdlCall(SDL_GetWindowDisplayScale(window)))
+        windowSize = Size(width: Double(pixelWidth) / displayScale, height: Double(pixelHeight) / displayScale)
 
         try sdlCall(SDL_ShowWindow(window))
         renderer.setVSync(interval: 1)

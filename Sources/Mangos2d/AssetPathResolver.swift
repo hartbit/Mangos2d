@@ -1,4 +1,4 @@
-import System
+import SystemPackage
 
 @MainActor
 internal func resolveAssetPath(_ path: String) -> (path: String, scaleFactor: Int) {

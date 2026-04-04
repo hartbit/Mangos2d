@@ -1,4 +1,4 @@
-import System
+import SystemPackage
 import Foundation
 
 /// A main-actor cache for managing sprite frame resources in the Mangos2d engine.

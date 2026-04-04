@@ -1,7 +1,7 @@
 import Testing
 import Foundation
 import Mockable
-import System
+import SystemPackage
 @testable import Mangos2d
 
 @Suite(.mockingSDL)
