@@ -57,6 +57,7 @@ public final class Director {
     private var framesSinceLastFpsUpdate: UInt64 = 0
     private var deltaTimeSinceLastFpsUpdate: TimeInterval = 0
     private let eventDispatcher = EventDispatcher()
+    private var pendingScreenshotPath: String?
 
     /// A Boolean value that determines whether the Director ignores sibling order when rendering drawable nodes.
     ///
@@ -125,6 +126,11 @@ public extension Director {
 
             renderQueue.render(with: renderer)
 
+            if let path = pendingScreenshotPath {
+                try captureScreenshot(to: path)
+                pendingScreenshotPath = nil
+            }
+
             renderer.present()
         }
 
@@ -151,6 +157,30 @@ public extension Director {
         SDL_Quit()
     }
     
+    /// Queues a screenshot of the current frame's render target. The capture runs inside the next
+    /// `iterate()` between the render pass and the present call, so the pixels reflect exactly what
+    /// is about to be shown on screen.
+    /// - Parameter path: Absolute path to the output PNG file.
+    func requestScreenshot(to path: String) {
+        pendingScreenshotPath = path
+    }
+
+    /// Posts a quit event, triggering a clean shutdown through `SDL_AppQuit`.
+    func requestQuit() {
+        var event = SDL_Event()
+        event.type = SDL_EVENT_QUIT.rawValue
+        _ = SDL_PushEvent(&event)
+    }
+
+    /// Returns a path inside the app's writable preferences directory, creating it if needed.
+    /// - Parameter subdirectory: The name of the subdirectory to ensure exists.
+    /// - Returns: The absolute path to the subdirectory, with a trailing separator.
+    func writableSubdirectory(_ subdirectory: String) throws -> String {
+        let path = sdl.getPrefPath(org: orgName, app: appName) + subdirectory
+        try sdl.createDirectory(at: path)
+        return path
+    }
+
     /// Present a new scene, replacing the currently presenting scene.
     /// - Parameters:
     ///     - scene: The new scene to present, or nil to stop presenting the current scene.
@@ -198,6 +228,12 @@ public extension Director {
 private let fpsUpdateInterval: Double = 0.1
 
 private extension Director {
+    func captureScreenshot(to path: String) throws {
+        let surface = try sdlCall(SDL_RenderReadPixels(renderer.renderer, nil))
+        defer { SDL_DestroySurface(surface) }
+        try sdlCall(IMG_SavePNG(surface, path))
+    }
+
     func updateDeltaTime() {
         let now = SDL_GetPerformanceCounter()
         
