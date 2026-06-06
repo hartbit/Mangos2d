@@ -43,11 +43,22 @@ public final class Director {
     /// The currently presented scene.
     public private(set) var scene: Scene?
 
+    /// Whether a scene transition is currently animating.
+    ///
+    /// While `true`, the engine suppresses new touch-began events so users cannot trigger
+    /// overlapping transitions by tapping during the animation. Derived from `activeTransition`.
+    internal var isTransitioning: Bool { activeTransition != nil }
+
     internal var orgName: String = ""
     internal var appName: String = ""
 
     /// The queue of nodes to render.
     private let renderQueue = RenderQueue()
+
+    /// The in-flight scene transition, if any. Retained so the transition can be finalized
+    /// immediately when a new scene is presented before the transition completes, which keeps
+    /// transitions from overlapping and leaving the render queue with nodes from two trees.
+    private var activeTransition: ActiveTransition?
 
     private var window: OpaquePointer!
     internal var renderer: SDLRenderer!
@@ -186,9 +197,15 @@ public extension Director {
     ///     - scene: The new scene to present, or nil to stop presenting the current scene.
     ///     - transition: The optional transition to use between the old and new scene.
     func presentScene(_ scene: Scene?, transition: Transition? = nil) {
+        // If a transition is still animating, finalize it immediately so transitions never
+        // overlap. Overlapping transition scenes leave the render queue holding nodes from two
+        // different trees, which trips Node.isBefore's `rootNode` assertion (and corrupts render
+        // order in release builds).
+        finalizeActiveTransition()
+
         if let transition, let sourceScene = self.scene, let targetScene = scene {
             let transitionScene = Scene()
-            
+
             sourceScene.name = "Source"
             transitionScene.addChild(sourceScene)
             sourceScene.onExitTransitionDidStartRecursive()
@@ -200,14 +217,15 @@ public extension Director {
             self.scene = transitionScene
 
             transitionScene.renderQueue = renderQueue
+            activeTransition = ActiveTransition(
+                transitionScene: transitionScene,
+                sourceScene: sourceScene,
+                targetScene: targetScene
+            )
+
             let action = transition.start(from: sourceScene, to: targetScene, in: transitionScene)
-            transitionScene.run(action) {
-                sourceScene.removeFromParent()
-                targetScene.removeFromHierarchy(onExitDisabled: true)
-                let remainingChildren = transitionScene.children.filter { $0 !== sourceScene && $0 !== targetScene }
-                transitionScene.removeChildren(in: remainingChildren)
-                self.scene = targetScene
-                targetScene.onEnterTransitionDidFinishRecursive()
+            transitionScene.run(action) { [weak self] in
+                self?.finalizeActiveTransition()
             }
         } else {
             if let sourceScene = self.scene {
@@ -228,6 +246,53 @@ public extension Director {
 private let fpsUpdateInterval: Double = 0.1
 
 private extension Director {
+    /// The scenes involved in an in-flight transition.
+    struct ActiveTransition {
+        let transitionScene: Scene
+        let sourceScene: Scene
+        let targetScene: Scene
+    }
+
+    /// Completes the in-flight transition immediately, if any, snapping to its end state.
+    ///
+    /// Runs the same cleanup as the transition's natural completion: the source scene leaves the
+    /// hierarchy and render queue, the target scene is snapped to the canonical presented state and
+    /// becomes the presented scene, and the temporary transition scene (and its still-running
+    /// action) is discarded. Safe to call when no transition is active. Idempotent: clearing
+    /// `activeTransition` first guarantees the cleanup runs exactly once whether triggered by the
+    /// action finishing or by a new `presentScene`.
+    func finalizeActiveTransition() {
+        guard let active = activeTransition else { return }
+        activeTransition = nil
+
+        let transitionScene = active.transitionScene
+        active.sourceScene.removeFromParent()
+        active.targetScene.removeFromHierarchy(onExitDisabled: true)
+        let remainingChildren = transitionScene.children.filter {
+            $0 !== active.sourceScene && $0 !== active.targetScene
+        }
+        transitionScene.removeChildren(in: remainingChildren)
+        // Stop the transition action so the detached transition scene (and the scenes its action
+        // closure captures) can be released, even when finalized before the action completes.
+        transitionScene.removeAllActions()
+
+        // Snap the incoming scene to the canonical presented state (origin, identity scale/rotation,
+        // full opacity, visible). Transitions animate these scene-level properties, so when one is
+        // finalized before its action finishes the scene would otherwise be left mid-slide, faded,
+        // or hidden — and a subsequent transition would animate from that broken state. Mirrors
+        // cocos2d's `-[CCTransitionScene finish]`. On natural completion the action has already
+        // reached these values, so this is a no-op. Descendants keep their relative transforms.
+        let target = active.targetScene
+        target.position = .zero
+        target.zRotation = 0
+        target.scale = .identity
+        target.alpha = 1
+        target.isHidden = false
+
+        self.scene = target
+        target.onEnterTransitionDidFinishRecursive()
+    }
+
     func captureScreenshot(to path: String) throws {
         let surface = try sdlCall(SDL_RenderReadPixels(renderer.renderer, nil))
         defer { SDL_DestroySurface(surface) }

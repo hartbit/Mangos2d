@@ -8,7 +8,10 @@ final class EventDispatcher {
     func dispatchEvent(_ event: UnsafeMutablePointer<SDL_Event>) {
         switch SDL_EventType(rawValue: event.pointee.type) {
         case SDL_EVENT_FINGER_DOWN:
-            guard let scene = Director.shared.scene else { return }
+            // Suppress new touches while a scene transition is animating so users can't trigger
+            // overlapping transitions by tapping during the animation. Touches already in flight
+            // (motion/up/cancel) still reach their captured responder.
+            guard !Director.shared.isTransitioning, let scene = Director.shared.scene else { return }
             let touch = Touch(event: event.pointee.tfinger)
             let touchLocation = touch.location(in: nil)
 
