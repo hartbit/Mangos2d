@@ -143,6 +143,27 @@ extension Trait where Self == MockSDLTrait {
     static var mockingSDL: Self { Self() }
 }
 
+/// Runs a test against the real `SDL` implementation, taking the same lock as `MockSDLTrait`
+/// so it never races with mock-based suites mutating the global `sdl`.
+struct RealSDLTrait: TestTrait, SuiteTrait, TestScoping {
+    let isRecursive = true
+
+    func provideScope(
+        for test: Test,
+        testCase: Test.Case?,
+        performing function: @Sendable () async throws -> Void
+    ) async throws {
+        try await sdlLock.withLock {
+            sdl = realSDL
+            try await function()
+        }
+    }
+}
+
+extension Trait where Self == RealSDLTrait {
+    static var usingRealSDL: Self { Self() }
+}
+
 extension RenderableNode {
     /// Helper function to render a renderable node using its render components.
     @MainActor func render(with renderer: MockRenderer) {

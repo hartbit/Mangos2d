@@ -8,13 +8,13 @@ import SDLMixer
 public final class Director {
     /// The singleton Director instance.
     public static let shared = Director()
-    
+
     /// Whether to show the FPS counter.
     public var showsFps = false
-    
+
     /// Whether the update logic and animation are paused.
     public var isPaused = false
-    
+
     /// The calculated number of frames drawn per second.
     public private(set) var framesPerSecond: Double = 0
 
@@ -70,6 +70,9 @@ public final class Director {
     private let eventDispatcher = EventDispatcher()
     private var pendingScreenshotPath: String?
 
+    /// The debug FPS overlay label, created lazily the first time the counter is drawn.
+    private var fpsLabel: LabelNode?
+
     /// A Boolean value that determines whether the Director ignores sibling order when rendering drawable nodes.
     ///
     /// When `true`, drawable nodes are grouped by texture and rendered to minimize texture binding changes,
@@ -115,15 +118,15 @@ public extension Director {
 
         try sdlCall(SDL_ShowWindow(window))
         renderer.setVSync(interval: 1)
-        
+
         counterFrequency = Double(SDL_GetPerformanceFrequency())
     }
-    
+
     /// Function to call on the Director at SDL_AppIterate.
     func iterate() throws {
         updateDeltaTime()
         updateFramesPerSecond()
-        
+
         guard !isPaused else {
             return
         }
@@ -137,6 +140,10 @@ public extension Director {
 
             renderQueue.render(with: renderer)
 
+            if showsFps {
+                renderFps()
+            }
+
             if let path = pendingScreenshotPath {
                 try captureScreenshot(to: path)
                 pendingScreenshotPath = nil
@@ -144,12 +151,8 @@ public extension Director {
 
             renderer.present()
         }
-
-        if showsFps {
-            displayFps()
-        }
     }
-    
+
     /// Function to call on the Director at SDL_AppEvent.
     func event(_ event: UnsafeMutablePointer<SDL_Event>) throws {
         eventDispatcher.dispatchEvent(event)
@@ -158,7 +161,7 @@ public extension Director {
     /// Function to call on the Director at SDL_AppQuit.
     func quit() {
         renderer = nil
-        
+
         if window != nil {
             SDL_DestroyWindow(window)
         }
@@ -167,7 +170,7 @@ public extension Director {
         TTF_Quit()
         SDL_Quit()
     }
-    
+
     /// Queues a screenshot of the current frame's render target. The capture runs inside the next
     /// `iterate()` between the render pass and the present call, so the pixels reflect exactly what
     /// is about to be shown on screen.
@@ -245,6 +248,15 @@ public extension Director {
 
 private let fpsUpdateInterval: Double = 0.1
 
+/// The point size of the FPS overlay text.
+private let fpsFontPointSize: Double = 16
+
+/// The inset of the FPS overlay from the top-left corner of the safe area, in points.
+private let fpsMargin: Double = 8
+
+/// The color of the FPS overlay text, chosen to stay legible over most backgrounds.
+private let fpsColor = Color(red: 0, green: 1, blue: 0, alpha: 1)
+
 private extension Director {
     /// The scenes involved in an in-flight transition.
     struct ActiveTransition {
@@ -301,33 +313,60 @@ private extension Director {
 
     func updateDeltaTime() {
         let now = SDL_GetPerformanceCounter()
-        
+
         // For the first frame, set an inital delta of 1/60th of a second.
         if lastCounter == 0 {
             deltaTime = 1.0 / 60.0
         } else {
             deltaTime = Double(now - lastCounter) / counterFrequency
         }
-        
+
         lastCounter = now
     }
-    
+
     func updateFramesPerSecond() {
         framesSinceLastFpsUpdate += 1
         deltaTimeSinceLastFpsUpdate += deltaTime
-        
+
         if deltaTimeSinceLastFpsUpdate > fpsUpdateInterval {
             framesPerSecond = Double(framesSinceLastFpsUpdate) / deltaTimeSinceLastFpsUpdate
             framesSinceLastFpsUpdate = 0
             deltaTimeSinceLastFpsUpdate = 0
-            
-            if showsFps {
-                logInfo("FPS: \(framesPerSecond)")
-            }
         }
     }
-    
-    func displayFps() {
+
+    /// Draws the FPS overlay on top of the current frame. The label is not part of the scene
+    /// graph, so its render components are submitted directly with the label's own transform.
+    func renderFps() {
+        let label = fpsLabel ?? makeFpsLabel()
+
+        // `text` only rebuilds the glyph texture when the rounded value actually changes, so
+        // setting it every frame is cheap (the value itself updates at most every fpsUpdateInterval).
+        label.text = String(format: "%.0f FPS", framesPerSecond)
+
+        for component in label.renderComponents {
+            component.render(
+                with: renderer,
+                worldTransform: label.worldTransform,
+                inheritedAlpha: label.inheritedAlpha
+            )
+        }
+    }
+
+    /// Builds the FPS overlay label from the engine's embedded font.
+    func makeFpsLabel() -> LabelNode {
+        // Open the font at a size multiplied by the display scale and shrink the node by the
+        // same factor, so the glyph texture is rendered at native pixel density (crisp on
+        // high-DPI displays) while still occupying `fpsFontPointSize` points on screen.
+        let font = TTFFont.fpsFont(size: Float(fpsFontPointSize * displayScale))
+        let label = LabelNode(ttfFont: font)
+        label.position = safeArea.origin + Point(x: fpsMargin, y: fpsMargin)
+        label.text = "0 FPS"
+        label.anchorPoint = .zero
+        label.color = fpsColor
+        label.setScale(1.0 / displayScale)
+        fpsLabel = label
+        return label
     }
 }
 

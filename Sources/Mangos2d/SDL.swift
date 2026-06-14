@@ -14,6 +14,7 @@ internal protocol SDL {
 
     // Fonts
     func openFont(at path: String) -> OpaquePointer
+    func openFont(fromConstMemory memory: UnsafeRawPointer, length: Int, size: Float) -> OpaquePointer
     func copyFont(_ font: OpaquePointer) -> OpaquePointer
     func getFontFamilyName(_ font: OpaquePointer) -> String
     func getFontSize(_ font: OpaquePointer) -> Float
@@ -65,6 +66,13 @@ internal class RealSDL: SDL {
 
     func openFont(at path: String) -> OpaquePointer {
         return try! sdlCall(TTF_OpenFont(path, 17))
+    }
+
+    func openFont(fromConstMemory memory: UnsafeRawPointer, length: Int, size: Float) -> OpaquePointer {
+        // `closeio: true` closes the IOStream when the font is closed. The backing memory is
+        // owned by the caller and must remain valid for the font's lifetime (see EmbeddedFont).
+        let stream = try! sdlCall(SDL_IOFromConstMem(memory, length))
+        return try! sdlCall(TTF_OpenFontIO(stream, true, size))
     }
 
     func copyFont(_ font: OpaquePointer) -> OpaquePointer {
