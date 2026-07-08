@@ -76,6 +76,14 @@ let package = Package(
                         "-L",
                         "\(Context.packageDirectory)/Dependencies/SDL_mixer/build/android/lib/arm64-v8a",
                     ], .when(platforms: [.android])),
+                // Set DT_SONAME at link time. SwiftPM emits the Android .so with no
+                // soname, so dependents record a DT_NEEDED and Play/loaders resolve it
+                // by name. This used to be patched in afterwards with
+                // `patchelf --set-soname`, but patchelf relocates .dynstr/.dynamic into
+                // an appended PT_LOAD, and strict/new bionic (Android 15/16) rejects the
+                // result with "empty/missing DT_HASH/DT_GNU_HASH". Setting it here keeps
+                // the ELF layout clean.
+                .unsafeFlags(["-Xlinker", "-soname", "-Xlinker", "libMangos2d.so"], .when(platforms: [.android])),
             ]
         ),
         .testTarget(
