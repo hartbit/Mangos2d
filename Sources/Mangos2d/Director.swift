@@ -97,6 +97,10 @@ public extension Director {
         windowWidth: Int32 = 0,
         windowHeight: Int32 = 0
     ) throws {
+        // On Android, route @MainActor work onto the SDL thread. Must run before
+        // any @MainActor async work is scheduled. No-op on other platforms.
+        installSDLMainExecutor()
+
         self.orgName = orgName
         self.appName = appName
 
@@ -124,6 +128,9 @@ public extension Director {
 
     /// Function to call on the Director at SDL_AppIterate.
     func iterate() throws {
+        // Run any @MainActor jobs queued for the SDL thread. No-op off Android.
+        drainSDLMainExecutor()
+
         updateDeltaTime()
         updateFramesPerSecond()
 
