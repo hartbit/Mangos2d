@@ -241,16 +241,29 @@ struct UserPreferencesTests {
         }
 
         @Test
-        func synchronizeCancelsPendingSavesAndForcesImmediateSave() async throws {
+        func saveWritesImmediatelyWithoutSuspending() async throws {
             prefs.set("test", forKey: "key")
 
-            await prefs.synchronize()
+            // save() is synchronous: the write has already happened by the time it returns,
+            // with no suspension point in between.
+            prefs.save()
 
             verify(mockSDL).saveFile(
                 data: .value(#"{"key":"test"}"#.data(using: .utf8)!),
                 at: .any
             ).called(1)
 
+            await prefs.cancelPendingSaveForUnitTests()
+        }
+
+        @Test
+        func saveCancelsPendingDebouncedSave() async throws {
+            prefs.set("test", forKey: "key")
+
+            prefs.save()
+
+            // No debounced write fires afterwards: save() cancelled the pending one, so the only
+            // write on disk is its own synchronous one.
             try await Task.sleep(for: .milliseconds(750))
 
             verify(mockSDL).saveFile(data: .any, at: .any).called(1)

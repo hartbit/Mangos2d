@@ -1,4 +1,5 @@
 import Testing
+import Foundation
 import Mockable
 import SDL
 @testable import Mangos2d
@@ -192,6 +193,68 @@ struct DirectorTests {
 
             // Verify scene received exit callbacks
             #expect(scene.callbacks == [.onExitTransitionDidStart, .onExit])
+        }
+    }
+
+    /// Verifies the engine persists preferences synchronously at the OS lifecycle points where the
+    /// process may be frozen or killed, so games don't have to wire this up themselves. This is the
+    /// only reliable persistence path on Android, where the debounced async save never runs once
+    /// the engine stops iterating (the @MainActor executor is the no-longer-pumped SDL thread).
+    @MainActor
+    struct LifecycleSaveTests {
+        init() {
+            given(mockSDL).getPrefPath(org: .any, app: .any)
+                .willReturn("/mock/pref/path/")
+            given(mockSDL).getPathInfo(at: .any)
+                .willReturn(nil)
+            given(mockSDL).loadFile(at: .any)
+                .willReturn(Data("{}".utf8))
+            given(mockSDL).saveFile(data: .any, at: .any)
+                .willProduce { _, _ in }
+        }
+
+        /// Dispatches a bare lifecycle event (no payload) through the Director.
+        private func dispatch(_ type: SDL_EventType) throws {
+            var event = SDL_Event()
+            event.type = type.rawValue
+            try Director.shared.event(&event)
+        }
+
+        /// Ensures the shared preferences singleton exists, then clears the mock so we only count
+        /// the writes triggered by the code under test (singleton creation itself never saves, but
+        /// it may read, and it happens at most once across the whole test process).
+        private func primeSharedPreferences() {
+            _ = UserPreferences.standard
+            mockSDL.reset()
+            given(mockSDL).saveFile(data: .any, at: .any)
+                .willProduce { _, _ in }
+        }
+
+        @Test("Backgrounding saves preferences to disk")
+        func willEnterBackgroundSaves() throws {
+            primeSharedPreferences()
+
+            try dispatch(SDL_EVENT_WILL_ENTER_BACKGROUND)
+
+            verify(mockSDL).saveFile(data: .any, at: .any).called(1)
+        }
+
+        @Test("Termination saves preferences to disk")
+        func terminatingSaves() throws {
+            primeSharedPreferences()
+
+            try dispatch(SDL_EVENT_TERMINATING)
+
+            verify(mockSDL).saveFile(data: .any, at: .any).called(1)
+        }
+
+        @Test("Ordinary events do not save preferences")
+        func unrelatedEventDoesNotSave() throws {
+            primeSharedPreferences()
+
+            try dispatch(SDL_EVENT_FINGER_MOTION)
+
+            verify(mockSDL).saveFile(data: .any, at: .any).called(0)
         }
     }
 

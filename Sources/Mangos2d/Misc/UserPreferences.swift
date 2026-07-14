@@ -22,8 +22,8 @@ import Foundation
 /// let soundEnabled = UserPreferences.standard.bool(forKey: "soundEnabled")
 /// let playerName = UserPreferences.standard.string(forKey: "playerName")
 ///
-/// // Force save (usually not needed)
-/// await UserPreferences.standard.synchronize()
+/// // Force an immediate save (rarely needed; the engine also saves on background/quit)
+/// UserPreferences.standard.save()
 /// ```
 @MainActor
 public final class UserPreferences {
@@ -31,13 +31,14 @@ public final class UserPreferences {
     public static let standard = UserPreferences()
 
     private let storage: FileStorage
+    private let filePath: String
     private var defaults: [String: Sendable] = [:]
     private var values: [String: Sendable] = [:]
     private var saveTask: Task<Void, Never>?
 
     internal init() {
         let prefPath = sdl.getPrefPath(org: Director.shared.orgName, app: Director.shared.appName)
-        let filePath = prefPath + "preferences.json"
+        filePath = prefPath + "preferences.json"
         storage = FileStorage(filePath: filePath)
         values = try! storage.load()
     }
@@ -202,14 +203,22 @@ public final class UserPreferences {
         saveAsync()
     }
 
-    // MARK: - Synchronization
+    // MARK: - Saving
 
-    /// Forces an immediate save of preferences to disk.
+    /// Immediately writes the current preferences to disk, synchronously, on the calling thread.
     ///
-    /// Normally you don't need to call this as preferences are auto-saved with debouncing.
-    public func synchronize() async {
+    /// Preferences are saved automatically with debouncing, so you rarely need this. Call it when
+    /// a write must be guaranteed on disk before you return — most importantly from OS lifecycle
+    /// callbacks (app backgrounding or termination), where the process can be frozen or killed
+    /// before a debounced write lands. Because it does not suspend, it also works on platforms
+    /// where async continuations aren't scheduled once the engine stops iterating (on Android
+    /// `@MainActor` work runs on the SDL thread, which is no longer pumped at that point).
+    ///
+    /// The engine calls this automatically when the app is backgrounded, terminated, or quit, so
+    /// games normally don't need to.
+    public func save() {
         cancelPendingSave()
-        await storage.save(values, debounce: nil)
+        FileStorage.write(values, to: filePath)
     }
 
     // MARK: - Internal Helpers
@@ -288,25 +297,23 @@ fileprivate actor FileStorage {
         return object as! [String: Sendable]
     }
 
-    func save(_ object: [String: Sendable], debounce: Duration? = .milliseconds(500)) async {
+    /// Schedules a debounced write, cancelling any previously scheduled one so a burst of changes
+    /// collapses into a single disk write.
+    func save(_ object: [String: Sendable]) async {
         cancelPendingSave()
 
-        if let debounce {
-            saveTask = Task {
-                do {
-                    try await Task.sleep(for: debounce)
-                } catch {
-                    // Task was cancelled.
-                    return
-                }
-
-                guard !Task.isCancelled else { return }
-
-                await performSave(object)
-                saveTask = nil
+        saveTask = Task {
+            do {
+                try await Task.sleep(for: .milliseconds(500))
+            } catch {
+                // Task was cancelled.
+                return
             }
-        } else {
-            await performSave(object)
+
+            guard !Task.isCancelled else { return }
+
+            Self.write(object, to: filePath)
+            saveTask = nil
         }
     }
 
@@ -315,7 +322,12 @@ fileprivate actor FileStorage {
         saveTask = nil
     }
 
-    private func performSave(_ object: Any) async {
+    /// Serializes and writes preferences to disk synchronously.
+    ///
+    /// `nonisolated` and non-async so it can run on any executor: the actor uses it for its
+    /// debounced writes, and ``UserPreferences/save()`` uses it to persist synchronously from a
+    /// lifecycle callback without awaiting the actor.
+    nonisolated static func write(_ object: [String: Sendable], to filePath: String) {
         do {
             let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
             try sdl.saveFile(data: data, at: filePath)

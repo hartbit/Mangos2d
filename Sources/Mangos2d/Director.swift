@@ -163,10 +163,26 @@ public extension Director {
     /// Function to call on the Director at SDL_AppEvent.
     func event(_ event: UnsafeMutablePointer<SDL_Event>) throws {
         eventDispatcher.dispatchEvent(event)
+
+        // Persist preferences synchronously when the OS is about to background or terminate the
+        // app. The process can be frozen or killed before the debounced write lands, and once the
+        // engine stops iterating there is no guarantee an async save will run (on Android the
+        // @MainActor executor is the SDL thread, which is no longer pumped), so a synchronous
+        // save is the only reliable way to get last-moment state to disk. Saving after
+        // dispatch lets game handlers record any final state first.
+        switch SDL_EventType(rawValue: event.pointee.type) {
+        case SDL_EVENT_WILL_ENTER_BACKGROUND, SDL_EVENT_TERMINATING:
+            UserPreferences.standard.save()
+        default:
+            break
+        }
     }
 
     /// Function to call on the Director at SDL_AppQuit.
     func quit() {
+        // Persist any pending preference writes before teardown so no state is lost.
+        UserPreferences.standard.save()
+
         renderer = nil
 
         if window != nil {
