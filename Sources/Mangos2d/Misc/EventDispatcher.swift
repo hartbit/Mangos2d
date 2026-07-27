@@ -14,6 +14,10 @@ final class EventDispatcher {
             guard !Director.shared.isTransitioning, let scene = Director.shared.scene else { return }
             let touch = Touch(event: event.pointee.tfinger)
             let touchLocation = touch.location(in: nil)
+            
+            // Suppress touches that start in the letterboxes/pillarboxes.
+            let windowBounds = Rect(origin: .zero, size: Director.shared.windowSize)
+            guard windowBounds.contains(touchLocation) else { return }
 
             // Hit-test to find a responder for this touch
             if let responder = scene.hitTest(at: touchLocation) {

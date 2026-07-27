@@ -57,6 +57,11 @@ public struct Point: Equatable, Sendable {
     public static func / (left: Point, right: Double) -> Point {
         return Point(x: left.x / right, y: left.y / right)
     }
+    
+    @inline(__always)
+    public static func /= (left: inout Point, right: Double) {
+        left = left / right
+    }
 }
 
 internal extension Point {

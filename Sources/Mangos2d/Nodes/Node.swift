@@ -151,6 +151,13 @@ open class Node {
     /// Callback when the node exits the presented scene.
     open func onExit() {}
 
+    /// Callback when the display metrics change: window size, safe area, or display scale
+    /// (window resize, rotation, foldable open/close, notch/system-bar changes, moving to a
+    /// display with a different density). The current values are available as
+    /// `Director.shared.windowSize`, `safeArea`, and `displayScale`. Override to re-lay-out
+    /// metrics-dependent content. Should be idempotent layout, not animation.
+    open func didChangeMetrics() {}
+
     internal func setLocalTransformDirty() {
         isLocalTransformDirty = true
         setWorldTransformDirty()
@@ -354,6 +361,14 @@ extension Node {
 
         for child in children {
             child.onEnterTransitionDidFinishRecursive()
+        }
+    }
+
+    internal func didChangeMetricsRecursive() {
+        didChangeMetrics()
+
+        for child in children {
+            child.didChangeMetricsRecursive()
         }
     }
 
@@ -625,17 +640,21 @@ extension Node {
 
     /// Returns a rectangle in the parent's coordinate system that contains the position and size of itself and all child nodes.
     /// - Note: The frame takes into the account the cumulative effect of the scale and zRotation properties of each node in the subtree.
+    /// - Note: Zero-size frames (such as a plain container node's own frame) don't
+    ///   contribute; if the whole subtree is zero-size, the result is a zero-size
+    ///   rectangle at the node's position.
     public func calculateAccumulatedFrame() -> Rect {
-        var accumulated = frame
+        var accumulated: Rect? = frame.size == .zero ? nil : frame
 
         for child in children {
             let childAccumulated = child.calculateAccumulatedFrame()
+            guard childAccumulated.size != .zero else { continue }
             // Transform child's accumulated frame to parent's coordinate system.
-            let transformedQuad = localTransform * childAccumulated
-            accumulated = accumulated.union(transformedQuad.boundingRect)
+            let childFrame = (localTransform * childAccumulated).boundingRect
+            accumulated = accumulated.map { $0.formUnion(childFrame) } ?? childFrame
         }
 
-        return accumulated
+        return accumulated ?? Rect(origin: position, size: .zero)
     }
 }
 

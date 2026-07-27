@@ -349,7 +349,7 @@ struct DirectorTests {
         @Test("New touches are suppressed while a transition is animating")
         func suppressesNewTouchesDuringTransition() {
             let director = Director.shared
-            director.windowSize = Size(width: 100, height: 100)
+            director.viewport = Rect(origin: .zero, size: Size(width: 100, height: 100))
             let dispatcher = EventDispatcher()
 
             // A full-window interactive responder that counts touch-began events.

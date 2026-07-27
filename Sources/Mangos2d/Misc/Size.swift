@@ -20,10 +20,20 @@ public struct Size: Equatable, Sendable {
     public static func * (left: Size, right: Double) -> Size {
        return Size(width: left.width * right, height: left.height * right)
     }
+    
+    @inline(__always)
+    public static func *= (left: inout Size, right: Double) {
+        left = left * right
+    }
 
     @inline(__always)
     public static func / (left: Size, right: Double) -> Size {
        return Size(width: left.width / right, height: left.height / right)
+    }
+    
+    @inline(__always)
+    public static func /= (left: inout Size, right: Double) {
+        left = left / right
     }
 }
 

@@ -8,7 +8,7 @@ struct RectTests {
             let rect1 = Rect(x: 0, y: 0, width: 10, height: 10)
             let rect2 = Rect(x: 20, y: 20, width: 10, height: 10)
 
-            let result = rect1.union(rect2)
+            let result = rect1.formUnion(rect2)
 
             #expect(result.x == 0)
             #expect(result.y == 0)
@@ -20,7 +20,7 @@ struct RectTests {
             let rect1 = Rect(x: 0, y: 0, width: 20, height: 20)
             let rect2 = Rect(x: 10, y: 10, width: 20, height: 20)
 
-            let result = rect1.union(rect2)
+            let result = rect1.formUnion(rect2)
 
             #expect(result.x == 0)
             #expect(result.y == 0)
@@ -32,7 +32,7 @@ struct RectTests {
             let outer = Rect(x: 0, y: 0, width: 100, height: 100)
             let inner = Rect(x: 25, y: 25, width: 50, height: 50)
 
-            let result = outer.union(inner)
+            let result = outer.formUnion(inner)
 
             #expect(result.x == 0)
             #expect(result.y == 0)
@@ -40,39 +40,33 @@ struct RectTests {
             #expect(result.height == 100)
         }
 
-        @Test func unionWithZeroSizeRectReturnsOther() {
+        @Test func unionWithZeroSizeRectContainsItsOrigin() {
+            // A zero-size rect participates as a point, so the union expands
+            // to contain its origin.
             let rect = Rect(x: 10, y: 20, width: 30, height: 40)
             let zeroRect = Rect(x: 0, y: 0, width: 0, height: 0)
 
-            let result1 = rect.union(zeroRect)
-            let result2 = zeroRect.union(rect)
+            let result1 = rect.formUnion(zeroRect)
+            let result2 = zeroRect.formUnion(rect)
 
-            #expect(result1.x == 10)
-            #expect(result1.y == 20)
-            #expect(result1.width == 30)
-            #expect(result1.height == 40)
-
-            #expect(result2.x == 10)
-            #expect(result2.y == 20)
-            #expect(result2.width == 30)
-            #expect(result2.height == 40)
+            #expect(result1 == Rect(x: 0, y: 0, width: 40, height: 60))
+            #expect(result2 == Rect(x: 0, y: 0, width: 40, height: 60))
         }
 
-        @Test func unionOfTwoZeroSizeRectsReturnsZero() {
+        @Test func unionOfTwoZeroSizeRectsSpansTheirOrigins() {
             let zero1 = Rect(x: 5, y: 10, width: 0, height: 0)
             let zero2 = Rect(x: 20, y: 30, width: 0, height: 0)
 
-            let result = zero1.union(zero2)
+            let result = zero1.formUnion(zero2)
 
-            #expect(result.width == 0)
-            #expect(result.height == 0)
+            #expect(result == Rect(x: 5, y: 10, width: 15, height: 20))
         }
 
         @Test func unionWithNegativeOrigin() {
             let rect1 = Rect(x: -10, y: -10, width: 20, height: 20)
             let rect2 = Rect(x: 5, y: 5, width: 10, height: 10)
 
-            let result = rect1.union(rect2)
+            let result = rect1.formUnion(rect2)
 
             #expect(result.x == -10)
             #expect(result.y == -10)
@@ -84,10 +78,91 @@ struct RectTests {
             let rect1 = Rect(x: 0, y: 0, width: 10, height: 10)
             let rect2 = Rect(x: 5, y: 5, width: 20, height: 20)
 
-            let result1 = rect1.union(rect2)
-            let result2 = rect2.union(rect1)
+            let result1 = rect1.formUnion(rect2)
+            let result2 = rect2.formUnion(rect1)
 
             #expect(result1 == result2)
+        }
+    }
+
+    @MainActor
+    struct IntersectionTests {
+        @Test func intersectionOfOverlappingRects() {
+            let rect1 = Rect(x: 0, y: 0, width: 20, height: 20)
+            let rect2 = Rect(x: 10, y: 10, width: 20, height: 20)
+
+            #expect(rect1.formIntersection(rect2) == Rect(x: 10, y: 10, width: 10, height: 10))
+        }
+
+        @Test func intersectionOfNonOverlappingRectsIsNil() {
+            let rect1 = Rect(x: 0, y: 0, width: 10, height: 10)
+            let rect2 = Rect(x: 20, y: 20, width: 10, height: 10)
+
+            #expect(rect1.formIntersection(rect2) == nil)
+        }
+
+        @Test func intersectionSeparatedOnASingleAxisIsNil() {
+            let rect = Rect(x: 0, y: 0, width: 10, height: 10)
+            // Overlaps in x but not in y, and vice versa.
+            let below = Rect(x: 5, y: 20, width: 10, height: 10)
+            let beside = Rect(x: 20, y: 5, width: 10, height: 10)
+
+            #expect(rect.formIntersection(below) == nil)
+            #expect(rect.formIntersection(beside) == nil)
+        }
+
+        @Test func intersectionOfContainedRectIsTheInnerRect() {
+            let outer = Rect(x: 0, y: 0, width: 100, height: 100)
+            let inner = Rect(x: 25, y: 25, width: 50, height: 50)
+
+            #expect(outer.formIntersection(inner) == inner)
+            #expect(inner.formIntersection(outer) == inner)
+        }
+
+        @Test func intersectionOfIdenticalRectsIsTheSameRect() {
+            let rect = Rect(x: 10, y: 20, width: 30, height: 40)
+
+            #expect(rect.formIntersection(rect) == rect)
+        }
+
+        @Test func intersectionOfTouchingRectsIsDegenerateNotNil() {
+            let rect = Rect(x: 0, y: 0, width: 10, height: 10)
+            // Sharing an edge yields a zero-width rect; sharing only a corner
+            // yields a zero-size rect. Neither is nil.
+            let edgeTouching = Rect(x: 10, y: 0, width: 10, height: 10)
+            let cornerTouching = Rect(x: 10, y: 10, width: 10, height: 10)
+
+            #expect(rect.formIntersection(edgeTouching) == Rect(x: 10, y: 0, width: 0, height: 10))
+            #expect(rect.formIntersection(cornerTouching) == Rect(x: 10, y: 10, width: 0, height: 0))
+        }
+
+        @Test func intersectionWithNegativeOrigin() {
+            let rect1 = Rect(x: -10, y: -10, width: 20, height: 20)
+            let rect2 = Rect(x: -5, y: -5, width: 20, height: 20)
+
+            #expect(rect1.formIntersection(rect2) == Rect(x: -5, y: -5, width: 15, height: 15))
+        }
+
+        @Test func intersectionIsCommutative() {
+            let rect1 = Rect(x: 0, y: 0, width: 15, height: 15)
+            let rect2 = Rect(x: 5, y: 5, width: 20, height: 20)
+
+            #expect(rect1.formIntersection(rect2) == rect2.formIntersection(rect1))
+        }
+    }
+
+    @MainActor
+    struct TranslatedTests {
+        @Test func translatedMovesTheOrigin() {
+            let rect = Rect(x: 10, y: 20, width: 30, height: 40)
+
+            #expect(rect.translated(by: Point(x: 5, y: -10)) == Rect(x: 15, y: 10, width: 30, height: 40))
+        }
+
+        @Test func translatedByZeroIsUnchanged() {
+            let rect = Rect(x: 10, y: 20, width: 30, height: 40)
+
+            #expect(rect.translated(by: .zero) == rect)
         }
     }
 

@@ -13,12 +13,12 @@ struct TestAction: TypedAction {
         self.onStart = onStart
         self.onUpdate = onUpdate
     }
-    
+
     func start(with node: Node) -> TestActionContext {
         onStart?()
         return TestActionContext()
     }
-    
+
     func update(node: Node, context: inout TestActionContext, deltaTime: TimeInterval) {
         onUpdate?(deltaTime)
     }
@@ -131,10 +131,28 @@ struct MockSDLTrait: TestTrait, SuiteTrait, TestScoping {
     ) async throws {
         try await sdlLock.withLock {
             sdl = mockSDL
+            
+            defer {
+                mockSDL.reset()
+                sdl = realSDL
+                
+                // TODO: Get rid of the Task.detached once we move to Swift 6.4
+                Task.detached {
+                    await MainActor.run {
+                        // Reset state so the shared singleton doesn't leak across tests.
+                        Director.shared.displayScale = 1
+                        Director.shared.minAspectRatio = nil
+                        Director.shared.maxAspectRatio = nil
+                        Director.shared.aspectRatioMode = .window
+                        Director.shared.isBoxed = false
+                        Director.shared.fullWindowSize = .zero
+                        Director.shared.viewport = .zero
+                        Director.shared.safeArea = .zero
+                    }
+                }
+            }
+            
             try await function()
-            mockSDL.reset()
-            await MainActor.run { Director.shared.displayScale = 1 }
-            sdl = realSDL
         }
     }
 }

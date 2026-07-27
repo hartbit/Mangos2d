@@ -4,9 +4,7 @@ import Foundation
 @inline(__always)
 internal func sdlCall<T>(_ operation: @autoclosure () -> T?) throws -> T {
     guard let result = operation() else {
-        let message = String(cString: SDL_GetError())
-        SDL_ClearError()
-        throw SDLError(message: message)
+        try throwSDLError()
     }
     return result
 }
@@ -14,10 +12,14 @@ internal func sdlCall<T>(_ operation: @autoclosure () -> T?) throws -> T {
 @inline(__always)
 func sdlCall(_ operation: @autoclosure () -> Bool) throws {
     guard operation() else {
-        let message = String(cString: SDL_GetError())
-        SDL_ClearError()
-        throw SDLError(message: message)
+        try throwSDLError()
     }
+}
+
+func throwSDLError() throws -> Never {
+    let message = String(cString: SDL_GetError())
+    SDL_ClearError()
+    throw SDLError(message: message)
 }
 
 struct SDLError: Error, CustomStringConvertible {

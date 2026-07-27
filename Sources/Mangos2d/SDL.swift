@@ -28,6 +28,11 @@ internal protocol SDL {
     func renderFont(_ font: OpaquePointer, text: String, color: Color, wrapWidth: Int?) -> UnsafeMutablePointer<SDL_Surface>
     func closeFont(_ font: OpaquePointer)
 
+    // Window
+    func getWindowSizeInPixels(_ window: OpaquePointer?) throws -> Size
+    func getWindowDisplayScale(_ window: OpaquePointer?) throws -> Double
+    func getWindowSafeArea(_ window: OpaquePointer?) throws -> Rect
+
     // Filesystem
     func getPrefPath(org: String, app: String) -> String
     func saveFile(data: Data, at path: String) throws
@@ -132,6 +137,30 @@ internal class RealSDL: SDL {
 
     func closeFont(_ font: OpaquePointer) {
         TTF_CloseFont(font)
+    }
+
+    func getWindowSizeInPixels(_ window: OpaquePointer?) throws -> Size {
+        var width: Int32 = 0
+        var height: Int32 = 0
+        try sdlCall(SDL_GetWindowSizeInPixels(window, &width, &height))
+        return Size(width: Double(width), height: Double(height))
+    }
+
+    func getWindowDisplayScale(_ window: OpaquePointer?) throws -> Double {
+        let scale = SDL_GetWindowDisplayScale(window)
+        guard scale > 0 else { try throwSDLError() }
+        return Double(scale)
+    }
+
+    func getWindowSafeArea(_ window: OpaquePointer?) throws -> Rect {
+        var rect = SDL_Rect()
+        try sdlCall(SDL_GetWindowSafeArea(window, &rect))
+        return Rect(
+            x: Double(rect.x),
+            y: Double(rect.y),
+            width: Double(rect.w),
+            height: Double(rect.h)
+        )
     }
 
     func getPrefPath(org: String, app: String) -> String {

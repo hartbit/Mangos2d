@@ -2,6 +2,9 @@ import SDL
 
 /// A rectangular region.
 public struct Rect: Equatable, Sendable {
+    /// The rect at the coordinate system's origin and with zero size.
+    public static let zero = Rect(origin: .zero, size: .zero)
+
     /// The rect's origin.
     public var origin: Point
 
@@ -20,6 +23,15 @@ public struct Rect: Equatable, Sendable {
     public init(x: Double, y: Double, width: Double, height: Double) {
         self.origin = Point(x: x, y: y)
         self.size = Size(width: width, height: height)
+    }
+
+    /// Creates a rectangle.
+    @inline(__always)
+    public init(left: Double, right: Double, top: Double, bottom: Double) {
+        precondition(right >= left)
+        precondition(bottom >= top)
+        self.origin = Point(x: left, y: top)
+        self.size = Size(width: right - left, height: bottom - top)
     }
 }
 
@@ -105,28 +117,52 @@ public extension Rect {
             && point.y < origin.y + size.height
     }
 
+    /// Returns the rectangle with its origin translated by the specified offset.
+    /// - Parameter offset: The offset to translate the origin by.
+    func translated(by offset: Point) -> Rect {
+        return Rect(origin: origin + offset, size: size)
+    }
+
+    /// Translates the rectangle origin by the specified offset.
+    /// - Parameter offset: The offset to translate the origin by.
+    mutating func translate(by offset: Point) {
+        origin += offset
+    }
+    
+    /// Returns the rectangle with its origin and size scaled by the specified factor.
+    /// - Parameter scale: The factor to scale the rect by.
+    func scaled(by factor: Double) -> Rect {
+        return Rect(origin: origin * factor, size: size * factor)
+    }
+
+    /// Scales the rectangle origin anf size by the specified factor.
+    /// - Parameter offset: The factor to scale the rect by.
+    mutating func scale(by factor: Double) {
+        origin *= factor
+        size = size * factor
+    }
 
     /// Returns the smallest rectangle that contains both this rectangle and the specified rectangle.
     /// - Parameter other: The other rectangle to union with.
     /// - Returns: The union of both rectangles.
-    func union(_ other: Rect) -> Rect {
-        // Handle empty rectangles (zero size)
-        if size.width == 0 && size.height == 0 {
-            return other
-        }
-        if other.size.width == 0 && other.size.height == 0 {
-            return self
-        }
+    func formUnion(_ other: Rect) -> Rect {
+        let left = min(left, other.left)
+        let right = max(right, other.right)
+        let top = min(top, other.top)
+        let bottom = max(bottom, other.bottom)
+        return Rect(left: left, right: right, top: top, bottom: bottom)
+    }
 
-        let minX = min(origin.x, other.origin.x)
-        let minY = min(origin.y, other.origin.y)
-        let maxX = max(origin.x + size.width, other.origin.x + other.size.width)
-        let maxY = max(origin.y + size.height, other.origin.y + other.size.height)
-
-        return Rect(
-            origin: Point(x: minX, y: minY),
-            size: Size(width: maxX - minX, height: maxY - minY)
-        )
+    /// Returns the largest rectangle that is completely contained in both this rectangle and the specified rectangle.
+    /// - Parameter other: The other rectangle to intersect with.
+    /// - Returns: The intersection of both rectangles or null if they don't intersect.
+    func formIntersection(_ other: Rect) -> Rect? {
+        let left = max(left, other.left)
+        let right = min(right, other.right)
+        let top = max(top, other.top)
+        let bottom = min(bottom, other.bottom)
+        guard left <= right && top <= bottom else { return nil }
+        return Rect(left: left, right: right, top: top, bottom: bottom)
     }
 }
 

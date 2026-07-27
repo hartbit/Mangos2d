@@ -123,7 +123,8 @@ struct TouchTests {
 
     @Test
     func locationInNilReturnsSceneCoordinates() {
-        Director.shared.windowSize = Size(width: 800, height: 600)
+        Director.shared.fullWindowSize = Size(width: 800, height: 600)
+        Director.shared.viewport = .zero
 
         // Touch at normalized (0.5, 0.5) should be at center of window
         let event = createMockEvent(x: 0.5, y: 0.5)
@@ -137,7 +138,8 @@ struct TouchTests {
 
     @Test
     func locationAtOriginReturnsZero() {
-        Director.shared.windowSize = Size(width: 800, height: 600)
+        Director.shared.fullWindowSize = Size(width: 800, height: 600)
+        Director.shared.viewport = .zero
 
         let event = createMockEvent(x: 0, y: 0)
         let touch = Touch(event: event)
@@ -150,7 +152,8 @@ struct TouchTests {
 
     @Test
     func locationAtMaxReturnsWindowSize() {
-        Director.shared.windowSize = Size(width: 800, height: 600)
+        Director.shared.fullWindowSize = Size(width: 800, height: 600)
+        Director.shared.viewport = .zero
 
         let event = createMockEvent(x: 1, y: 1)
         let touch = Touch(event: event)
@@ -163,7 +166,8 @@ struct TouchTests {
 
     @Test
     func locationInNodeConvertsToLocalCoordinates() {
-        Director.shared.windowSize = Size(width: 800, height: 600)
+        Director.shared.fullWindowSize = Size(width: 800, height: 600)
+        Director.shared.viewport = .zero
 
         // Create a node at position (100, 100)
         let node = Node()
@@ -181,7 +185,8 @@ struct TouchTests {
 
     @Test
     func locationInScaledNodeConvertsCorrectly() {
-        Director.shared.windowSize = Size(width: 800, height: 600)
+        Director.shared.fullWindowSize = Size(width: 800, height: 600)
+        Director.shared.viewport = .zero
 
         // Create a node scaled to 2x
         let node = Node()
@@ -201,7 +206,8 @@ struct TouchTests {
 
     @Test
     func previousLocationInNilReturnsSceneCoordinates() {
-        Director.shared.windowSize = Size(width: 800, height: 600)
+        Director.shared.fullWindowSize = Size(width: 800, height: 600)
+        Director.shared.viewport = .zero
 
         // Touch at (0.5, 0.5) with delta of (0.1, 0.1)
         // Previous position was (0.4, 0.4)
@@ -216,7 +222,8 @@ struct TouchTests {
 
     @Test
     func previousLocationWithZeroDeltaEqualsCurrent() {
-        Director.shared.windowSize = Size(width: 800, height: 600)
+        Director.shared.fullWindowSize = Size(width: 800, height: 600)
+        Director.shared.viewport = .zero
 
         let event = createMockEvent(x: 0.5, y: 0.5, dx: 0, dy: 0)
         let touch = Touch(event: event)
@@ -230,7 +237,8 @@ struct TouchTests {
 
     @Test
     func previousLocationInNodeConvertsToLocalCoordinates() {
-        Director.shared.windowSize = Size(width: 800, height: 600)
+        Director.shared.fullWindowSize = Size(width: 800, height: 600)
+        Director.shared.viewport = .zero
 
         // Create a node at position (100, 100)
         let node = Node()
@@ -255,7 +263,8 @@ struct TouchTests {
 
     @Test
     func previousLocationWithNegativeDelta() {
-        Director.shared.windowSize = Size(width: 800, height: 600)
+        Director.shared.fullWindowSize = Size(width: 800, height: 600)
+        Director.shared.viewport = .zero
 
         // Touch moved from (400, 300) to (320, 240)
         let event = createMockEvent(

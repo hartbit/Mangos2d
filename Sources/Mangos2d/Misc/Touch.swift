@@ -66,11 +66,14 @@ public struct Touch: @MainActor Hashable {
     /// the bottom-left corner of the window). When a node is provided, the location
     /// is transformed into that node's local coordinate system.
     public func location(in node: Node?) -> Point {
-        let windowSize = Director.shared.windowSize
+        // SDL finger coordinates are normalized over the whole window, but the scene lays out inside
+        // the (possibly pillarboxed) content area, so map through the full window and subtract the
+        // content offset. When not letterboxed, `fullWindowSize == windowSize` and offset is `.zero`.
+        let fullWindowSize = Director.shared.fullWindowSize
         let sceneLocation = Point(
-            x: Double(event.x) * windowSize.width,
-            y: Double(event.y) * windowSize.height
-        )
+            x: Double(event.x) * fullWindowSize.width,
+            y: Double(event.y) * fullWindowSize.height
+        ) - Director.shared.viewport.origin
 
         if let node {
             return node.worldTransform.inverse * sceneLocation
@@ -89,11 +92,11 @@ public struct Touch: @MainActor Hashable {
     /// represents where the touch was before the current event. For `touchesBegan`
     /// events, this will be the same as ``location(in:)``.
     public func previousLocation(in node: Node?) -> Point {
-        let windowSize = Director.shared.windowSize
+        let fullWindowSize = Director.shared.fullWindowSize
         let sceneLocation = Point(
-            x: Double(event.x - event.dx) * windowSize.width,
-            y: Double(event.y - event.dy) * windowSize.height
-        )
+            x: Double(event.x - event.dx) * fullWindowSize.width,
+            y: Double(event.y - event.dy) * fullWindowSize.height
+        ) - Director.shared.viewport.origin
 
         if let node {
             return node.worldTransform.inverse * sceneLocation

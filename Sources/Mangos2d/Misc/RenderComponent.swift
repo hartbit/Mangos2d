@@ -2,18 +2,18 @@ import SDL
 
 @MainActor
 public final class RenderComponent {
-    private static let displayTansform = Matrix(
-        translation: .zero,
-        rotation: 0,
-        scale: Scale(x: Director.shared.displayScale, y: Director.shared.displayScale)
-    )
-
     private var _texture: Texture? = nil
     private var _spriteFrame: SpriteFrame? = nil
     private var _size: Size = .zero
     private var targetQuad: Quad = .zero
     private var vertices: InlineArray<4, SDL_Vertex> = .init(repeating: SDL_Vertex())
     private var cachedWorldTransform: Matrix?
+
+    /// The display scale that ``cachedWorldTransform`` was computed with. Read live from the
+    /// `Director` each render and compared here, so a display-scale change (rotation, foldable
+    /// open/close, moving to a display with a different density) forces a recompute even when the
+    /// node's own world transform is unchanged. `.nan` forces the first render to recompute.
+    private var cachedDisplayScale: Double = .nan
 
     #if DEBUG
     internal var debugId: String?
@@ -126,9 +126,11 @@ public final class RenderComponent {
         worldTransform: Matrix,
         inheritedAlpha: Double
     ) {
-        if cachedWorldTransform != worldTransform {
-            updatePositions(worldTransform: worldTransform)
+        let displayScale = Director.shared.displayScale
+        if cachedWorldTransform != worldTransform || cachedDisplayScale != displayScale {
+            updatePositions(worldTransform: worldTransform, displayScale: displayScale)
             cachedWorldTransform = worldTransform
+            cachedDisplayScale = displayScale
         }
 
         updateAlpha(inheritedAlpha: inheritedAlpha)
@@ -198,8 +200,13 @@ public final class RenderComponent {
         )
     }
 
-    private func updatePositions(worldTransform: Matrix) {
-        let worldQuad = Self.displayTansform * worldTransform * targetQuad
+    private func updatePositions(worldTransform: Matrix, displayScale: Double) {
+        let displayTransform = Matrix(
+            translation: .zero,
+            rotation: 0,
+            scale: Scale(x: displayScale, y: displayScale)
+        )
+        let worldQuad = displayTransform * worldTransform * targetQuad
         vertices[0].position = worldQuad.topLeft.sdlPoint
         vertices[1].position = worldQuad.topRight.sdlPoint
         vertices[2].position = worldQuad.bottomRight.sdlPoint
