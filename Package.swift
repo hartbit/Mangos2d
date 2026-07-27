@@ -95,6 +95,10 @@ let package = Package(
             ],
             resources: [.copy("Assets")]
         ),
+        // Offline tool: regenerates the pinned Unicode property tables consumed
+        // by `LineBreaker` from the vendored UCD files. Not part of any product;
+        // run manually on a Unicode bump via `swift run UnicodeTableGenerator`.
+        .executableTarget(name: "UnicodeTableGenerator"),
         .target(
             name: "SDL",
             dependencies: [

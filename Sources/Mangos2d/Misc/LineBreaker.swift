@@ -1,10 +1,3 @@
-import Foundation
-#if canImport(ICU)
-import ICU
-#else
-import _FoundationICU
-#endif
-
 /// Represents the break behavior at a position between characters
 internal enum BreakBehavior: String, Equatable, CustomStringConvertible {
     /// Must break (e.g., after newline - BK, CR, LF, NL)
@@ -50,42 +43,23 @@ internal struct LineBreaker {
             }
         }
 
-        let generalCategory = memoize { $0.properties.generalCategory }
-        let eastAsianWidth = memoize { scalar in
-            let char = UChar32(scalar.value)
-            #if canImport(ICU)
-            let value = u_getIntPropertyValue(char, UCHAR_EAST_ASIAN_WIDTH)
-            #else
-            let value = swift_u_getIntPropertyValue(char, UCHAR_EAST_ASIAN_WIDTH)
-            #endif
-            return UEastAsianWidth(rawValue: UInt32(value))
-        }
+        // Character properties come from the pinned Unicode tables in
+        // `UnicodeTables` (generated from a vendored UCD), not from ICU or the
+        // Swift standard library, so line breaking is identical across platforms
+        // and stable across toolchain/SDK bumps. See `UnicodeTables.swift`.
+        let generalCategory = memoize { UnicodeTables.generalCategory($0) }
+        let eastAsianWidth = memoize { UnicodeTables.eastAsianWidth($0) }
+        let extendedPictographic = memoize { UnicodeTables.extendedPictographic($0) }
 
-        let extendedPictographic = memoize { scalar in
-            let char = UChar32(scalar.value)
-            #if canImport(ICU)
-            let value = u_getIntPropertyValue(char, UCHAR_EXTENDED_PICTOGRAPHIC)
-            #else
-            let value = swift_u_getIntPropertyValue(char, UCHAR_EXTENDED_PICTOGRAPHIC)
-            #endif
-            return value > 0
-        }
-
-        let lineBreak = memoize { scalar -> ULineBreak in
-            let char = UChar32(scalar.value)
-            #if canImport(ICU)
-            let value = u_getIntPropertyValue(char, UCHAR_LINE_BREAK)
-            #else
-            let value = swift_u_getIntPropertyValue(char, UCHAR_LINE_BREAK)
-            #endif
-            let lineBreak = ULineBreak(rawValue: UInt32(value))
+        let lineBreak = memoize { scalar -> LineBreakClass in
+            let lineBreak = UnicodeTables.lineBreak(scalar)
 
             // LB1: Assign a line breaking class to each code point of the input. Resolve AI, CB, CJ, SA, SG, and XX into other line breaking classes depending on criteria outside the scope of this algorithm.
             switch lineBreak {
             case .AI, .SG, .XX:
                 return .AL
             case .SA:
-                if [.nonspacingMark, .spacingMark].contains(generalCategory(scalar)) {
+                if [.Mn, .Mc].contains(generalCategory(scalar)) {
                     return .CM
                 } else {
                     return .AL
@@ -578,90 +552,11 @@ internal struct LineBreaker {
     }
 }
 
-fileprivate extension ULineBreak {
-    static let AI = U_LB_AMBIGUOUS
-    static let AK = U_LB_AKSARA
-    static let AL = U_LB_ALPHABETIC
-    static let AP = U_LB_AKSARA_PREBASE
-    static let AS = U_LB_AKSARA_START
-    static let B2 = U_LB_BREAK_BOTH
-    static let BA = U_LB_BREAK_AFTER
-    static let BB = U_LB_BREAK_BEFORE
-    static let BK = U_LB_MANDATORY_BREAK
-    static let CB = U_LB_CONTINGENT_BREAK
-    static let CJ = U_LB_CONDITIONAL_JAPANESE_STARTER
-    static let CL = U_LB_CLOSE_PUNCTUATION
-    static let CM = U_LB_COMBINING_MARK
-    static let CP = U_LB_CLOSE_PARENTHESIS
-    static let CR = U_LB_CARRIAGE_RETURN
-    static let EB = U_LB_E_BASE
-    static let EM = U_LB_E_MODIFIER
-    static let EX = U_LB_EXCLAMATION
-    static let GL = U_LB_GLUE
-    static let H2 = U_LB_H2
-    static let H3 = U_LB_H3
-    static let HH = U_LB_UNAMBIGUOUS_HYPHEN
-    static let HL = U_LB_HEBREW_LETTER
-    static let HY = U_LB_HYPHEN
-    static let ID = U_LB_IDEOGRAPHIC
-    static let IN = U_LB_INSEPARABLE
-    static let IS = U_LB_INFIX_NUMERIC
-    static let JL = U_LB_JL
-    static let JT = U_LB_JT
-    static let JV = U_LB_JV
-    static let LF = U_LB_LINE_FEED
-    static let NL = U_LB_NEXT_LINE
-    static let NS = U_LB_NONSTARTER
-    static let NU = U_LB_NUMERIC
-    static let OP = U_LB_OPEN_PUNCTUATION
-    static let PO = U_LB_POSTFIX_NUMERIC
-    static let PR = U_LB_PREFIX_NUMERIC
-    static let QU = U_LB_QUOTATION
-    static let RI = U_LB_REGIONAL_INDICATOR
-    static let SA = U_LB_COMPLEX_CONTEXT
-    static let SG = U_LB_SURROGATE
-    static let SP = U_LB_SPACE
-    static let SY = U_LB_BREAK_SYMBOLS
-    static let VF = U_LB_VIRAMA_FINAL
-    static let VI = U_LB_VIRAMA
-    static let WJ = U_LB_WORD_JOINER
-    static let XX = U_LB_UNKNOWN
-    static let ZW = U_LB_ZWSPACE
-    static let ZWJ = U_LB_ZWJ
-}
-
-fileprivate extension UEastAsianWidth {
-    static let A = U_EA_AMBIGUOUS
-    static let F = U_EA_FULLWIDTH
-    static let H = U_EA_HALFWIDTH
-    static let N = U_EA_NEUTRAL
-    static let Na = U_EA_NARROW
-    static let W = U_EA_WIDE
-}
-
-extension Unicode.Scalar {
-    public var lineBreak: ULineBreak {
-        #if canImport(ICU)
-        return ULineBreak(rawValue: UInt32(u_getIntPropertyValue(UChar32(value), UCHAR_LINE_BREAK)))
-        #else
-        return ULineBreak(rawValue: UInt32(swift_u_getIntPropertyValue(UChar32(value), UCHAR_LINE_BREAK)))
-        #endif
-    }
-
-    public var extendedPictographic: Bool {
-        #if canImport(ICU)
-        return u_getIntPropertyValue(UChar32(value), UCHAR_EXTENDED_PICTOGRAPHIC) > 0
-        #else
-        return swift_u_getIntPropertyValue(UChar32(value), UCHAR_EXTENDED_PICTOGRAPHIC) > 0
-        #endif
-    }
-}
-
 fileprivate enum UAtom {
     case scalar(Unicode.Scalar)
-    case lineBreak(ULineBreak)
-    case eastAsianWidth(UEastAsianWidth)
-    case generalCategory(Unicode.GeneralCategory)
+    case lineBreak(LineBreakClass)
+    case eastAsianWidth(EastAsianWidthClass)
+    case generalCategory(GeneralCategoryClass)
     case extendedPictographic
 }
 
@@ -681,15 +576,15 @@ extension URegex {
         .atom(.scalar(scalar))
     }
 
-    static func LB(_ lb: ULineBreak) -> Self {
+    static func LB(_ lb: LineBreakClass) -> Self {
         .atom(.lineBreak(lb))
     }
 
-    static func EA(_ eaw: UEastAsianWidth) -> Self {
+    static func EA(_ eaw: EastAsianWidthClass) -> Self {
         .atom(.eastAsianWidth(eaw))
     }
 
-    static func GC(_ gc: Unicode.GeneralCategory) -> Self {
+    static func GC(_ gc: GeneralCategoryClass) -> Self {
         .atom(.generalCategory(gc))
     }
 }
@@ -749,9 +644,9 @@ fileprivate let XX = URegex.LB(.XX)
 fileprivate let ZW = URegex.LB(.ZW)
 fileprivate let ZWJ = URegex.LB(.ZWJ)
 
-fileprivate let Pf = URegex.GC(.finalPunctuation)
-fileprivate let Pi = URegex.GC(.initialPunctuation)
-fileprivate let Cn = URegex.GC(.unassigned)
+fileprivate let Pf = URegex.GC(.Pf)
+fileprivate let Pi = URegex.GC(.Pi)
+fileprivate let Cn = URegex.GC(.Cn)
 
 fileprivate let EastAsian: URegex = .EA(.F) | .EA(.W) | .EA(.H)
 
@@ -797,19 +692,5 @@ fileprivate func &(lhs: URegex, rhs: URegex) -> URegex {
 
 fileprivate func -(lhs: URegex, rhs: URegex) -> URegex {
     .and(lhs, .not(rhs))
-}
-
-extension ULineBreak {
-    @inlinable
-    func matches(_ array: ULineBreak...) -> Bool {
-        return array.contains(self)
-    }
-}
-
-extension Optional where Wrapped == ULineBreak {
-    @inlinable
-    func matches(_ array: ULineBreak?...) -> Bool {
-        return array.contains(self)
-    }
 }
 

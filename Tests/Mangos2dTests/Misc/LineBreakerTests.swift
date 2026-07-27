@@ -50,4 +50,19 @@ struct LineBreakerTests {
             try #require(result == breakBehaviours, "Failure line \(lineNumber): \(trimmed)")
         }
     }
+
+    @Test("Pinned Unicode version matches the conformance fixture")
+    func pinnedVersionMatchesFixture() throws {
+        // The generated property tables and this fixture must come from the same
+        // Unicode release. If they drift (fixture bumped without regenerating the
+        // tables, or vice versa), the conformance test above is no longer
+        // meaningful — so assert the versions agree.
+        let testFileURL = Bundle.module.url(forResource: "Assets/LineBreakTest", withExtension: "txt")!
+        let firstLine = try String(contentsOf: testFileURL, encoding: .utf8)
+            .split(separator: "\n", maxSplits: 1).first.map(String.init) ?? ""
+        #expect(
+            firstLine.contains(UnicodeTables.unicodeVersion),
+            "Fixture header (\(firstLine)) does not match pinned Unicode \(UnicodeTables.unicodeVersion); regenerate the tables and fixture together."
+        )
+    }
 }
