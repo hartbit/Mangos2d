@@ -19,7 +19,7 @@ internal enum BreakBehavior: String, Equatable, CustomStringConvertible {
     }
 }
 
-/// Implements the [Unicode Line Breaking Algorithm (TR14-53)](https://www.unicode.org/reports/tr14/tr14-53.html)
+/// Implements the [Unicode Line Breaking Algorithm (TR14-55)](https://www.unicode.org/reports/tr14/tr14-55.html)
 /// Returns break behavior between characters, not actual line breaks
 internal struct LineBreaker {
     /// Returns break behavior at each position in the string
@@ -312,8 +312,8 @@ internal struct LineBreaker {
                 return .prohibited
             }
             // LB12a: Do not break before NBSP and related characters, except after spaces and hyphens.
-            //      [^SP BA HY] × GL
-            else if before(^(SP | BA | HY)) && after(GL) {
+            //      [^SP BA HY HH] × GL
+            else if before(^(SP | BA | HY | HH)) && after(GL) {
                 return .prohibited
             }
             // LB13: Do not break before ‘]’ or ‘!’ or ‘/’, even after spaces.
@@ -400,15 +400,16 @@ internal struct LineBreaker {
                 return .opportunity
             }
             // LB20a: Do not break after a word-initial hyphen.
-            //      ( sot | BK | CR | LF | NL | SP | ZW | CB | GL ) ( HY | [\u2010] ) × AL
-            else if before((sot | BK | CR | LF | NL | SP | ZW | CB | GL) + (HY | .S("‐"))) && after(AL) {
+            //      ( sot | BK | CR | LF | NL | SP | ZW | CB | GL ) ( HY | HH ) × ( AL | HL )
+            else if before((sot | BK | CR | LF | NL | SP | ZW | CB | GL) + (HY | HH)) && after(AL | HL) {
                 return .prohibited
             }
             // LB21: Do not break before hyphen-minus, other hyphens, fixed-width spaces, small kana, and other non-starters, or after acute accents.
             //      × BA
             //      × HY
             //      × NS
-            else if after(BA | HY | NS) {
+            //      × HH
+            else if after(BA | HY | NS | HH) {
                 return .prohibited
             }
             //      BB ×
@@ -416,8 +417,8 @@ internal struct LineBreaker {
                 return .prohibited
             }
             // LB21a: Do not break after the hyphen in Hebrew + Hyphen + non-Hebrew.
-            //      HL (HY | [ BA - $EastAsian ]) × [^HL]
-            else if before(HL + (HY | (BA - EastAsian))) && after(^HL) {
+            //      HL (HY | HH) × [^HL]
+            else if before(HL + (HY | HH)) && after(^HL) {
                 return .prohibited
             }
             // LB21b: Do not break between Solidus and Hebrew letters.
@@ -599,6 +600,7 @@ fileprivate extension ULineBreak {
     static let GL = U_LB_GLUE
     static let H2 = U_LB_H2
     static let H3 = U_LB_H3
+    static let HH = U_LB_UNAMBIGUOUS_HYPHEN
     static let HL = U_LB_HEBREW_LETTER
     static let HY = U_LB_HYPHEN
     static let ID = U_LB_IDEOGRAPHIC
@@ -718,6 +720,7 @@ fileprivate let EX = URegex.LB(.EX)
 fileprivate let GL = URegex.LB(.GL)
 fileprivate let H2 = URegex.LB(.H2)
 fileprivate let H3 = URegex.LB(.H3)
+fileprivate let HH = URegex.LB(.HH)
 fileprivate let HL = URegex.LB(.HL)
 fileprivate let HY = URegex.LB(.HY)
 fileprivate let ID = URegex.LB(.ID)
