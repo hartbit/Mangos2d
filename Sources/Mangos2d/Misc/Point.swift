@@ -62,6 +62,14 @@ public struct Point: Equatable, Sendable {
     public static func /= (left: inout Point, right: Double) {
         left = left / right
     }
+
+    /// The distance between this point and another.
+    @inline(__always)
+    public func distance(to other: Point) -> Double {
+        let dx = other.x - x
+        let dy = other.y - y
+        return (dx * dx + dy * dy).squareRoot()
+    }
 }
 
 internal extension Point {
