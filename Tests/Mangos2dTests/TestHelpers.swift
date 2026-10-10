@@ -93,7 +93,8 @@ func createMockSpriteSheetData(
     frameSize: (width: Int, height: Int) = (32, 32),
     originalSize: (width: Int, height: Int)? = nil,
     rotated: Bool = false,
-    trimOffset: (x: Int, y: Int) = (0, 0)
+    trimOffset: (x: Int, y: Int) = (0, 0),
+    relatedMultiPacks: [String]? = nil
 ) -> Data {
     var frames: [String: Any] = [:]
     let actualOriginalSize = originalSize ?? frameSize
@@ -108,12 +109,17 @@ func createMockSpriteSheetData(
         ]
     }
 
+    var meta: [String: Any] = [
+        "image": imageName,
+        "scale": "1"
+    ]
+    if let relatedMultiPacks {
+        meta["related_multi_packs"] = relatedMultiPacks
+    }
+
     let spriteSheetDefinition: [String: Any] = [
         "frames": frames,
-        "meta": [
-            "image": imageName,
-            "scale": "1"
-        ]
+        "meta": meta
     ]
 
     return try! JSONSerialization.data(withJSONObject: spriteSheetDefinition, options: [])

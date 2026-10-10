@@ -299,6 +299,104 @@ struct SpriteFrameCacheTests {
         }
 
         @Test
+        func addSpriteFramesFromMultiPackSheetLoadsAllParts() throws {
+            given(mockSDL).loadFile(at: .value("multi_sheet-0.json")).willReturn(createMockSpriteSheetData(
+                frameNames: ["part0_frame"],
+                imageName: "multi_sheet-0.png",
+                relatedMultiPacks: ["multi_sheet-1.json", "multi_sheet-2.json"]
+            ))
+            given(mockSDL).loadFile(at: .value("multi_sheet-1.json")).willReturn(createMockSpriteSheetData(frameNames: ["part1_frame"], imageName: "multi_sheet-1.png"))
+            given(mockSDL).loadFile(at: .value("multi_sheet-2.json")).willReturn(createMockSpriteSheetData(frameNames: ["part2_frame"], imageName: "multi_sheet-2.png"))
+
+            let cache = SpriteFrameCache.shared
+            cache.addSpriteFrames(fromSheetAtPath: "multi_sheet-0.json")
+
+            // Each part's frames reference that part's texture.
+            #expect(cache.spriteFrame(named: "part0_frame")?.texturePath == "multi_sheet-0.png")
+            #expect(cache.spriteFrame(named: "part1_frame")?.texturePath == "multi_sheet-1.png")
+            #expect(cache.spriteFrame(named: "part2_frame")?.texturePath == "multi_sheet-2.png")
+        }
+
+        @Test
+        func addSpriteFramesFromMultiPackSheetResolvesPartsInSheetDirectoryAndScale() throws {
+            Director.shared.displayScale = 2
+            given(mockSDL).getPathInfo(at: .value("Sheets/scaled_multi-0@2x.json")).willReturn(SDL_PathInfo())
+            given(mockSDL).loadFile(at: .value("Sheets/scaled_multi-0@2x.json")).willReturn(createMockSpriteSheetData(
+                frameNames: ["scaled_part0_frame"],
+                imageName: "scaled_multi-0@2x.png",
+                relatedMultiPacks: ["scaled_multi-1@2x.json"]
+            ))
+            given(mockSDL).loadFile(at: .value("Sheets/scaled_multi-1@2x.json")).willReturn(createMockSpriteSheetData(
+                frameNames: ["scaled_part1_frame"],
+                imageName: "scaled_multi-1@2x.png"
+            ))
+
+            let cache = SpriteFrameCache.shared
+            cache.addSpriteFrames(fromSheetAtPath: "Sheets/scaled_multi-0.json")
+
+            let frame = cache.spriteFrame(named: "scaled_part1_frame")
+            #expect(frame?.texturePath == "Sheets/scaled_multi-1@2x.png")
+            #expect(frame?.contentScaleFactor == 2)
+        }
+
+        @Test
+        func addSpriteFramesFromMultiPackSheetSkipsIfAlreadyLoaded() throws {
+            given(mockSDL).loadFile(at: .value("cached_multi-0.json")).willReturn(createMockSpriteSheetData(
+                frameNames: ["cached_part0_frame"],
+                imageName: "cached_multi-0.png",
+                relatedMultiPacks: ["cached_multi-1.json"]
+            ))
+            given(mockSDL).loadFile(at: .value("cached_multi-1.json")).willReturn(createMockSpriteSheetData(frameNames: ["cached_part1_frame"], imageName: "cached_multi-1.png"))
+
+            let cache = SpriteFrameCache.shared
+            cache.addSpriteFrames(fromSheetAtPath: "cached_multi-0.json")
+            cache.addSpriteFrames(fromSheetAtPath: "cached_multi-0.json")
+
+            verify(mockSDL).loadFile(at: .value("cached_multi-0.json")).called(1)
+            verify(mockSDL).loadFile(at: .value("cached_multi-1.json")).called(1)
+        }
+
+        @Test
+        func removeSpriteFramesFromMultiPackSheetRemovesFramesOfAllParts() throws {
+            given(mockSDL).loadFile(at: .value("remove_multi-0.json")).willReturn(createMockSpriteSheetData(
+                frameNames: ["remove_part0_frame"],
+                imageName: "remove_multi-0.png",
+                relatedMultiPacks: ["remove_multi-1.json"]
+            ))
+            given(mockSDL).loadFile(at: .value("remove_multi-1.json")).willReturn(createMockSpriteSheetData(frameNames: ["remove_part1_frame"], imageName: "remove_multi-1.png"))
+
+            let cache = SpriteFrameCache.shared
+            cache.addSpriteFrames(fromSheetAtPath: "remove_multi-0.json")
+            #expect(cache.spriteFrame(named: "remove_part0_frame") != nil)
+            #expect(cache.spriteFrame(named: "remove_part1_frame") != nil)
+
+            cache.removeSpriteFrames(fromSheetAtPath: "remove_multi-0.json")
+            #expect(cache.spriteFrame(named: "remove_part0_frame") == nil)
+            #expect(cache.spriteFrame(named: "remove_part1_frame") == nil)
+        }
+
+        @Test
+        func removeSpriteFrameFromMultiPackSheetPartUnloadsWholeSheet() throws {
+            given(mockSDL).loadFile(at: .value("tracked_multi-0.json")).willReturn(createMockSpriteSheetData(
+                frameNames: ["tracked_part0_frame"],
+                imageName: "tracked_multi-0.png",
+                relatedMultiPacks: ["tracked_multi-1.json"]
+            ))
+            given(mockSDL).loadFile(at: .value("tracked_multi-1.json")).willReturn(createMockSpriteSheetData(frameNames: ["tracked_part1_frame"], imageName: "tracked_multi-1.png"))
+
+            let cache = SpriteFrameCache.shared
+            cache.addSpriteFrames(fromSheetAtPath: "tracked_multi-0.json")
+
+            // Removing a frame from a related part marks the whole sheet as unloaded, so it reloads.
+            cache.removeSpriteFrame(named: "tracked_part1_frame")
+            cache.addSpriteFrames(fromSheetAtPath: "tracked_multi-0.json")
+
+            verify(mockSDL).loadFile(at: .value("tracked_multi-0.json")).called(2)
+            verify(mockSDL).loadFile(at: .value("tracked_multi-1.json")).called(2)
+            #expect(cache.spriteFrame(named: "tracked_part1_frame") != nil)
+        }
+
+        @Test
         func removeSpriteFrameFromSheetTrackedFrameUnloadsSheet() throws {
             given(mockSDL).loadFile(at: .value("tracked_sheet.json")).willReturn(createMockSpriteSheetData(frameNames: ["tracked_frame"], imageName: "tracked_sheet.png"))
 

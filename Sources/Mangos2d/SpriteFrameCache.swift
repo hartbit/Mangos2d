@@ -90,8 +90,13 @@ public extension SpriteFrameCache {
     }
 
     /// Loads a sprite sheet from its path and adds all its frames to the cache.
+    ///
+    /// Multi-pack sheets (TexturePacker's `--multipack`) are loaded from the path of their first part:
+    /// its `related_multi_packs` metadata lists the other parts, which are loaded along with it. All
+    /// the parts' frames are registered under `path`, so they are unloaded together by
+    /// `removeSpriteFrames(fromSheetAtPath:all:)`.
     /// - Parameters:
-    ///     - path: The path to the sprite sheet definition file.
+    ///     - path: The path to the sprite sheet definition file (the first part of a multi-pack sheet).
     ///     - force: Whether to force loading of the sheet if it was already previous loaded. This can
     ///     be useful in cases where a frame with the same name overwrote a frame from the sheet.
     func addSpriteFrames(fromSheetAtPath path: String, force: Bool = false) {
@@ -100,36 +105,18 @@ public extension SpriteFrameCache {
         }
 
         let resolved = resolveAssetPath(path)
-        let data = sdl.loadFile(at: resolved.path)
+        let directory = FilePath(resolved.path).removingLastComponent()
 
-        let definition: SpriteSheet
-        do {
-            definition = try decoder.decode(SpriteSheet.self, from: data)
-        } catch {
-            preconditionFailure("Failed to parse sprite sheet at \(resolved.path): \(error)")
+        let definition = loadSpriteSheet(at: resolved.path)
+        var names = registerSpriteFrames(from: definition, in: directory, scaleFactor: resolved.scaleFactor, sheetPath: path)
+
+        // The related parts are listed by file name, already resolved for the same scale variant.
+        for relatedPart in definition.meta.relatedMultiPacks ?? [] {
+            let partDefinition = loadSpriteSheet(at: directory.appending(relatedPart).string)
+            names += registerSpriteFrames(from: partDefinition, in: directory, scaleFactor: resolved.scaleFactor, sheetPath: path)
         }
 
-        let texturePath = FilePath(resolved.path).removingLastComponent().appending(definition.meta.image).string
-
-        for (name, sprite) in definition.frames {
-            // TexturePacker stores frame dimensions in original (unrotated) space.
-            // For rotated sprites, swap width/height to get actual atlas coordinates.
-            let frame = sprite.rotated
-                ? Rect(x: sprite.frame.x, y: sprite.frame.y, width: sprite.frame.height, height: sprite.frame.width)
-                : sprite.frame
-
-            let spriteFrame = SpriteFrame(
-                texturePath: texturePath,
-                frame: frame,
-                rotated: sprite.rotated,
-                offset: Point(x: sprite.spriteSourceSize.x, y: sprite.spriteSourceSize.y),
-                originalSize: sprite.sourceSize,
-                contentScaleFactor: resolved.scaleFactor
-            )
-            spriteFrames[name] = SpriteFrameEntry(spriteFrame: spriteFrame, spriteSheetPath: path)
-        }
-
-        loadedSpriteSheets[path] = Array(definition.frames.keys)
+        loadedSpriteSheets[path] = names
     }
 
     /// Removes all sprite frames that were previously added from the specified sprite sheet.
@@ -152,12 +139,62 @@ public extension SpriteFrameCache {
     }
 }
 
+private extension SpriteFrameCache {
+    func loadSpriteSheet(at path: String) -> SpriteSheet {
+        let data = sdl.loadFile(at: path)
+
+        do {
+            return try decoder.decode(SpriteSheet.self, from: data)
+        } catch {
+            preconditionFailure("Failed to parse sprite sheet at \(path): \(error)")
+        }
+    }
+
+    /// Adds the frames of a single sprite sheet file (one texture) to the cache and returns their names.
+    func registerSpriteFrames(
+        from definition: SpriteSheet,
+        in directory: FilePath,
+        scaleFactor: Int,
+        sheetPath: String
+    ) -> [String] {
+        let texturePath = directory.appending(definition.meta.image).string
+
+        for (name, sprite) in definition.frames {
+            // TexturePacker stores frame dimensions in original (unrotated) space.
+            // For rotated sprites, swap width/height to get actual atlas coordinates.
+            let frame = sprite.rotated
+                ? Rect(x: sprite.frame.x, y: sprite.frame.y, width: sprite.frame.height, height: sprite.frame.width)
+                : sprite.frame
+
+            let spriteFrame = SpriteFrame(
+                texturePath: texturePath,
+                frame: frame,
+                rotated: sprite.rotated,
+                offset: Point(x: sprite.spriteSourceSize.x, y: sprite.spriteSourceSize.y),
+                originalSize: sprite.sourceSize,
+                contentScaleFactor: scaleFactor
+            )
+            spriteFrames[name] = SpriteFrameEntry(spriteFrame: spriteFrame, spriteSheetPath: sheetPath)
+        }
+
+        return Array(definition.frames.keys)
+    }
+}
+
 private let decoder = JSONDecoder()
 
 private struct SpriteSheet: Decodable {
     struct Metadata: Decodable {
         let image: String
         let scale: String
+        /// The file names of the other parts of a multi-pack sheet, listed in its first part.
+        let relatedMultiPacks: [String]?
+
+        enum CodingKeys: String, CodingKey {
+            case image
+            case scale
+            case relatedMultiPacks = "related_multi_packs"
+        }
     }
 
     struct Sprite: Decodable {
