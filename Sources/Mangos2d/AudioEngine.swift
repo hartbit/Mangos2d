@@ -5,27 +5,39 @@ public class AudioEngine {
     /// The singleton AudioEngine instance.
     public static let shared = AudioEngine()
 
-    private let mixer: OpaquePointer
+    /// The mixer, or nil if no playback device could be opened, in which case the engine plays nothing.
+    private let mixer: OpaquePointer?
 
     private var _backgroundMusicTrack: OpaquePointer?
-    private var backgroundMusicTrack: OpaquePointer {
+    private var backgroundMusicTrack: OpaquePointer? {
+        guard let mixer else { return nil }
+
         if _backgroundMusicTrack == nil {
             _backgroundMusicTrack = try! sdlCall(MIX_CreateTrack(mixer))
         }
 
-        return _backgroundMusicTrack!
+        return _backgroundMusicTrack
     }
 
     private var effectAudio: [String: OpaquePointer] = [:]
 
     /// The volume of background music. 0 = silent, 1 = normal.
     public var backgroundMusicVolume: Float {
-        get { MIX_GetTrackGain(backgroundMusicTrack) }
-        set { try! sdlCall(MIX_SetTrackGain(backgroundMusicTrack, newValue)) }
+        get { backgroundMusicTrack.map { MIX_GetTrackGain($0) } ?? 0 }
+        set {
+            guard let track = backgroundMusicTrack else { return }
+            try! sdlCall(MIX_SetTrackGain(track, newValue))
+        }
     }
 
     private init() {
-        mixer = try! sdlCall(MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nil))
+        do {
+            mixer = try sdlCall(MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nil))
+        } catch {
+            // Some environments (e.g. simulators without an audio output) have no playback device.
+            logWarn("AudioEngine: no playback device, audio is disabled (\(error))")
+            mixer = nil
+        }
     }
 
     isolated deinit {
@@ -37,7 +49,9 @@ public class AudioEngine {
             MIX_DestroyTrack(_backgroundMusicTrack)
         }
 
-        MIX_DestroyMixer(mixer)
+        if let mixer {
+            MIX_DestroyMixer(mixer)
+        }
     }
 
     /// Plays background music, optionally with fade-in.
@@ -46,6 +60,8 @@ public class AudioEngine {
     ///   - looping: Whether the music should loop indefinitely.
     ///   - fadeInDuration: Duration in seconds for the fade-in effect. Use 0 for instant start.
     public func playBackgroundMusic(at path: String, looping: Bool, fadeInDuration: Double = 0) {
+        guard let mixer, let backgroundMusicTrack else { return }
+
         let audio = try! sdlCall(MIX_LoadAudio(mixer, path, false))
         try! sdlCall(MIX_StopTrack(backgroundMusicTrack, 0))
         try! sdlCall(MIX_SetTrackAudio(backgroundMusicTrack, audio))
@@ -73,7 +89,7 @@ public class AudioEngine {
     }
 
     public func playEffect(at path: String) {
-        let audio = loadEffect(at: path)
+        guard let mixer, let audio = loadEffect(at: path) else { return }
         try! sdlCall(MIX_PlayAudio(mixer, audio))
     }
 
@@ -82,7 +98,9 @@ public class AudioEngine {
     }
 
     @discardableResult
-    private func loadEffect(at path: String) -> OpaquePointer {
+    private func loadEffect(at path: String) -> OpaquePointer? {
+        guard let mixer else { return nil }
+
         if let audio = effectAudio[path] {
             return audio
         }
