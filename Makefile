@@ -26,6 +26,9 @@ IOS_SDK = iphoneos
 IOS_SIM_SDK = iphonesimulator
 MACOS_SDK = macosx
 
+# Deployment target overrides, exported so nested xcodebuild invocations inherit them
+XCODEBUILD = XCODE_XCCONFIG_FILE="$(CURDIR)/DeploymentTargets.xcconfig" xcodebuild
+
 # Default target
 all: frameworks
 
@@ -44,7 +47,7 @@ sdl-framework: $(FRAMEWORKS_DIR)
 		echo "Make sure SDL submodule is initialized: git submodule update --init --recursive"; \
 		exit 1; \
 	fi
-	@xcodebuild -project "$(SDL_XCODE_PROJECT)" -scheme "SDL3.xcframework" -configuration Release -quiet
+	@$(XCODEBUILD) -project "$(SDL_XCODE_PROJECT)" -scheme "SDL3.xcframework" -configuration Release -quiet
 	@if [ -d "$(SDL_XCFRAMEWORK_BUILD)" ]; then \
 		echo "Copying SDL3.xcframework to $(SDL_XCFRAMEWORK_FINAL)..."; \
 		rm -rf "$(SDL_XCFRAMEWORK_FINAL)"; \
@@ -63,7 +66,7 @@ sdl-image-framework: $(FRAMEWORKS_DIR)
 		echo "Make sure SDL_image submodule is initialized: git submodule update --init --recursive"; \
 		exit 1; \
 	fi
-	@xcodebuild -project "$(SDL_IMAGE_XCODE_PROJECT)" -scheme "SDL3_image.xcframework" -configuration Release -quiet
+	@$(XCODEBUILD) -project "$(SDL_IMAGE_XCODE_PROJECT)" -scheme "SDL3_image.xcframework" -configuration Release -quiet
 	@if [ -d "$(SDL_IMAGE_XCFRAMEWORK_BUILD)" ]; then \
 		echo "Copying SDL3_image.xcframework to $(SDL_IMAGE_XCFRAMEWORK_FINAL)..."; \
 		rm -rf "$(SDL_IMAGE_XCFRAMEWORK_FINAL)"; \
@@ -82,7 +85,7 @@ sdl-ttf-framework: $(FRAMEWORKS_DIR)
 		echo "Make sure SDL_ttf submodule is initialized: git submodule update --init --recursive"; \
 		exit 1; \
 	fi
-	@xcodebuild -project "$(SDL_TTF_XCODE_PROJECT)" -scheme "SDL3_ttf.xcframework" -configuration Release -quiet
+	@$(XCODEBUILD) -project "$(SDL_TTF_XCODE_PROJECT)" -scheme "SDL3_ttf.xcframework" -configuration Release -quiet
 	@if [ -d "$(SDL_TTF_XCFRAMEWORK_BUILD)" ]; then \
 		echo "Copying SDL3_ttf.xcframework to $(SDL_TTF_XCFRAMEWORK_FINAL)..."; \
 		rm -rf "$(SDL_TTF_XCFRAMEWORK_FINAL)"; \
@@ -101,7 +104,7 @@ sdl-mixer-framework: $(FRAMEWORKS_DIR)
 		echo "Make sure SDL_mixer submodule is initialized: git submodule update --init --recursive"; \
 		exit 1; \
 	fi
-	@xcodebuild -project "$(SDL_MIXER_XCODE_PROJECT)" -scheme "SDL3_mixer.xcframework" -configuration Release -quiet
+	@$(XCODEBUILD) -project "$(SDL_MIXER_XCODE_PROJECT)" -scheme "SDL3_mixer.xcframework" -configuration Release -quiet
 	@if [ -d "$(SDL_MIXER_XCFRAMEWORK_BUILD)" ]; then \
 		echo "Copying SDL3_mixer.xcframework to $(SDL_MIXER_XCFRAMEWORK_FINAL)..."; \
 		rm -rf "$(SDL_MIXER_XCFRAMEWORK_FINAL)"; \
