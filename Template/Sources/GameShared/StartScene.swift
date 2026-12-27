@@ -12,7 +12,7 @@ final class StartScene: Scene {
 //        rectNode.anchorPoint = .zero
         rectNode.color = Color(red: 1, green: 0, blue: 0, alpha: 1)
 
-//        let font = TTFFontCache.shared.addFont(atPath: "Assets/ChopinScript.otf")
+//        let font = TTFFontCache.shared.addFont(atPath: "Assets/PublicPixel.ttf")
 //        font.size = 100
 //        font.style = [.underlined]
 //        let labelNode = LabelNode(ttfFont: font)
@@ -26,8 +26,8 @@ final class StartScene: Scene {
         labelNode.horizontalAlignment = .center
         labelNode.position = Point(x: winSize.width / 2, y: winSize.height / 2)
 //        labelNode.anchorPoint = .zero
-//        SpriteFrameCache.shared.addSpriteFrames(fromSheetAtPath: "Assets/Pack1-Low.json")
-//        sprite = SpriteNode(spriteFrame: .named("PackInterfaceTop"))
+//        SpriteFrameCache.shared.addSpriteFrames(fromSheetAtPath: "Assets/Sprites.json")
+//        sprite = SpriteNode(spriteFrame: .named("Coin"))
 //        let winSize = Director.shared.windowSizeInPixels
 //        sprite.anchorPoint = Point(x: 0, y: 0)
 //        sprite.setScale(winSize.width / sprite.size.width)
