@@ -52,6 +52,7 @@ sdl-framework: $(FRAMEWORKS_DIR)
 		echo "Copying SDL3.xcframework to $(SDL_XCFRAMEWORK_FINAL)..."; \
 		rm -rf "$(SDL_XCFRAMEWORK_FINAL)"; \
 		cp -R "$(SDL_XCFRAMEWORK_BUILD)" "$(SDL_XCFRAMEWORK_FINAL)"; \
+		Scripts/slim-xcframework.sh "$(SDL_XCFRAMEWORK_FINAL)" || exit 1; \
 		echo "✓ SDL3.xcframework ready at $(SDL_XCFRAMEWORK_FINAL)"; \
 	else \
 		echo "Error: SDL3.xcframework build failed or not found at $(SDL_XCFRAMEWORK_BUILD)"; \
@@ -71,6 +72,7 @@ sdl-image-framework: $(FRAMEWORKS_DIR)
 		echo "Copying SDL3_image.xcframework to $(SDL_IMAGE_XCFRAMEWORK_FINAL)..."; \
 		rm -rf "$(SDL_IMAGE_XCFRAMEWORK_FINAL)"; \
 		cp -R "$(SDL_IMAGE_XCFRAMEWORK_BUILD)" "$(SDL_IMAGE_XCFRAMEWORK_FINAL)"; \
+		Scripts/slim-xcframework.sh "$(SDL_IMAGE_XCFRAMEWORK_FINAL)" || exit 1; \
 		echo "✓ SDL3_image.xcframework ready at $(SDL_IMAGE_XCFRAMEWORK_FINAL)"; \
 	else \
 		echo "Error: SDL3_image.xcframework build failed or not found at $(SDL_IMAGE_XCFRAMEWORK_BUILD)"; \
@@ -90,6 +92,7 @@ sdl-ttf-framework: $(FRAMEWORKS_DIR)
 		echo "Copying SDL3_ttf.xcframework to $(SDL_TTF_XCFRAMEWORK_FINAL)..."; \
 		rm -rf "$(SDL_TTF_XCFRAMEWORK_FINAL)"; \
 		cp -R "$(SDL_TTF_XCFRAMEWORK_BUILD)" "$(SDL_TTF_XCFRAMEWORK_FINAL)"; \
+		Scripts/slim-xcframework.sh "$(SDL_TTF_XCFRAMEWORK_FINAL)" || exit 1; \
 		echo "✓ SDL3_ttf.xcframework ready at $(SDL_TTF_XCFRAMEWORK_FINAL)"; \
 	else \
 		echo "Error: SDL3_ttf.xcframework build failed or not found at $(SDL_TTF_XCFRAMEWORK_BUILD)"; \
@@ -109,6 +112,7 @@ sdl-mixer-framework: $(FRAMEWORKS_DIR)
 		echo "Copying SDL3_mixer.xcframework to $(SDL_MIXER_XCFRAMEWORK_FINAL)..."; \
 		rm -rf "$(SDL_MIXER_XCFRAMEWORK_FINAL)"; \
 		cp -R "$(SDL_MIXER_XCFRAMEWORK_BUILD)" "$(SDL_MIXER_XCFRAMEWORK_FINAL)"; \
+		Scripts/slim-xcframework.sh "$(SDL_MIXER_XCFRAMEWORK_FINAL)" || exit 1; \
 		echo "✓ SDL3_mixer.xcframework ready at $(SDL_MIXER_XCFRAMEWORK_FINAL)"; \
 	else \
 		echo "Error: SDL3_mixer.xcframework build failed or not found at $(SDL_MIXER_XCFRAMEWORK_BUILD)"; \

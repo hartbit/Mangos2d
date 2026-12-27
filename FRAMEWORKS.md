@@ -20,6 +20,11 @@ make sdl-mixer-framework  # Build SDL3_mixer.xcframework
 make setup
 ```
 
+After copying a framework, `make` runs `Scripts/slim-xcframework.sh` on it. The script removes
+debug symbols (`.dSYM`) and platforms the package doesn't support (tvOS), and fails if a local
+path such as `/Users/<name>/...` is embedded in the result. If you need SDL symbols to
+symbolicate a crash, build them from the submodules.
+
 ## Framework Locations
 
 - **Source (gitignored)**: `Dependencies/SDL/Xcode/SDL/build/SDL3.xcframework`
