@@ -25,6 +25,13 @@ debug symbols (`.dSYM`) and platforms the package doesn't support (tvOS), and fa
 path such as `/Users/<name>/...` is embedded in the result. If you need SDL symbols to
 symbolicate a crash, build them from the submodules.
 
+## Updating SDL
+
+After updating a submodule or changing its build options, check that
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) still matches what the libraries contain. The
+licenses are quoted from the submodules, so copy any changed copyright years or terms, and add an
+entry for each newly bundled library.
+
 ## Framework Locations
 
 - **Source (gitignored)**: `Dependencies/SDL/Xcode/SDL/build/SDL3.xcframework`

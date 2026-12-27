@@ -7,14 +7,10 @@ guides and CI all depend on Mangos2d working as a git dependency on Android.
 
 Required before the repository goes public.
 
-- [ ] Add a `THIRD_PARTY_NOTICES.md` covering SDL, SDL_image, SDL_ttf, SDL_mixer, the libraries
+- [x] Add a `THIRD_PARTY_NOTICES.md` covering SDL, SDL_image, SDL_ttf, SDL_mixer, the libraries
       they bundle (FreeType, HarfBuzz, libpng...), the Swift package dependencies and the Unicode
       data files.
-- [ ] Build SDL_mixer for Android without mpg123 and libgme (`SDLMIXER_MP3_MPG123=OFF` and
-      `SDLMIXER_GME=OFF`), then check that MP3 playback still works. **Decided:** both are LGPL and
-      neither is needed. dr_mp3 already decodes MP3 on iOS and is included in the Android build;
-      libgme only plays music from old consoles (NSF, SPC, GBS, VGM...).
-- [ ] Explain in the docs which notices a game must include when it ships.
+- [x] Explain in the docs which notices a game must include when it ships.
 
 ## 2. Git dependency
 
@@ -34,7 +30,25 @@ for iOS and macOS, but not for Android.
       Update the submodules, rebuild the XCFrameworks (`make frameworks`) and the Android
       libraries, sync SDL's Java files, then run the tests and check both platforms on a device.
 - [ ] Move the Android build of the SDL libraries from GraviMaze's `Make/Android.mk` into this
-      repository.
+      repository. While moving it, add these flags to the `cmake` configure command of SDL_mixer:
+
+      ```make
+      -DSDLMIXER_MP3_MPG123=OFF \
+      -DSDLMIXER_GME=OFF \
+      -DSDLMIXER_MIDI=OFF \
+      ```
+
+      **Decided:** none of the three is needed, and the Apple frameworks don't include them either.
+      - mpg123 is LGPL, and dr_mp3 already decodes MP3 on both platforms.
+      - libgme is LGPL, and only plays music from old consoles (NSF, SPC, GBS, VGM...).
+      - MIDI uses TiMidity, whose Artistic License adds conditions to publishing prebuilt libraries.
+        It also needs instrument files that Mangos2d doesn't provide.
+
+      A macOS build with these flags decodes MP3 correctly; Android is still to be checked:
+  - [ ] Delete `Dependencies/SDL_mixer/build/android` before rebuilding, as `make` skips libraries
+        that already exist.
+  - [ ] Check that MP3 playback still works on an Android device.
+  - [ ] Remove the TiMidity entry from `THIRD_PARTY_NOTICES.md`.
 - [ ] Ship prebuilt Android SDL libraries. The `.so` files that `Package.swift` links against
       aren't in git, so a fresh checkout can't link.
 - [ ] Stop consumers from downloading the SDL submodules. SwiftPM fetches them recursively (over
