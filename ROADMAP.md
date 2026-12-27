@@ -17,18 +17,10 @@ Required before the repository goes public.
 Goal: adding Mangos2d by URL and version is enough to build for iOS and Android. Today this works
 for iOS and macOS, but not for Android.
 
-- [ ] Update the SDL libraries to their latest stable releases, before publishing any binaries.
-      Check for newer ones when starting; as of 2026-12-27:
-
-      | Library | Current | Latest stable |
-      | --- | --- | --- |
-      | SDL | 3.4.20 | 3.4.22 |
-      | SDL_image | 3.4.8 | 3.4.10 |
-      | SDL_mixer | 3.2.4 | 3.2.6 |
-      | SDL_ttf | 3.2.2 | 3.2.2 (up to date) |
-
-      Update the submodules, rebuild the XCFrameworks (`make frameworks`) and the Android
-      libraries, sync SDL's Java files, then run the tests and check both platforms on a device.
+- [x] Update the SDL libraries to their latest stable releases, before publishing any binaries:
+      SDL 3.4.22, SDL_image 3.4.10, SDL_mixer 3.2.6 and SDL_ttf 3.2.2.
+- [ ] Check the updated SDL libraries on an iOS and an Android device. GraviMaze first needs its
+      Android libraries rebuilt and SDL's Java files synced to 3.4.22 (they are at 3.4.12).
 - [ ] Move the Android build of the SDL libraries from GraviMaze's `Make/Android.mk` into this
       repository. While moving it, add these flags to the `cmake` configure command of SDL_mixer:
 
