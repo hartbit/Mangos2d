@@ -37,20 +37,21 @@ for iOS and macOS, but not for Android.
 
 ## 3. Older OS versions
 
-Goal: support OS versions as old as is practical. The proposed targets are iOS 15 and macOS 12,
-which the bundled SDL frameworks are already built for (see `DeploymentTargets.xcconfig`).
+Goal: lower the minimum from iOS 26 to iOS 18 (and macOS 26 to macOS 15), if rendering stays as
+fast as it is today. **Decided:** performance comes first. If iOS 18 costs measurable rendering
+performance, the minimum stays at iOS 26.
 
-A trial build found these blockers. Fixing them may reveal others.
+In a trial build for iOS 18, the only blocker found was `Misc/RenderComponent.swift`. It stores its
+4 vertices and 6 indices in `InlineArray` and passes them to SDL through `span`, which avoids heap
+allocations and copies. Both need iOS 26, so iOS 18 requires a replacement with the same benefits.
+Fixing this may reveal other blockers.
 
-| File | API | Requires |
-| --- | --- | --- |
-| `Misc/RenderComponent.swift` | `InlineArray`, `span` | iOS 26 |
-| `Nodes/Node.swift` | `Regex`, `wholeMatch(of:)`, `replacing(_:with:)` | iOS 16 |
-| `Misc/UserPreferences.swift` | `Task.sleep(for:)` | iOS 16 |
-
-- [ ] Replace `InlineArray` and `span` in `RenderComponent`, and check that rendering performance
-      doesn't regress. This is the only blocker found for iOS 18.
-- [ ] Replace the iOS 16 APIs in `Node` and `UserPreferences`.
+- [ ] Add a rendering benchmark (many sprites, release build) and record the `InlineArray` results
+      as the baseline.
+- [ ] Replace `InlineArray` with fixed inline storage, such as a private struct or tuple of 4
+      `SDL_Vertex`, passed to SDL with `withUnsafeBytes`. Don't use `Array`, which would add a heap
+      allocation per component.
+- [ ] Compare with the baseline, and only lower the minimum if performance is equivalent.
 - [ ] Lower the platforms in `Package.swift` and in the Template.
 - [ ] Test on the oldest supported iOS version, not only build for it.
 - [ ] Find the oldest practical Android version. `Package.swift` declares API 24, but GraviMaze
