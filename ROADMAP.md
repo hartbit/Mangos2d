@@ -1,0 +1,108 @@
+# Roadmap
+
+What's left to do before Mangos2d 1.0. Milestones are in suggested order: the example project,
+guides and CI all depend on Mangos2d working as a git dependency on Android.
+
+## 1. Third-party notices
+
+Required before the repository goes public.
+
+- [ ] Add a `THIRD_PARTY_NOTICES.md` covering SDL, SDL_image, SDL_ttf, SDL_mixer, the libraries
+      they bundle (FreeType, HarfBuzz, libpng...), the Swift package dependencies and the Unicode
+      data files.
+- [ ] Build SDL_mixer for Android without mpg123 and libgme (`SDLMIXER_MP3_MPG123=OFF` and
+      `SDLMIXER_GME=OFF`), then check that MP3 playback still works. **Decided:** both are LGPL and
+      neither is needed. dr_mp3 already decodes MP3 on iOS and is included in the Android build;
+      libgme only plays music from old consoles (NSF, SPC, GBS, VGM...).
+- [ ] Explain in the docs which notices a game must include when it ships.
+
+## 2. Git dependency
+
+Goal: adding Mangos2d by URL and version is enough to build for iOS and Android. Today this works
+for iOS and macOS, but not for Android.
+
+- [ ] Move the Android build of the SDL libraries from GraviMaze's `Make/Android.mk` into this
+      repository.
+- [ ] Ship prebuilt Android SDL libraries. The `.so` files that `Package.swift` links against
+      aren't in git, so a fresh checkout can't link.
+- [ ] Stop consumers from downloading the SDL submodules. SwiftPM fetches them recursively (over
+      1 GB), even for iOS-only games. Vendoring the headers and moving the submodules out of the
+      package is one option.
+- [ ] Stop embedding Parsing and Mockable in the dynamic Mangos2d library. Games that also link
+      them currently need `--build-system native` on Android.
+- [ ] Limit Mockable to tests, so games don't depend on it.
+- [ ] Tag a first release (`0.1.0`) and follow semantic versioning.
+- [ ] Switch GraviMaze to the git dependency as a real-world check. Its Makefile, `Android.mk` and
+      Xcode project also reference `../Mangos2d` directly.
+
+## 3. Older OS versions
+
+Goal: support OS versions as old as is practical. The proposed targets are iOS 15 and macOS 12,
+which the bundled SDL frameworks are already built for (see `DeploymentTargets.xcconfig`).
+
+A trial build found these blockers. Fixing them may reveal others.
+
+| File | API | Requires |
+| --- | --- | --- |
+| `Misc/RenderComponent.swift` | `InlineArray`, `span` | iOS 26 |
+| `Nodes/Node.swift` | `Regex`, `wholeMatch(of:)`, `replacing(_:with:)` | iOS 16 |
+| `Misc/UserPreferences.swift` | `Task.sleep(for:)` | iOS 16 |
+
+- [ ] Replace `InlineArray` and `span` in `RenderComponent`, and check that rendering performance
+      doesn't regress. This is the only blocker found for iOS 18.
+- [ ] Replace the iOS 16 APIs in `Node` and `UserPreferences`.
+- [ ] Lower the platforms in `Package.swift` and in the Template.
+- [ ] Test on the oldest supported iOS version, not only build for it.
+- [ ] Find the oldest practical Android version. `Package.swift` declares API 24, but GraviMaze
+      builds its native code for API 28.
+
+## 4. Example project
+
+Goal: clone the repository and run a small game on iOS and Android with one command each.
+GraviMaze has the up-to-date, working setup to copy from.
+
+- [ ] Rebuild the Template's Android project. It targets Swift 6.1.2, calls `GraviMaze_*`
+      functions, loads `libGraviMazeShared.so`, doesn't include SDL_ttf or SDL_mixer, and has
+      outdated SDL Java files.
+- [ ] Remove old framework references from the Template's Xcode project, and check that it builds.
+- [ ] Turn the Template into a small playable game showing sprites, touch, actions, audio, text and
+      a scene transition.
+- [ ] Move reusable Android code into Mangos2d so games don't copy it: SDL's Java files, the
+      Gradle/NDK setup and support for 16 KB memory pages.
+- [ ] Support the x86_64 Android emulator and building on Linux. Only arm64 and macOS work today.
+
+## 5. Documentation
+
+- [ ] Write a `README.md`: screenshot or GIF, features, requirements, installation, quick start.
+- [ ] Document every public declaration. About 66% are covered; the main gaps are `BMFont`,
+      `TTFFont`, `RenderComponent`, `Matrix` and `Logging`.
+- [ ] Add a DocC catalog and publish it on GitHub Pages or the Swift Package Index.
+- [ ] Write guides:
+  - [ ] Setting up an iOS game
+  - [ ] Setting up an Android game
+  - [ ] Core concepts: director, scenes, nodes, actions and transitions
+  - [ ] Assets and `@2x`/`@3x` resolution variants
+  - [ ] Sprite sheets with the TexturePacker exporter
+  - [ ] Fonts and localization
+  - [ ] Releasing on the App Store and Google Play
+- [ ] Correct `CLAUDE.md`, which still refers to `Dependencies/SDL3*` paths.
+
+## 6. API and quality
+
+- [ ] Review everything that is `public` before 1.0, as changing it later breaks games.
+- [ ] Replace `try!` where a game can cause the failure, such as a missing image, font or sound,
+      with a thrown error or a clear message.
+- [ ] Use one Swift version everywhere. This repository pins 6.3 and GraviMaze uses 6.4.
+- [ ] Resolve the `TODO`s in `Node.swift` (reparenting) and `LabelNode.swift` (letter spacing, which
+      waits on SDL_ttf 3.4).
+
+## 7. Project upkeep
+
+- [ ] Add CI that runs the tests, builds the example for iOS and Android, and builds an empty
+      project that uses Mangos2d as a git dependency.
+- [ ] Fail CI when a public declaration has no documentation.
+- [ ] Automate releases: build the SDL binaries, publish them with checksums, update the changelog.
+- [ ] Add `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and `SECURITY.md`.
+- [ ] Add issue and pull request templates.
+- [ ] State the project's scope: supported platforms, API stability and the level of support to
+      expect.
