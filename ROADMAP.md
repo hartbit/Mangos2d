@@ -49,9 +49,9 @@ for iOS and macOS, but not for Android.
 
 ## 3. Older OS versions
 
-Goal: lower the minimum from iOS 26 to iOS 18 (and macOS 26 to macOS 15), if rendering stays as
-fast as it is today. **Decided:** performance comes first. If iOS 18 costs measurable rendering
-performance, the minimum stays at iOS 26.
+Goal: lower the minimum from iOS 26 to iOS 18 (and macOS 26 to macOS 15), if the impact on
+rendering performance is negligible. **Decided:** performance comes first. If the impact is more
+than negligible, `InlineArray` and `span` stay, and so does the iOS 26 minimum.
 
 In a trial build for iOS 18, the only blocker found was `Misc/RenderComponent.swift`. It stores its
 4 vertices and 6 indices in `InlineArray` and passes them to SDL through `span`, which avoids heap
@@ -60,11 +60,11 @@ Fixing this may reveal other blockers.
 
 - [ ] Add a rendering benchmark (many sprites, release build) and record the `InlineArray` results
       as the baseline.
-- [ ] Replace `InlineArray` with fixed inline storage, such as a private struct or tuple of 4
+- [ ] Try removing `InlineArray` and `span` in favour of fixed inline storage, such as a private struct or tuple of 4
       `SDL_Vertex`, passed to SDL with `withUnsafeBytes`. Don't use `Array`, which would add a heap
       allocation per component.
-- [ ] Compare with the baseline, and only lower the minimum if performance is equivalent.
-- [ ] Lower the platforms in `Package.swift` and in the Template.
+- [ ] Compare with the baseline, and keep the change only if the performance impact is negligible.
+- [ ] If it was kept, lower the platforms in `Package.swift` and in the Template.
 - [ ] Test on the oldest supported iOS version, not only build for it.
 - [ ] Find the oldest practical Android version. `Package.swift` declares API 24, but GraviMaze
       builds its native code for API 28.
