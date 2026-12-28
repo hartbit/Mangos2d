@@ -59,21 +59,23 @@ Goal: lower the minimum from iOS 26 to iOS 18 (and macOS 26 to macOS 15), if the
 rendering performance is negligible. **Decided:** performance comes first. If the impact is more
 than negligible, `InlineArray` and `span` stay, and so does the iOS 26 minimum.
 
-In a trial build for iOS 18, the only blocker found was `Misc/RenderComponent.swift`. It stores its
-4 vertices and 6 indices in `InlineArray` and passes them to SDL through `span`, which avoids heap
-allocations and copies. Both need iOS 26, so iOS 18 requires a replacement with the same benefits.
-Fixing this may reveal other blockers.
+**Result:** the impact is negligible, so the minimums are now iOS 18, macOS 15 and Android 7 (API 24).
+The only blocker was `Misc/RenderComponent.swift`, which now stores its vertices in a tuple instead of
+an `InlineArray`. With 10,000 sprites, the CPU time per sprite was the same within measurement noise,
+on a Mac and on an Android emulator. The benchmark was temporary and has been removed.
 
-- [ ] Add a rendering benchmark (many sprites, release build) and record the `InlineArray` results
-      as the baseline.
-- [ ] Try removing `InlineArray` and `span` in favour of fixed inline storage, such as a private struct or tuple of 4
-      `SDL_Vertex`, passed to SDL with `withUnsafeBytes`. Don't use `Array`, which would add a heap
-      allocation per component.
-- [ ] Compare with the baseline, and keep the change only if the performance impact is negligible.
-- [ ] If it was kept, lower the platforms in `Package.swift` and in the Template.
-- [ ] Test on the oldest supported iOS version, not only build for it.
-- [ ] Find the oldest practical Android version. `Package.swift` declares API 24, but GraviMaze
-      builds its native code for API 28.
+- [x] Measure rendering with a benchmark (many sprites, release build), with `InlineArray` as the
+      baseline.
+- [x] Try removing `InlineArray` and `span` in favour of fixed inline storage.
+- [x] Compare with the baseline, and keep the change only if the performance impact is negligible.
+- [x] Lower the platforms in `Package.swift` and in the Template.
+- [ ] Test on iOS 18, not only build for it. This needs a device: Xcode 27.3 can't download an iOS 18
+      simulator.
+- [x] Choose the oldest Android version: API 24. The Swift 6.4.4 SDK supports API 23 at the oldest.
+      The test suite gives the same results on API 23, 24 and 36 emulators, and a small scene renders
+      on 23 and 24. Not yet checked on a device.
+- [ ] Lower GraviMaze's native build from API 28 to its `minSdkVersion` of 24.
+- [ ] Fix the `ViewportTests` that fail on Android (20 issues, on every version).
 
 ## 4. Example project
 

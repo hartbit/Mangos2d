@@ -6,7 +6,16 @@ public final class RenderComponent {
     private var _spriteFrame: SpriteFrame? = nil
     private var _size: Size = .zero
     private var targetQuad: Quad = .zero
-    private var vertices: InlineArray<4, SDL_Vertex> = .init(repeating: SDL_Vertex())
+
+    /// Stored inline to avoid a heap allocation per component. A homogeneous tuple is laid out
+    /// contiguously, like a C array. `InlineArray` would be clearer, but it requires iOS 26.
+    private var vertices = (
+        topLeft: SDL_Vertex(),
+        topRight: SDL_Vertex(),
+        bottomRight: SDL_Vertex(),
+        bottomLeft: SDL_Vertex()
+    )
+
     private var cachedWorldTransform: Matrix?
 
     /// The display scale that ``cachedWorldTransform`` was computed with. Read live from the
@@ -140,12 +149,12 @@ public final class RenderComponent {
             renderer.setDrawBlendMode(SDL_BLENDMODE_BLEND)
         }
 
-        vertices.span.withUnsafeBufferPointer { vertices in
-            indices.span.withUnsafeBufferPointer { indices in
+        withUnsafeBytes(of: vertices) { vertices in
+            withUnsafeBytes(of: indices) { indices in
                 renderer.renderGeometry(
                     texture: sdlTexture,
-                    vertices: vertices,
-                    indices: indices
+                    vertices: vertices.assumingMemoryBound(to: SDL_Vertex.self),
+                    indices: indices.assumingMemoryBound(to: Int32.self)
                 )
             }
         }
@@ -207,26 +216,26 @@ public final class RenderComponent {
             scale: Scale(x: displayScale, y: displayScale)
         )
         let worldQuad = displayTransform * worldTransform * targetQuad
-        vertices[0].position = worldQuad.topLeft.sdlPoint
-        vertices[1].position = worldQuad.topRight.sdlPoint
-        vertices[2].position = worldQuad.bottomRight.sdlPoint
-        vertices[3].position = worldQuad.bottomLeft.sdlPoint
+        vertices.topLeft.position = worldQuad.topLeft.sdlPoint
+        vertices.topRight.position = worldQuad.topRight.sdlPoint
+        vertices.bottomRight.position = worldQuad.bottomRight.sdlPoint
+        vertices.bottomLeft.position = worldQuad.bottomLeft.sdlPoint
     }
 
     private func updateColors() {
         let sdlColor = color.sdlFColor
-        vertices[0].color = sdlColor
-        vertices[1].color = sdlColor
-        vertices[2].color = sdlColor
-        vertices[3].color = sdlColor
+        vertices.topLeft.color = sdlColor
+        vertices.topRight.color = sdlColor
+        vertices.bottomRight.color = sdlColor
+        vertices.bottomLeft.color = sdlColor
     }
 
     private func updateAlpha(inheritedAlpha: Double) {
         let alpha = Float(color.alpha * inheritedAlpha)
-        vertices[0].color.a = alpha
-        vertices[1].color.a = alpha
-        vertices[2].color.a = alpha
-        vertices[3].color.a = alpha
+        vertices.topLeft.color.a = alpha
+        vertices.topRight.color.a = alpha
+        vertices.bottomRight.color.a = alpha
+        vertices.bottomLeft.color.a = alpha
     }
 
     private func updateTextureCoordinates() {
@@ -243,11 +252,12 @@ public final class RenderComponent {
         let tiledRightF = Float(left + (right - left) * textureScale.x)
         let tiledBottomF = Float(top + (bottom - top) * textureScale.y)
 
-        vertices[0].tex_coord = SDL_FPoint(x: leftF, y: topF)
-        vertices[1].tex_coord = SDL_FPoint(x: tiledRightF, y: topF)
-        vertices[2].tex_coord = SDL_FPoint(x: tiledRightF, y: tiledBottomF)
-        vertices[3].tex_coord = SDL_FPoint(x: leftF, y: tiledBottomF)
+        vertices.topLeft.tex_coord = SDL_FPoint(x: leftF, y: topF)
+        vertices.topRight.tex_coord = SDL_FPoint(x: tiledRightF, y: topF)
+        vertices.bottomRight.tex_coord = SDL_FPoint(x: tiledRightF, y: tiledBottomF)
+        vertices.bottomLeft.tex_coord = SDL_FPoint(x: leftF, y: tiledBottomF)
     }
 }
 
-private let indices: InlineArray<6, Int32> = [0, 1, 2, 0, 2, 3]
+/// The two triangles of the quad, as indices into `RenderComponent.vertices`.
+private let indices: (Int32, Int32, Int32, Int32, Int32, Int32) = (0, 1, 2, 0, 2, 3)

@@ -57,6 +57,41 @@ struct RenderComponentTests {
     }
 
     @MainActor
+    struct GeometryTests {
+        @Test
+        func passesQuadVerticesAndIndicesToRenderer() {
+            let renderer = MockRenderer()
+            var renderedVertices: [SDL_Vertex] = []
+            var renderedIndices: [Int32] = []
+
+            given(renderer).setDrawBlendMode(.any).willReturn()
+            given(renderer).renderGeometry(texture: .any, vertices: .any, indices: .any)
+                .willProduce { _, vertices, indices in
+                    renderedVertices = Array(vertices)
+                    renderedIndices = Array(indices)
+                }
+
+            let component = RenderComponent(size: Size(width: 50, height: 20))
+            component.color = Color(red: 1, green: 0.5, blue: 0.25, alpha: 1)
+            component.render(with: renderer, worldTransform: .identity, inheritedAlpha: 0.5)
+
+            let scale = Float(Director.shared.displayScale)
+            let expectedPositions = [(0, 0), (50, 0), (50, 20), (0, 20)].map { x, y in
+                SDL_FPoint(x: x * scale, y: y * scale)
+            }
+            #expect(renderedVertices.count == 4)
+            for (vertex, expectedPosition) in zip(renderedVertices, expectedPositions) {
+                #expect(vertex.position.isApproximatelyEqual(to: expectedPosition))
+                #expect(vertex.color.r.isApproximatelyEqual(to: 1))
+                #expect(vertex.color.g.isApproximatelyEqual(to: 0.5))
+                #expect(vertex.color.b.isApproximatelyEqual(to: 0.25))
+                #expect(vertex.color.a.isApproximatelyEqual(to: 0.5))
+            }
+            #expect(renderedIndices == [0, 1, 2, 0, 2, 3])
+        }
+    }
+
+    @MainActor
     struct BlendModeTests {
         @Test
         func setsBlendModeAroundRenderWhenNoTexture() {
