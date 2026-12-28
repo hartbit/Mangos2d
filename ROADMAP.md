@@ -7,7 +7,7 @@ guides and CI all depend on Mangos2d working as a git dependency on Android.
 
 Required before the repository goes public.
 
-- [x] Add a `THIRD_PARTY_NOTICES.md` covering SDL, SDL_image, SDL_ttf, SDL_mixer, the libraries
+- [x] Add a `Docs/THIRD_PARTY_NOTICES.md` covering SDL, SDL_image, SDL_ttf, SDL_mixer, the libraries
       they bundle (FreeType, HarfBuzz, libpng...), the Swift package dependencies and the Unicode
       data files.
 - [x] Explain in the docs which notices a game must include when it ships.
@@ -15,39 +15,40 @@ Required before the repository goes public.
 ## 2. Git dependency
 
 Goal: adding Mangos2d by URL and version is enough to build for iOS and Android. Today this works
-for iOS and macOS, but not for Android.
+for neither, as the built SDL libraries aren't in git.
 
 - [x] Update the SDL libraries to their latest stable releases, before publishing any binaries:
       SDL 3.4.22, SDL_image 3.4.10, SDL_mixer 3.2.6 and SDL_ttf 3.2.2.
-- [ ] Check the updated SDL libraries on an iOS and an Android device. GraviMaze first needs its
-      Android libraries rebuilt and SDL's Java files synced to 3.4.22 (they are at 3.4.12).
+- [ ] Check the updated SDL libraries on an iOS and an Android device. GraviMaze's
+      `android-default-swift-build` branch has the rebuilt Android libraries and matching Java files.
 - [ ] Move the Android build of the SDL libraries from GraviMaze's `Make/Android.mk` into this
-      repository. While moving it, add these flags to the `cmake` configure command of SDL_mixer:
+      repository.
 
-      ```make
-      -DSDLMIXER_MP3_MPG123=OFF \
-      -DSDLMIXER_GME=OFF \
-      -DSDLMIXER_MIDI=OFF \
-      ```
-
-      **Decided:** none of the three is needed, and the Apple frameworks don't include them either.
+      **Decided:** SDL_mixer is built without mpg123, libgme and MIDI. None is needed, and the Apple
+      frameworks don't include them either.
       - mpg123 is LGPL, and dr_mp3 already decodes MP3 on both platforms.
       - libgme is LGPL, and only plays music from old consoles (NSF, SPC, GBS, VGM...).
       - MIDI uses TiMidity, whose Artistic License adds conditions to publishing prebuilt libraries.
         It also needs instrument files that Mangos2d doesn't provide.
 
       A macOS build with these flags decodes MP3 correctly; Android is still to be checked:
-  - [ ] Delete `Dependencies/SDL_mixer/build/android` before rebuilding, as `make` skips libraries
-        that already exist.
+  - [x] Add `make android-sdl`, which also replaces libraries built by an earlier version or
+        configuration.
+  - [x] Remove the TiMidity entry from `Docs/THIRD_PARTY_NOTICES.md`.
+  - [ ] Merge GraviMaze's `android-default-swift-build` branch, which calls `make android-sdl` in this
+        repository instead of building SDL itself.
   - [ ] Check that MP3 playback still works on an Android device.
-  - [ ] Remove the TiMidity entry from `THIRD_PARTY_NOTICES.md`.
-- [ ] Ship prebuilt Android SDL libraries. The `.so` files that `Package.swift` links against
-      aren't in git, so a fresh checkout can't link.
+- [ ] Ship prebuilt SDL libraries for all platforms, outside git. The XCFrameworks and `.so` files
+      that `Package.swift` uses aren't in git, so a fresh checkout can't build until `make sdl` is
+      run. Even Android builds need the XCFrameworks to be there, which only a Mac can build. Before publishing them, check that they contain no local paths such as `/Users/<name>`:
+      the XCFrameworks' debug symbols do.
 - [ ] Stop consumers from downloading the SDL submodules. SwiftPM fetches them recursively (over
       1 GB), even for iOS-only games. Vendoring the headers and moving the submodules out of the
       package is one option.
-- [ ] Stop embedding Parsing and Mockable in the dynamic Mangos2d library. Games that also link
-      them currently need `--build-system native` on Android.
+- [ ] Stop games from having to ship Mangos2d's dependencies. With Swift 6.4.4, the default build
+      system builds them as separate `.so` files on Android (Parsing, Mockable, SDL, CasePaths,
+      IssueReporting...), which each game must package. `--build-system native` embeds them in
+      Mangos2d instead, but no longer finds the NDK's headers.
 - [ ] Limit Mockable to tests, so games don't depend on it.
 - [ ] Tag a first release (`0.1.0`) and follow semantic versioning.
 - [ ] Switch GraviMaze to the git dependency as a real-world check. Its Makefile, `Android.mk` and
