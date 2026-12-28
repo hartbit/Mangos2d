@@ -31,13 +31,13 @@ for neither, as the built SDL libraries aren't in git.
       - MIDI uses TiMidity, whose Artistic License adds conditions to publishing prebuilt libraries.
         It also needs instrument files that Mangos2d doesn't provide.
 
-      A macOS build with these flags decodes MP3 correctly; Android is still to be checked:
+      Builds with these flags decode MP3 correctly on macOS and on Android (checked on an emulator):
   - [x] Add `make android-sdl`, which also replaces libraries built by an earlier version or
         configuration.
   - [x] Remove the TiMidity entry from `Docs/THIRD_PARTY_NOTICES.md`.
   - [ ] Merge GraviMaze's `android-default-swift-build` branch, which calls `make android-sdl` in this
         repository instead of building SDL itself.
-  - [ ] Check that MP3 playback still works on an Android device.
+  - [x] Check that MP3 playback still works on an Android device.
 - [ ] Ship prebuilt SDL libraries for all platforms, outside git. The XCFrameworks and `.so` files
       that `Package.swift` uses aren't in git, so a fresh checkout can't build until `make sdl` is
       run. Even Android builds need the XCFrameworks to be there, which only a Mac can build. Before publishing them, check that they contain no local paths such as `/Users/<name>`:
