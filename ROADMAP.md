@@ -19,9 +19,9 @@ for neither, as the built SDL libraries aren't in git.
 
 - [x] Update the SDL libraries to their latest stable releases, before publishing any binaries:
       SDL 3.4.22, SDL_image 3.4.10, SDL_mixer 3.2.6 and SDL_ttf 3.2.2.
-- [ ] Check the updated SDL libraries on an iOS and an Android device. GraviMaze's
+- [x] Check the updated SDL libraries on an iOS and an Android device. GraviMaze's
       `android-default-swift-build` branch has the rebuilt Android libraries and matching Java files.
-- [ ] Move the Android build of the SDL libraries from GraviMaze's `Make/Android.mk` into this
+- [x] Move the Android build of the SDL libraries from GraviMaze's `Make/Android.mk` into this
       repository.
 
       **Decided:** SDL_mixer is built without mpg123, libgme and MIDI. None is needed, and the Apple
@@ -35,7 +35,7 @@ for neither, as the built SDL libraries aren't in git.
   - [x] Add `make android-sdl`, which also replaces libraries built by an earlier version or
         configuration.
   - [x] Remove the TiMidity entry from `Docs/THIRD_PARTY_NOTICES.md`.
-  - [ ] Merge GraviMaze's `android-default-swift-build` branch, which calls `make android-sdl` in this
+  - [x] Merge GraviMaze's `android-default-swift-build` branch, which calls `make android-sdl` in this
         repository instead of building SDL itself.
   - [x] Check that MP3 playback still works on an Android device.
 - [ ] Ship prebuilt SDL libraries for all platforms, outside git. The XCFrameworks and `.so` files
