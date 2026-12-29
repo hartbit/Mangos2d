@@ -40,6 +40,12 @@ jobs:
           last="$(sed -n 's|^refs/tags/sdl-libraries-\([0-9][0-9]*\)$|\1|p' <<< "$tags" | sort -n | tail -1)"
           echo "NUMBER=$((${last:-0} + 1))" >> "$GITHUB_ENV"
 
+      # Compiles SDL's shaders. Xcode downloads it separately, and GitHub's image doesn't include it.
+      - name: Install the Metal toolchain
+        run: |
+          xcodebuild -downloadComponent MetalToolchain
+          xcrun metal --version
+
       - name: Install the Android NDK
         run: |
           # Not a pipe, as `yes` always fails when sdkmanager stops reading.
