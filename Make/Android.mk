@@ -1,15 +1,12 @@
 # Builds the SDL libraries for Android from the sources in Dependencies/, as static libraries.
-# They are packed into Libraries/SDLAndroid.artifactbundle, where Package.swift expects them, and
-# end up inside libMangos2d.so.
-#
-# Games can run this from their own build:
-#   make -C path/to/Mangos2d sdl-android ANDROID_NDK_HOME=path/to/ndk
+# They are packed into Libraries/SDLAndroid.artifactbundle, where Package.swift expects them when
+# MANGOS2D_LOCAL_SDL=1, and end up inside libMangos2d.so.
 
 ANDROID_ABI := arm64-v8a
 ANDROID_PLATFORM := android-24
 ANDROID_TRIPLE := aarch64-unknown-linux-android
 
-# ANDROID_NDK_HOME comes from the environment, or from the command line as above.
+# ANDROID_NDK_HOME comes from the environment or the command line.
 ANDROID_TOOLCHAIN_FILE = $(ANDROID_NDK_HOME)/build/cmake/android.toolchain.cmake
 ANDROID_NDK_BIN = $(wildcard $(ANDROID_NDK_HOME)/toolchains/llvm/prebuilt/*/bin)
 

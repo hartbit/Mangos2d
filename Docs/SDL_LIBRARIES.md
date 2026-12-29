@@ -1,21 +1,28 @@
 # SDL libraries
 
-Mangos2d uses SDL, SDL_image, SDL_ttf and SDL_mixer. The built libraries aren't in git, so build
-them before building Mangos2d:
+Mangos2d uses SDL, SDL_image, SDL_ttf and SDL_mixer. `Package.swift` downloads them already built,
+from [a GitHub release](https://github.com/hartbit/Mangos2d/releases), so there's nothing to build
+before using Mangos2d.
+
+The first download may open a macOS prompt for your github.com password, because SwiftPM looks for a
+saved login. The build waits until you answer it. No login is needed, so you can avoid the prompt with
+`swift build --disable-keychain`.
+
+## Building the libraries
+
+You only need this to update SDL or to change how it's built:
 
 ```bash
-make sdl
+make sdl                                 # Build the libraries for all platforms
+MANGOS2D_LOCAL_SDL=1 swift build         # Use them, instead of the published ones
 ```
 
-This builds the libraries for all platforms. It needs a Mac, with the requirements of both platforms
-below. `make clean` removes the libraries.
+`make sdl` needs a Mac, with the requirements of both platforms below. `make clean` removes the
+libraries. Both platforms must be built to use them, as SwiftPM checks that all the libraries exist.
 
 It first downloads the SDL sources to `Dependencies/`, which is gitignored. The releases to use are
 listed in [Make/Sources.mk](../Make/Sources.mk). They aren't git submodules because SwiftPM would
 download those (over 1 GB) for every game that uses Mangos2d.
-
-Both platforms are needed even for a game that only targets one, as SwiftPM checks that all the
-libraries exist. This will end once `Package.swift` downloads them from a release.
 
 The SDL headers are in git, in `Sources/SDL*/include`. They are copies of those in
 `Dependencies/`, so that games find them without downloading the SDL sources.
@@ -42,7 +49,7 @@ its step alone:
 ### Locations
 
 Xcode builds each framework inside the library's sources. `make` then copies it to
-`Libraries/Frameworks`, where `Package.swift` looks for it. Both are gitignored.
+`Libraries/Frameworks`, where `MANGOS2D_LOCAL_SDL=1` looks for it. Both are gitignored.
 
 | Built in | Copied to |
 | --- | --- |
@@ -64,16 +71,16 @@ Xcode builds each framework inside the library's sources. `make` then copies it 
 `make sdl-android` builds the libraries for arm64-v8a. They are only rebuilt when
 `Make/Sources.mk` or `Make/Android.mk` changes. Run `make clean` first after changing NDK.
 
-Once `make sdl` has run, build Mangos2d itself with:
+Once `make sdl` has run, build Mangos2d with these libraries:
 
 ```bash
-swift build --swift-sdk aarch64-unknown-linux-android28
+MANGOS2D_LOCAL_SDL=1 swift build --swift-sdk aarch64-unknown-linux-android28
 ```
 
 ### Locations
 
 Each library is built in `Dependencies/<library>/build/android`. `make` then packs them into
-`Libraries/SDLAndroid.artifactbundle`, where `Package.swift` looks for it. Both are gitignored.
+`Libraries/SDLAndroid.artifactbundle`, where `MANGOS2D_LOCAL_SDL=1` looks for it. Both are gitignored.
 
 ### In a game
 
@@ -105,11 +112,13 @@ local paths such as `/Users/<name>`. To check the zips without publishing them, 
 
 1. Change the version and commit of the library in [Make/Sources.mk](../Make/Sources.mk).
 2. Copy the new headers with `make sdl-headers`, and commit them.
-3. Rebuild the libraries for both platforms with `make sdl`.
+3. Rebuild the libraries with `make sdl`, and test them with `MANGOS2D_LOCAL_SDL=1`.
 4. Check that [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) still matches what the libraries
    contain. The licenses are quoted from the sources, so copy any changed copyright years or
    terms, and add an entry for each newly bundled library.
 5. In Android games, update SDL's Java files (`org/libsdl/app`) from
    `Dependencies/SDL/android-project`. SDL refuses to start if their version doesn't match the
    native library's.
-6. Once the changes are on `main`, [publish the libraries](#publishing-the-libraries).
+6. Push the changes to a branch, and [publish the libraries](#publishing-the-libraries) from it.
+7. Change `sdlRelease` and the checksums in `Package.swift`. The release notes list the checksums.
+8. Merge the branch. The headers and the downloaded libraries then change together.

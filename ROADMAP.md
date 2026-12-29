@@ -38,8 +38,8 @@ for neither, as the built SDL libraries aren't in git.
   - [x] Merge GraviMaze's `android-default-swift-build` branch, which calls `make android-sdl` in this
         repository instead of building SDL itself.
   - [x] Check that MP3 playback still works on an Android device.
-- [ ] Ship prebuilt SDL libraries for all platforms, outside git. A fresh checkout can't build until
-      `make sdl` is run for both platforms, which only a Mac can do.
+- [x] Ship prebuilt SDL libraries for all platforms, outside git. A fresh checkout couldn't build
+      until `make sdl` was run for both platforms, which only a Mac can do.
 
       **Decided:** they are published as GitHub releases of their own, tagged `sdl-libraries-1`,
       before tagging Mangos2d: `Package.swift` must contain their checksums at the tagged commit.
@@ -52,8 +52,8 @@ for neither, as the built SDL libraries aren't in git.
         Android emulator.
   - [x] Make the repository public. SwiftPM can't download the files of a private one without
         credentials.
-  - [ ] Run the workflow, then check the published files for local paths.
-  - [ ] Use the published files in `Package.swift`, with their URLs and checksums.
+  - [x] Run the workflow, then check the published files for local paths.
+  - [x] Use the published files in `Package.swift`, with their URLs and checksums.
 - [x] Stop consumers from downloading the SDL submodules. SwiftPM fetched them recursively (over
       1 GB), even for iOS-only games. They are replaced by a list of pinned SDL releases, which
       `make sdl` downloads.

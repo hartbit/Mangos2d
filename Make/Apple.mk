@@ -1,5 +1,6 @@
 # Builds the SDL XCFrameworks for Apple platforms (iOS, macOS and tvOS) from the sources in
-# Dependencies/, and copies them to Libraries/Frameworks, where Package.swift expects them.
+# Dependencies/, and copies them to Libraries/Frameworks, where Package.swift
+# expects them when MANGOS2D_LOCAL_SDL=1.
 
 FRAMEWORKS_DIR = Libraries/Frameworks
 

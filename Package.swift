@@ -1,6 +1,25 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
+/// The release that the SDL libraries are downloaded from. Update the checksums below along with it.
+let sdlRelease = "sdl-libraries-1"
+
+/// Set `MANGOS2D_LOCAL_SDL=1` to use the libraries built by `make sdl` instead, for example to test an
+/// SDL update before publishing it.
+let usesLocalSDL = Context.environment["MANGOS2D_LOCAL_SDL"] == "1"
+
+func sdlLibrary(name: String, path: String, checksum: String) -> Target {
+    if usesLocalSDL {
+        return .binaryTarget(name: name, path: path)
+    }
+    let file = path.split(separator: "/").last!
+    return .binaryTarget(
+        name: name,
+        url: "https://github.com/hartbit/Mangos2d/releases/download/\(sdlRelease)/\(file).zip",
+        checksum: checksum
+    )
+}
+
 let package = Package(
     name: "Mangos2d",
     platforms: [
@@ -56,8 +75,8 @@ let package = Package(
         // by `LineBreaker` from the vendored UCD files. Not part of any product;
         // run manually on a Unicode bump via `swift run UnicodeTableGenerator`.
         .executableTarget(name: "UnicodeTableGenerator"),
-        // The SDL targets hold copies of the SDL headers, made by `make sdl-headers`. The libraries
-        // are built by `make sdl`. See Docs/SDL_LIBRARIES.md.
+        // The SDL targets hold copies of the SDL headers, made by `make sdl-headers`. See
+        // Docs/SDL_LIBRARIES.md.
         .target(
             name: "SDL",
             dependencies: [
@@ -75,9 +94,10 @@ let package = Package(
                 .linkedLibrary("GLESv2", .when(platforms: [.android])),
             ]
         ),
-        .binaryTarget(
+        sdlLibrary(
             name: "SDL3",
-            path: "Libraries/Frameworks/SDL3.xcframework"
+            path: "Libraries/Frameworks/SDL3.xcframework",
+            checksum: "f30207e4a651f0d599e6d2128e4afbee6faa01bce3629fa4da9f67f90e4fc332"
         ),
         .target(
             name: "SDLImage",
@@ -87,9 +107,10 @@ let package = Package(
                 .byName(name: "SDLAndroid", condition: .when(platforms: [.android])),
             ]
         ),
-        .binaryTarget(
+        sdlLibrary(
             name: "SDL3_image",
-            path: "Libraries/Frameworks/SDL3_image.xcframework"
+            path: "Libraries/Frameworks/SDL3_image.xcframework",
+            checksum: "7e2440db21db0031258034fbd28f855efdf4c33095f91807072e9769ed7dc64a"
         ),
         .target(
             name: "SDLTTF",
@@ -99,9 +120,10 @@ let package = Package(
                 .byName(name: "SDLAndroid", condition: .when(platforms: [.android])),
             ]
         ),
-        .binaryTarget(
+        sdlLibrary(
             name: "SDL3_ttf",
-            path: "Libraries/Frameworks/SDL3_ttf.xcframework"
+            path: "Libraries/Frameworks/SDL3_ttf.xcframework",
+            checksum: "70ca10ad70e680928bb9f3b354c036270ba94caeffb916666436817ff25a794e"
         ),
         .target(
             name: "SDLMixer",
@@ -111,13 +133,15 @@ let package = Package(
                 .byName(name: "SDLAndroid", condition: .when(platforms: [.android])),
             ]
         ),
-        .binaryTarget(
+        sdlLibrary(
             name: "SDL3_mixer",
-            path: "Libraries/Frameworks/SDL3_mixer.xcframework"
+            path: "Libraries/Frameworks/SDL3_mixer.xcframework",
+            checksum: "a03ca13c64c36e5e05378c3e50bde08b7c733e09c96d58b651859ab6a3f639f5"
         ),
-        .binaryTarget(
+        sdlLibrary(
             name: "SDLAndroid",
-            path: "Libraries/SDLAndroid.artifactbundle"
+            path: "Libraries/SDLAndroid.artifactbundle",
+            checksum: "c2f04a27b8631c3fb937a4fe7af271e14aa2d58f0fbd960a363546f07210b9af"
         ),
     ]
 )
