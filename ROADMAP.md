@@ -48,9 +48,8 @@ for neither, as the built SDL libraries aren't in git.
         end up inside `libMangos2d.so`.
   - [x] Copy the SDL headers into `Sources`, so games find them without the submodules.
   - [x] Add `make sdl-package` and a workflow that publishes the libraries.
-  - [ ] Update GraviMaze, which packages the four SDL `.so` files that this replaces: remove them
-        from `Android.mk` and `getLibraries()`. Its Makefile must also call `sdl-android` instead of
-        `android-sdl`, and stop calling `android-clean`, which no longer exists.
+  - [x] Update GraviMaze, which packaged the four SDL `.so` files that this replaces. Checked on an
+        Android emulator.
   - [ ] Make the repository public. SwiftPM can't download the files of a private one without
         credentials.
   - [ ] Run the workflow, then check the published files for local paths.
