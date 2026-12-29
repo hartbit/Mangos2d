@@ -46,7 +46,7 @@ for neither, as the built SDL libraries aren't in git.
       builds them, so their debug symbols contain no local paths such as `/Users/<name>`.
   - [x] Build the Android libraries as static libraries, the only kind SwiftPM can download. They
         end up inside `libMangos2d.so`.
-  - [x] Copy the SDL headers into `Sources`, so games find them without the submodules.
+  - [x] Copy the SDL headers into `Sources`, so games find them without the SDL sources.
   - [x] Add `make sdl-package` and a workflow that publishes the libraries.
   - [x] Update GraviMaze, which packaged the four SDL `.so` files that this replaces. Checked on an
         Android emulator.
@@ -54,9 +54,9 @@ for neither, as the built SDL libraries aren't in git.
         credentials.
   - [ ] Run the workflow, then check the published files for local paths.
   - [ ] Use the published files in `Package.swift`, with their URLs and checksums.
-- [ ] Stop consumers from downloading the SDL submodules. SwiftPM fetches them recursively (over
-      1 GB), even for iOS-only games. Replacing them with a list of pinned SDL commits, which
-      `make sdl` fetches, is one option.
+- [x] Stop consumers from downloading the SDL submodules. SwiftPM fetched them recursively (over
+      1 GB), even for iOS-only games. They are replaced by a list of pinned SDL releases, which
+      `make sdl` downloads.
 - [ ] Stop games from having to ship Mangos2d's dependencies. With Swift 6.4.4, the default build
       system builds them as separate `.so` files on Android (Parsing, Mockable, SDL, CasePaths,
       IssueReporting...), which each game must package. `--build-system native` embeds them in

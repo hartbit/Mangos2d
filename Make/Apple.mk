@@ -1,5 +1,5 @@
-# Builds the SDL XCFrameworks for Apple platforms (iOS, macOS and tvOS) from the submodules in Dependencies/, and copies them
-# to Libraries/Frameworks, where Package.swift expects them.
+# Builds the SDL XCFrameworks for Apple platforms (iOS, macOS and tvOS) from the sources in
+# Dependencies/, and copies them to Libraries/Frameworks, where Package.swift expects them.
 
 FRAMEWORKS_DIR = Libraries/Frameworks
 
@@ -12,14 +12,9 @@ SDL_MIXER_XCODE_DIR = Dependencies/SDL_mixer/Xcode
 XCODEBUILD = XCODE_XCCONFIG_FILE="$(CURDIR)/DeploymentTargets.xcconfig" xcodebuild
 
 # $(call build_xcframework,<framework>,<Xcode directory>,<project>)
-# Xcode builds into a folder of the submodule. The result is copied from there.
+# Xcode builds into a folder of the library's sources. The result is copied from there.
 define build_xcframework
 	@echo "Building $1.xcframework..."
-	@if [ ! -d "$2/$3.xcodeproj" ]; then \
-		echo "Error: Xcode project not found at $2/$3.xcodeproj"; \
-		echo "Make sure the submodules are initialized: git submodule update --init --recursive"; \
-		exit 1; \
-	fi
 	@$(XCODEBUILD) -project "$2/$3.xcodeproj" -scheme "$1.xcframework" -configuration Release -quiet
 	@if [ ! -d "$2/build/$1.xcframework" ]; then \
 		echo "Error: $1.xcframework not found in $2/build"; \
@@ -32,7 +27,7 @@ define build_xcframework
 endef
 
 .PHONY: sdl-apple
-sdl-apple:
+sdl-apple: sdl-sources
 	$(call build_xcframework,SDL3,$(SDL_XCODE_DIR),SDL)
 	$(call build_xcframework,SDL3_image,$(SDL_IMAGE_XCODE_DIR),SDL_image)
 	$(call build_xcframework,SDL3_ttf,$(SDL_TTF_XCODE_DIR),SDL_ttf)

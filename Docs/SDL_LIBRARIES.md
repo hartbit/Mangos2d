@@ -4,17 +4,21 @@ Mangos2d uses SDL, SDL_image, SDL_ttf and SDL_mixer. The built libraries aren't 
 them before building Mangos2d:
 
 ```bash
-git submodule update --init --recursive  # Get the sources, in Dependencies/
-make sdl                                 # Build the libraries for all platforms
+make sdl
 ```
 
-This needs a Mac, with the requirements of both platforms below. `make clean` removes the libraries.
+This builds the libraries for all platforms. It needs a Mac, with the requirements of both platforms
+below. `make clean` removes the libraries.
+
+It first downloads the SDL sources to `Dependencies/`, which is gitignored. The releases to use are
+listed in [Make/Sources.mk](../Make/Sources.mk). They aren't git submodules because SwiftPM would
+download those (over 1 GB) for every game that uses Mangos2d.
 
 Both platforms are needed even for a game that only targets one, as SwiftPM checks that all the
 libraries exist. This will end once `Package.swift` downloads them from a release.
 
-The SDL headers are in git, in `Sources/SDL*/include`. They are copies of those in the submodules, so
-that games find them without having the submodules.
+The SDL headers are in git, in `Sources/SDL*/include`. They are copies of those in
+`Dependencies/`, so that games find them without downloading the SDL sources.
 
 `make sdl` runs one step per platform. After changing the build options of one platform, you can run
 its step alone:
@@ -37,8 +41,8 @@ its step alone:
 
 ### Locations
 
-Xcode builds each framework inside its submodule. `make` then copies it to `Libraries/Frameworks`,
-where `Package.swift` looks for it. Both are gitignored.
+Xcode builds each framework inside the library's sources. `make` then copies it to
+`Libraries/Frameworks`, where `Package.swift` looks for it. Both are gitignored.
 
 | Built in | Copied to |
 | --- | --- |
@@ -57,9 +61,8 @@ where `Package.swift` looks for it. Both are gitignored.
 
 ### Building
 
-`make sdl-android` builds the libraries for arm64-v8a. A library is only rebuilt when its submodule
-moves to another release or when `Make/Android.mk` changes. Run `make clean` first after changing
-NDK.
+`make sdl-android` builds the libraries for arm64-v8a. They are only rebuilt when
+`Make/Sources.mk` or `Make/Android.mk` changes. Run `make clean` first after changing NDK.
 
 Once `make sdl` has run, build Mangos2d itself with:
 
@@ -100,14 +103,13 @@ local paths such as `/Users/<name>`. To check the zips without publishing them, 
 
 ## Updating SDL
 
-After updating a submodule or changing its build options:
-
-1. Copy the new headers with `make sdl-headers`, and commit them.
-2. Rebuild the libraries for both platforms with `make sdl`.
-3. Check that [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) still matches what the libraries
-   contain. The licenses are quoted from the submodules, so copy any changed copyright years or
+1. Change the version and commit of the library in [Make/Sources.mk](../Make/Sources.mk).
+2. Copy the new headers with `make sdl-headers`, and commit them.
+3. Rebuild the libraries for both platforms with `make sdl`.
+4. Check that [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) still matches what the libraries
+   contain. The licenses are quoted from the sources, so copy any changed copyright years or
    terms, and add an entry for each newly bundled library.
-4. In Android games, update SDL's Java files (`org/libsdl/app`) from
+5. In Android games, update SDL's Java files (`org/libsdl/app`) from
    `Dependencies/SDL/android-project`. SDL refuses to start if their version doesn't match the
    native library's.
-5. Once the changes are on `main`, [publish the libraries](#publishing-the-libraries).
+6. Once the changes are on `main`, [publish the libraries](#publishing-the-libraries).

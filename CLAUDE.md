@@ -55,7 +55,7 @@ Sources/
 │   └── Transitions/     # Scene transitions
 └── SDL*/                # SDL wrapper modules
 
-Dependencies/            # SDL3 submodules and builds
+Dependencies/            # SDL3 sources and builds, downloaded by `make sdl` (not in git)
 ├── SDL/                # Core SDL3 library
 ├── SDL_image/          # Image loading
 ├── SDL_mixer/          # Audio
@@ -64,7 +64,7 @@ Dependencies/            # SDL3 submodules and builds
 
 ## Important Notes
 
-- SDL3 dependencies are managed as git submodules in `Dependencies/`
+- The SDL3 releases to use are listed in `Make/Sources.mk`
 - The headers in `Sources/SDL*/include/SDL3*` are copies: update them with `make sdl-headers`, never by hand
 - The project uses Swift Package Manager with platform-specific configurations
 

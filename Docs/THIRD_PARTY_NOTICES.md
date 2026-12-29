@@ -1093,8 +1093,7 @@ limitations under the License.
 SDL_image and SDL_mixer can also use the libraries below. The Apple frameworks are built without
 them. On Android they're built as separate `.so` files that are loaded only if the game ships them,
 and Mangos2d doesn't need any of them. If you add one to your game, include its license too. You'll
-find it in the library's folder under `Dependencies/SDL_image/external` or
-`Dependencies/SDL_mixer/external`.
+find it in the library's folder under `external`, in the sources of SDL_image or SDL_mixer.
 
 | Library | Adds | License |
 | --- | --- | --- |

@@ -6,9 +6,10 @@ help:
 	@echo "Available targets:"
 	@echo "  sdl          - Build the SDL libraries for all platforms"
 	@echo "  clean        - Remove the SDL libraries for all platforms"
-	@echo "  sdl-headers  - Copy the SDL headers from the submodules to Sources"
+	@echo "  sdl-headers  - Copy the SDL headers to Sources, after updating SDL"
 	@echo "  help         - Show this help message (default)"
 
+include Make/Sources.mk
 include Make/Headers.mk
 include Make/Apple.mk
 include Make/Android.mk

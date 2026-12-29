@@ -1,4 +1,4 @@
-# Builds the SDL libraries for Android from the submodules in Dependencies/, as static libraries.
+# Builds the SDL libraries for Android from the sources in Dependencies/, as static libraries.
 # They are packed into Libraries/SDLAndroid.artifactbundle, where Package.swift expects them, and
 # end up inside libMangos2d.so.
 #
@@ -19,7 +19,7 @@ JOBS ?= $(shell getconf _NPROCESSORS_ONLN)
 SDL_DEPS_DIR := $(CURDIR)/Dependencies
 ANDROID_BUNDLE := Libraries/SDLAndroid.artifactbundle
 
-# $(call android_build_dir,<submodule>)
+# $(call android_build_dir,<library>)
 android_build_dir = $(SDL_DEPS_DIR)/$1/build/android
 
 SDL_ANDROID_INSTALL_DIR := $(call android_build_dir,SDL)/install
@@ -49,7 +49,7 @@ ANDROID_CMAKE_FLAGS = \
 	-DCMAKE_ASM_FLAGS="$(ANDROID_PREFIX_MAP)" \
 	-DCMAKE_POLICY_VERSION_MINIMUM=3.5
 
-# $(call build_android_library,<submodule>,<extra cmake flags>)
+# $(call build_android_library,<library>,<extra cmake flags>)
 # Starts from an empty build directory, as CMake would otherwise keep cached options
 # and libraries from an earlier version or configuration.
 define build_android_library
@@ -68,18 +68,17 @@ SDL3_DIR_FLAG = -DSDL3_DIR="$(SDL_ANDROID_INSTALL_DIR)/lib/cmake/SDL3"
 .PHONY: sdl-android
 sdl-android: $(ANDROID_BUNDLE)/info.json
 
-# Each library is rebuilt when this file changes, or when its version header does (which
-# happens when a submodule is updated to another release).
-$(SDL_ANDROID_LIBS): Make/Android.mk
+# The libraries are rebuilt when this file changes, or when the SDL releases do.
+$(SDL_ANDROID_LIBS): Make/Android.mk Make/Sources.mk | sdl-sources
 
-$(SDL_ANDROID_LIB): $(SDL_DEPS_DIR)/SDL/include/SDL3/SDL_version.h
+$(SDL_ANDROID_LIB):
 	$(call build_android_library,SDL,-DSDL_TESTS=OFF -DSDL_SHARED=OFF -DSDL_STATIC=ON)
 	cmake --install "$(call android_build_dir,SDL)" --prefix "$(SDL_ANDROID_INSTALL_DIR)"
 
-# zlib's CMakeLists renames a file in its own sources, so put it back to keep the submodule clean.
+# zlib's CMakeLists renames a file in its own sources, so put it back to keep them clean.
 ZLIB_DIR := $(SDL_DEPS_DIR)/SDL_image/external/zlib
 
-$(SDL_IMAGE_ANDROID_LIB): $(SDL_DEPS_DIR)/SDL_image/include/SDL3_image/SDL_image.h $(SDL_ANDROID_LIB)
+$(SDL_IMAGE_ANDROID_LIB): $(SDL_ANDROID_LIB)
 	$(call build_android_library,SDL_image,$(SDL3_DIR_FLAG) -DSDLIMAGE_SAMPLES=OFF)
 	@if [ -f "$(ZLIB_DIR)/zconf.h.included" ]; then mv "$(ZLIB_DIR)/zconf.h.included" "$(ZLIB_DIR)/zconf.h"; fi
 
@@ -88,12 +87,12 @@ SDL_IMAGE_ANDROID_VENDORED_LIBS = $(foreach lib,\
 	zlib-build/libz.a libwebp-build/libcpufeatures-webp.a libwebp-build/libsharpyuv.a,\
 	"$(call android_build_dir,SDL_image)/external/$(lib)")
 
-$(SDL_TTF_ANDROID_LIB): $(SDL_DEPS_DIR)/SDL_ttf/include/SDL3_ttf/SDL_ttf.h $(SDL_ANDROID_LIB)
+$(SDL_TTF_ANDROID_LIB): $(SDL_ANDROID_LIB)
 	$(call build_android_library,SDL_ttf,$(SDL3_DIR_FLAG) -DSDLTTF_SAMPLES=OFF)
 
 # mpg123 and libgme are LGPL, and TiMidity (MIDI) is under the Artistic License. None is needed:
 # dr_mp3 decodes MP3, and the Apple frameworks don't include them either.
-$(SDL_MIXER_ANDROID_LIB): $(SDL_DEPS_DIR)/SDL_mixer/include/SDL3_mixer/SDL_mixer.h $(SDL_ANDROID_LIB)
+$(SDL_MIXER_ANDROID_LIB): $(SDL_ANDROID_LIB)
 	$(call build_android_library,SDL_mixer,$(SDL3_DIR_FLAG) \
 		-DSDLMIXER_MP3_MPG123=OFF \
 		-DSDLMIXER_GME=OFF \
