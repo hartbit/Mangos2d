@@ -128,7 +128,7 @@ GraviMaze has the up-to-date, working setup to copy from.
 - [ ] Review everything that is `public` before 1.0, as changing it later breaks games.
 - [ ] Replace `try!` where a game can cause the failure, such as a missing image, font or sound,
       with a thrown error or a clear message.
-- [ ] Use one Swift version everywhere. This repository pins 6.3 and GraviMaze uses 6.4.
+- [x] Use one Swift version everywhere: this repository and GraviMaze both pin 6.4.4.
 - [ ] Resolve the `TODO`s in `Node.swift` (reparenting) and `LabelNode.swift` (letter spacing, which
       waits on SDL_ttf 3.4).
 
