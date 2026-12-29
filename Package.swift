@@ -39,43 +39,8 @@ let package = Package(
                 .product(name: "Parsing", package: "swift-parsing"),
                 .product(name: "Mockable", package: "mockable"),
             ],
-            cSettings: [
-                .headerSearchPath(
-                    "../../Dependencies/SDL/include",
-                    .when(platforms: [.android])
-                ),
-                .headerSearchPath(
-                    "../../Dependencies/SDL_image/include",
-                    .when(platforms: [.android])
-                ),
-                .headerSearchPath(
-                    "../../Dependencies/SDL_ttf/include",
-                    .when(platforms: [.android])
-                ),
-                .headerSearchPath(
-                    "../../Dependencies/SDL_mixer/include",
-                    .when(platforms: [.android])
-                ),
-            ],
             swiftSettings: [
                 .define("MOCKING", .when(configuration: .debug))
-            ],
-            linkerSettings: [
-                .linkedLibrary("SDL3", .when(platforms: [.android])),
-                .linkedLibrary("SDL3_image", .when(platforms: [.android])),
-                .linkedLibrary("SDL3_ttf", .when(platforms: [.android])),
-                .linkedLibrary("SDL3_mixer", .when(platforms: [.android])),
-                .unsafeFlags(
-                    [
-                        "-L",
-                        "\(Context.packageDirectory)/Dependencies/SDL/build/android/lib/arm64-v8a",
-                        "-L",
-                        "\(Context.packageDirectory)/Dependencies/SDL_image/build/android/lib/arm64-v8a",
-                        "-L",
-                        "\(Context.packageDirectory)/Dependencies/SDL_ttf/build/android/lib/arm64-v8a",
-                        "-L",
-                        "\(Context.packageDirectory)/Dependencies/SDL_mixer/build/android/lib/arm64-v8a",
-                    ], .when(platforms: [.android])),
             ]
         ),
         .testTarget(
@@ -91,25 +56,24 @@ let package = Package(
         // by `LineBreaker` from the vendored UCD files. Not part of any product;
         // run manually on a Unicode bump via `swift run UnicodeTableGenerator`.
         .executableTarget(name: "UnicodeTableGenerator"),
+        // The SDL targets hold copies of the SDL headers, made by `make sdl-headers`. The libraries
+        // are built by `make sdl`. See Docs/SDL_LIBRARIES.md.
         .target(
             name: "SDL",
             dependencies: [
-                .byName(name: "SDL3", condition: .when(platforms: [.iOS, .macOS]))
+                .byName(name: "SDL3", condition: .when(platforms: [.iOS, .macOS])),
+                .byName(name: "SDLAndroid", condition: .when(platforms: [.android])),
             ],
-            cSettings: [
-                .headerSearchPath(
-                    "Sources/SDL3.xcframework/ios-arm64/Headers",
-                    .when(platforms: [.iOS])
-                ),
-                .headerSearchPath(
-                    "Sources/SDL3.xcframework/macos-arm64_x86_64/Headers",
-                    .when(platforms: [.iOS])
-                ),
-                .headerSearchPath(
-                    "../../Dependencies/SDL/include",
-                    .when(platforms: [.android])
-                ),
-            ],
+            linkerSettings: [
+                // The system libraries SDL needs, as it's linked statically on Android.
+                .linkedLibrary("m", .when(platforms: [.android])),
+                .linkedLibrary("OpenSLES", .when(platforms: [.android])),
+                .linkedLibrary("dl", .when(platforms: [.android])),
+                .linkedLibrary("log", .when(platforms: [.android])),
+                .linkedLibrary("android", .when(platforms: [.android])),
+                .linkedLibrary("GLESv1_CM", .when(platforms: [.android])),
+                .linkedLibrary("GLESv2", .when(platforms: [.android])),
+            ]
         ),
         .binaryTarget(
             name: "SDL3",
@@ -118,26 +82,10 @@ let package = Package(
         .target(
             name: "SDLImage",
             dependencies: [
-                .byName(name: "SDL3_image", condition: .when(platforms: [.iOS, .macOS]))
-            ],
-            cSettings: [
-                .headerSearchPath(
-                    "Sources/SDL3_image.xcframework/ios-arm64/Headers",
-                    .when(platforms: [.iOS])
-                ),
-                .headerSearchPath(
-                    "Sources/SDL3_image.xcframework/macos-arm64_x86_64/Headers",
-                    .when(platforms: [.iOS])
-                ),
-                .headerSearchPath(
-                    "../../Dependencies/SDL/include",
-                    .when(platforms: [.android])
-                ),
-                .headerSearchPath(
-                    "../../Dependencies/SDL_image/include",
-                    .when(platforms: [.android])
-                ),
-            ],
+                "SDL",
+                .byName(name: "SDL3_image", condition: .when(platforms: [.iOS, .macOS])),
+                .byName(name: "SDLAndroid", condition: .when(platforms: [.android])),
+            ]
         ),
         .binaryTarget(
             name: "SDL3_image",
@@ -146,26 +94,10 @@ let package = Package(
         .target(
             name: "SDLTTF",
             dependencies: [
-                .byName(name: "SDL3_ttf", condition: .when(platforms: [.iOS, .macOS]))
-            ],
-            cSettings: [
-                .headerSearchPath(
-                    "Sources/SDL3_ttf.xcframework/ios-arm64/Headers",
-                    .when(platforms: [.iOS])
-                ),
-                .headerSearchPath(
-                    "Sources/SDL3_ttf.xcframework/macos-arm64_x86_64/Headers",
-                    .when(platforms: [.iOS])
-                ),
-                .headerSearchPath(
-                    "../../Dependencies/SDL/include",
-                    .when(platforms: [.android])
-                ),
-                .headerSearchPath(
-                    "../../Dependencies/SDL_ttf/include",
-                    .when(platforms: [.android])
-                ),
-            ],
+                "SDL",
+                .byName(name: "SDL3_ttf", condition: .when(platforms: [.iOS, .macOS])),
+                .byName(name: "SDLAndroid", condition: .when(platforms: [.android])),
+            ]
         ),
         .binaryTarget(
             name: "SDL3_ttf",
@@ -174,30 +106,18 @@ let package = Package(
         .target(
             name: "SDLMixer",
             dependencies: [
-                .byName(name: "SDL3_mixer", condition: .when(platforms: [.iOS, .macOS]))
-            ],
-            cSettings: [
-                .headerSearchPath(
-                    "Sources/SDL3_mixer.xcframework/ios-arm64/Headers",
-                    .when(platforms: [.iOS])
-                ),
-                .headerSearchPath(
-                    "Sources/SDL3_mixer.xcframework/macos-arm64_x86_64/Headers",
-                    .when(platforms: [.iOS])
-                ),
-                .headerSearchPath(
-                    "../../Dependencies/SDL/include",
-                    .when(platforms: [.android])
-                ),
-                .headerSearchPath(
-                    "../../Dependencies/SDL_mixer/include",
-                    .when(platforms: [.android])
-                ),
-            ],
+                "SDL",
+                .byName(name: "SDL3_mixer", condition: .when(platforms: [.iOS, .macOS])),
+                .byName(name: "SDLAndroid", condition: .when(platforms: [.android])),
+            ]
         ),
         .binaryTarget(
             name: "SDL3_mixer",
             path: "Libraries/Frameworks/SDL3_mixer.xcframework"
+        ),
+        .binaryTarget(
+            name: "SDLAndroid",
+            path: "Libraries/SDLAndroid.artifactbundle"
         ),
     ]
 )

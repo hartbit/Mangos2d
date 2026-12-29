@@ -1,21 +1,27 @@
-# Makefile for building the SDL libraries. See Docs/BUILDING_SDL.md.
+# Makefile for building the SDL libraries. See Docs/SDL_LIBRARIES.md.
 
+# Lists the targets to run by hand. The others are steps of these, or run by the release workflow.
 .PHONY: help
 help:
 	@echo "Available targets:"
-	@echo "  sdl            - Build the SDL libraries for all platforms"
-	@echo "  clean          - Remove the SDL libraries for all platforms"
-	@echo "  ios-sdl        - Build the SDL XCFrameworks for iOS and macOS"
-	@echo "  ios-clean      - Remove the SDL XCFrameworks"
-	@echo "  android-sdl    - Build the SDL libraries for Android"
-	@echo "  android-clean  - Remove the SDL libraries for Android"
-	@echo "  help           - Show this help message (default)"
+	@echo "  sdl          - Build the SDL libraries for all platforms"
+	@echo "  clean        - Remove the SDL libraries for all platforms"
+	@echo "  sdl-headers  - Copy the SDL headers from the submodules to Sources"
+	@echo "  help         - Show this help message (default)"
 
-include Make/iOS.mk
+include Make/Headers.mk
+include Make/Apple.mk
 include Make/Android.mk
+include Make/Package.mk
 
 .PHONY: sdl
-sdl: ios-sdl android-sdl
+sdl: sdl-apple sdl-android
 
 .PHONY: clean
-clean: ios-clean android-clean
+clean:
+	rm -rf "$(FRAMEWORKS_DIR)" "$(ANDROID_BUNDLE)" "$(SDL_PACKAGE_DIR)"
+	rm -rf $(foreach lib,SDL SDL_image SDL_ttf SDL_mixer,"$(call android_build_dir,$(lib))")
+	rm -rf "$(SDL_XCODE_DIR)/build/SDL3.xcframework"
+	rm -rf "$(SDL_IMAGE_XCODE_DIR)/build/SDL3_image.xcframework"
+	rm -rf "$(SDL_TTF_XCODE_DIR)/build/SDL3_ttf.xcframework"
+	rm -rf "$(SDL_MIXER_XCODE_DIR)/build/SDL3_mixer.xcframework"

@@ -1,5 +1,5 @@
 // Overrides the SDL projects' deployment targets, which predate the minimums
-// supported by current Xcode. Applied through XCODE_XCCONFIG_FILE (see Make/iOS.mk)
+// supported by current Xcode. Applied through XCODE_XCCONFIG_FILE (see Make/Apple.mk)
 // so it also reaches the nested `xcodebuild archive` calls made by the
 // *.xcframework targets' build scripts.
 MACOSX_DEPLOYMENT_TARGET = 12.0

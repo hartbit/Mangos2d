@@ -1,4 +1,4 @@
-# Builds the SDL XCFrameworks for iOS and macOS from the submodules in Dependencies/, and copies them
+# Builds the SDL XCFrameworks for Apple platforms (iOS, macOS and tvOS) from the submodules in Dependencies/, and copies them
 # to Libraries/Frameworks, where Package.swift expects them.
 
 FRAMEWORKS_DIR = Libraries/Frameworks
@@ -31,17 +31,9 @@ define build_xcframework
 	@echo "✓ $1.xcframework ready at $(FRAMEWORKS_DIR)/$1.xcframework"
 endef
 
-.PHONY: ios-sdl
-ios-sdl:
+.PHONY: sdl-apple
+sdl-apple:
 	$(call build_xcframework,SDL3,$(SDL_XCODE_DIR),SDL)
 	$(call build_xcframework,SDL3_image,$(SDL_IMAGE_XCODE_DIR),SDL_image)
 	$(call build_xcframework,SDL3_ttf,$(SDL_TTF_XCODE_DIR),SDL_ttf)
 	$(call build_xcframework,SDL3_mixer,$(SDL_MIXER_XCODE_DIR),SDL_mixer)
-
-.PHONY: ios-clean
-ios-clean:
-	rm -rf "$(FRAMEWORKS_DIR)"
-	rm -rf "$(SDL_XCODE_DIR)/build/SDL3.xcframework"
-	rm -rf "$(SDL_IMAGE_XCODE_DIR)/build/SDL3_image.xcframework"
-	rm -rf "$(SDL_TTF_XCODE_DIR)/build/SDL3_ttf.xcframework"
-	rm -rf "$(SDL_MIXER_XCODE_DIR)/build/SDL3_mixer.xcframework"

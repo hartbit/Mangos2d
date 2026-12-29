@@ -1,0 +1,4 @@
+module SDLMixer {
+  header "sdl_mixer.h"
+  export *
+}

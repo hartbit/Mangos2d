@@ -1,0 +1,75 @@
+# Builds the SDL libraries and publishes them as a GitHub release, separate from Mangos2d's own
+# releases. Run it by hand from the Actions tab. See Docs/SDL_LIBRARIES.md.
+name: Release SDL libraries
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: "Revision, for the 1 in sdl-3.4.22-1. Raise it to publish the same SDL version again."
+        required: true
+        default: "1"
+
+concurrency: release-sdl
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      # The NDK used with the Swift SDK for Android.
+      NDK_VERSION: "30.0.16248370"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Choose the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ inputs.revision }}
+        run: |
+          if ! [[ "$REVISION" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::The revision must be a whole number, starting at 1."
+            exit 1
+          fi
+          version="$(make -s sdl-versions | awk '$1 == "SDL" { print $2 }')"
+          tag="sdl-$version-$REVISION"
+          # Packages refer to released files by checksum, so a release must never be replaced.
+          tags="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')"
+          if grep -qxF "refs/tags/$tag" <<< "$tags"; then
+            echo "::error::$tag already exists. Raise the revision."
+            exit 1
+          fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Install the Android NDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+
+      - name: Build and zip the libraries
+        run: make sdl-package ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "The SDL libraries that Mangos2d uses. This isn't a release of Mangos2d itself."
+            echo
+            make -s sdl-versions | sed 's/^/- /'
+            echo
+            echo "Built with $(xcodebuild -version | head -1) and Android NDK $NDK_VERSION. Checksums:"
+            echo
+            echo '```'
+            cat Libraries/Package/checksums.txt
+            echo '```'
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" Libraries/Package/* \
+            --target "$GITHUB_SHA" \
+            --title "SDL libraries ${TAG#sdl-}" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --latest=false

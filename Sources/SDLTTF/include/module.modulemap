@@ -1,0 +1,4 @@
+module SDLTTF {
+  header "sdl_ttf.h"
+  export *
+}

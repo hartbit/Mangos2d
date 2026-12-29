@@ -32,19 +32,32 @@ for neither, as the built SDL libraries aren't in git.
         It also needs instrument files that Mangos2d doesn't provide.
 
       Builds with these flags decode MP3 correctly on macOS and on Android (checked on an emulator):
-  - [x] Add `make android-sdl`, which also replaces libraries built by an earlier version or
-        configuration.
+  - [x] Add `make android-sdl` (now `make sdl-android`), which also replaces libraries
+        built by an earlier version or configuration.
   - [x] Remove the TiMidity entry from `Docs/THIRD_PARTY_NOTICES.md`.
   - [x] Merge GraviMaze's `android-default-swift-build` branch, which calls `make android-sdl` in this
         repository instead of building SDL itself.
   - [x] Check that MP3 playback still works on an Android device.
-- [ ] Ship prebuilt SDL libraries for all platforms, outside git. The XCFrameworks and `.so` files
-      that `Package.swift` uses aren't in git, so a fresh checkout can't build until `make sdl` is
-      run. Even Android builds need the XCFrameworks to be there, which only a Mac can build. Before publishing them, check that they contain no local paths such as `/Users/<name>`:
-      the XCFrameworks' debug symbols do.
+- [ ] Ship prebuilt SDL libraries for all platforms, outside git. A fresh checkout can't build until
+      `make sdl` is run for both platforms, which only a Mac can do.
+
+      **Decided:** they are published as GitHub releases of their own, tagged `sdl-3.4.22-1`, before
+      tagging Mangos2d: `Package.swift` must contain their checksums at the tagged commit. GitHub
+      builds them, so their debug symbols contain no local paths such as `/Users/<name>`.
+  - [x] Build the Android libraries as static libraries, the only kind SwiftPM can download. They
+        end up inside `libMangos2d.so`.
+  - [x] Copy the SDL headers into `Sources`, so games find them without the submodules.
+  - [x] Add `make sdl-package` and a workflow that publishes the libraries.
+  - [ ] Update GraviMaze, which packages the four SDL `.so` files that this replaces: remove them
+        from `Android.mk` and `getLibraries()`. Its Makefile must also call `sdl-android` instead of
+        `android-sdl`, and stop calling `android-clean`, which no longer exists.
+  - [ ] Make the repository public. SwiftPM can't download the files of a private one without
+        credentials.
+  - [ ] Run the workflow, then check the published files for local paths.
+  - [ ] Use the published files in `Package.swift`, with their URLs and checksums.
 - [ ] Stop consumers from downloading the SDL submodules. SwiftPM fetches them recursively (over
-      1 GB), even for iOS-only games. Vendoring the headers and moving the submodules out of the
-      package is one option.
+      1 GB), even for iOS-only games. Replacing them with a list of pinned SDL commits, which
+      `make sdl` fetches, is one option.
 - [ ] Stop games from having to ship Mangos2d's dependencies. With Swift 6.4.4, the default build
       system builds them as separate `.so` files on Android (Parsing, Mockable, SDL, CasePaths,
       IssueReporting...), which each game must package. `--build-system native` embeds them in
@@ -85,7 +98,8 @@ GraviMaze has the up-to-date, working setup to copy from.
 
 - [ ] Rebuild the Template's Android project. It targets Swift 6.1.2, calls `GraviMaze_*`
       functions, loads `libGraviMazeShared.so`, doesn't include SDL_ttf or SDL_mixer, and has
-      outdated SDL Java files.
+      outdated SDL Java files. It must also call `installSDLMainExecutor()` before its first
+      `@MainActor` function, or the game crashes at launch.
 - [ ] Remove old framework references from the Template's Xcode project, and check that it builds.
 - [ ] Turn the Template into a small playable game showing sprites, touch, actions, audio, text and
       a scene transition.
@@ -107,7 +121,7 @@ GraviMaze has the up-to-date, working setup to copy from.
   - [ ] Sprite sheets with the TexturePacker exporter
   - [ ] Fonts and localization
   - [ ] Releasing on the App Store and Google Play
-- [ ] Correct `CLAUDE.md`, which still refers to `Dependencies/SDL3*` paths.
+- [x] Correct `CLAUDE.md`, which still referred to `Dependencies/SDL3*` paths.
 
 ## 6. API and quality
 
@@ -123,7 +137,7 @@ GraviMaze has the up-to-date, working setup to copy from.
 - [ ] Add CI that runs the tests, builds the example for iOS and Android, and builds an empty
       project that uses Mangos2d as a git dependency.
 - [ ] Fail CI when a public declaration has no documentation.
-- [ ] Automate releases: build the SDL binaries, publish them with checksums, update the changelog.
+- [ ] Automate Mangos2d's own releases, including the changelog.
 - [ ] Add `CHANGELOG.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and `SECURITY.md`.
 - [ ] Add issue and pull request templates.
 - [ ] State the project's scope: supported platforms, API stability and the level of support to

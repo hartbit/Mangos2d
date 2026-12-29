@@ -1,0 +1,4 @@
+module SDLImage {
+  header "sdl_image.h"
+  export *
+}
