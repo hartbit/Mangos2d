@@ -41,9 +41,9 @@ for neither, as the built SDL libraries aren't in git.
 - [ ] Ship prebuilt SDL libraries for all platforms, outside git. A fresh checkout can't build until
       `make sdl` is run for both platforms, which only a Mac can do.
 
-      **Decided:** they are published as GitHub releases of their own, tagged `sdl-3.4.22-1`, before
-      tagging Mangos2d: `Package.swift` must contain their checksums at the tagged commit. GitHub
-      builds them, so their debug symbols contain no local paths such as `/Users/<name>`.
+      **Decided:** they are published as GitHub releases of their own, tagged `sdl-libraries-1`,
+      before tagging Mangos2d: `Package.swift` must contain their checksums at the tagged commit.
+      GitHub builds them, so their debug symbols contain no local paths such as `/Users/<name>`.
   - [x] Build the Android libraries as static libraries, the only kind SwiftPM can download. They
         end up inside `libMangos2d.so`.
   - [x] Copy the SDL headers into `Sources`, so games find them without the SDL sources.

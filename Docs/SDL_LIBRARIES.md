@@ -89,13 +89,13 @@ The "Release SDL libraries" [workflow](../.github/workflows/release-sdl.yml) bui
 on GitHub and publishes them as a release. Run it from the Actions tab. It only appears there once
 it's on the `main` branch.
 
-- The tag combines the SDL version and a revision, such as `sdl-3.4.22-1`. To publish the same
-  SDL version again, for example after updating only SDL_image, raise the revision.
-  The workflow refuses to reuse a tag.
+- Each release contains all four libraries, and is tagged `sdl-libraries-1`, `sdl-libraries-2` and so
+  on. The workflow picks the next number. The number isn't an SDL version: the title and notes of the
+  release list the version of each library.
 - Mangos2d's own releases use tags such as `0.1.0`. SwiftPM ignores the SDL ones, as they aren't
   version numbers.
-- Never replace the files of a release. Released versions of Mangos2d refer to them by checksum, and
-  would stop building.
+- Never replace the files of a release, or delete one that Mangos2d uses. Released versions of
+  Mangos2d refer to them by checksum, and would stop building.
 
 Don't publish libraries built on your own computer: the debug symbols of the XCFrameworks contain
 local paths such as `/Users/<name>`. To check the zips without publishing them, run

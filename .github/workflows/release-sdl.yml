@@ -4,11 +4,6 @@ name: Release SDL libraries
 
 on:
   workflow_dispatch:
-    inputs:
-      revision:
-        description: "Revision, for the 1 in sdl-3.4.22-1. Raise it to publish the same SDL version again."
-        required: true
-        default: "1"
 
 concurrency: release-sdl
 
@@ -35,24 +30,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Choose the tag
+      - name: Choose the release number
         env:
           GH_TOKEN: ${{ github.token }}
-          REVISION: ${{ inputs.revision }}
         run: |
-          if ! [[ "$REVISION" =~ ^[1-9][0-9]*$ ]]; then
-            echo "::error::The revision must be a whole number, starting at 1."
-            exit 1
-          fi
-          version="$(make -s sdl-versions | awk '$1 == "SDL" { print $2 }')"
-          tag="sdl-$version-$REVISION"
-          # Packages refer to released files by checksum, so a release must never be replaced.
-          tags="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')"
-          if grep -qxF "refs/tags/$tag" <<< "$tags"; then
-            echo "::error::$tag already exists. Raise the revision."
-            exit 1
-          fi
-          echo "TAG=$tag" >> "$GITHUB_ENV"
+          # Always a new number: packages refer to released files by checksum, so a release must never
+          # be replaced.
+          tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/sdl-libraries-" --jq '.[].ref')"
+          last="$(sed -n 's|^refs/tags/sdl-libraries-\([0-9][0-9]*\)$|\1|p' <<< "$tags" | sort -n | tail -1)"
+          echo "NUMBER=$((${last:-0} + 1))" >> "$GITHUB_ENV"
 
       - name: Install the Android NDK
         run: |
@@ -80,8 +66,9 @@ jobs:
             cat Libraries/Package/checksums.txt
             echo '```'
           } > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" Libraries/Package/* \
+          versions="$(make -s sdl-versions | paste -sd , - | sed 's/,/, /g')"
+          gh release create "sdl-libraries-$NUMBER" Libraries/Package/* \
             --target "$GITHUB_SHA" \
-            --title "SDL libraries ${TAG#sdl-}" \
+            --title "SDL libraries $NUMBER: $versions" \
             --notes-file "$RUNNER_TEMP/notes.md" \
             --latest=false
