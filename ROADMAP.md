@@ -50,7 +50,7 @@ for neither, as the built SDL libraries aren't in git.
   - [x] Add `make sdl-package` and a workflow that publishes the libraries.
   - [x] Update GraviMaze, which packaged the four SDL `.so` files that this replaces. Checked on an
         Android emulator.
-  - [ ] Make the repository public. SwiftPM can't download the files of a private one without
+  - [x] Make the repository public. SwiftPM can't download the files of a private one without
         credentials.
   - [ ] Run the workflow, then check the published files for local paths.
   - [ ] Use the published files in `Package.swift`, with their URLs and checksums.

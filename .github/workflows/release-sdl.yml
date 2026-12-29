@@ -15,11 +15,19 @@ concurrency: release-sdl
 permissions:
   contents: write
 
+# Naming bash makes GitHub add pipefail, so that a step fails when any command of a pipe does.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   release:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 90
     env:
+      # Chosen explicitly, as the default version changes. The available ones are listed in
+      # https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md
+      DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
       # The NDK used with the Swift SDK for Android.
       NDK_VERSION: "30.0.16248370"
     steps:
@@ -47,7 +55,9 @@ jobs:
           echo "TAG=$tag" >> "$GITHUB_ENV"
 
       - name: Install the Android NDK
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+        run: |
+          # Not a pipe, as `yes` always fails when sdkmanager stops reading.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" < <(yes 2> /dev/null) > /dev/null
 
       - name: Build and zip the libraries
         run: make sdl-package ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
@@ -56,12 +66,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # On its own line, as a failure inside `echo` would be ignored. Not piped to `head`, which
+          # stops reading after the first line and can make xcodebuild crash.
+          xcode="$(xcodebuild -version)"
           {
             echo "The SDL libraries that Mangos2d uses. This isn't a release of Mangos2d itself."
             echo
             make -s sdl-versions | sed 's/^/- /'
             echo
-            echo "Built with $(xcodebuild -version | head -1) and Android NDK $NDK_VERSION. Checksums:"
+            echo "Built with ${xcode%%$'\n'*} and Android NDK $NDK_VERSION. Checksums:"
             echo
             echo '```'
             cat Libraries/Package/checksums.txt
