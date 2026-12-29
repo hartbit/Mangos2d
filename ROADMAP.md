@@ -88,7 +88,7 @@ on a Mac and on an Android emulator. The benchmark was temporary and has been re
       The test suite gives the same results on API 23, 24 and 36 emulators, and a small scene renders
       on 23 and 24. Not yet checked on a device.
 - [ ] Lower GraviMaze's native build from API 28 to its `minSdkVersion` of 24.
-- [ ] Fix the `ViewportTests` that fail on Android (20 issues, on every version).
+- [x] Fix the `ViewportTests` that fail on Android (20 issues, on every version).
 
 ## 4. Example project
 

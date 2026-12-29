@@ -159,6 +159,8 @@ struct NodeTests {
             #expect(parent.children[2] === child3)
         }
         
+        // Exit tests aren't available on Android.
+        #if !os(Android)
         @Test func failsPreconditionWhenNodeAlreadyHasParent() async throws {
             await #expect(processExitsWith: .failure) {
                 let parent1 = await Node()
@@ -168,6 +170,7 @@ struct NodeTests {
                 await parent2.addChild(child)
             }
         }
+        #endif
         
         @Test func createsCorrectHierarchy() async throws {
             let grandparent = Node()
@@ -185,6 +188,8 @@ struct NodeTests {
             #expect(parent.children[0] === child)
         }
         
+        // Exit tests aren't available on Android.
+        #if !os(Android)
         @Test func failsPreconditionWhenAddingToSelf() async throws {
             await #expect(processExitsWith: .failure) {
                 let node = await Node()
@@ -201,6 +206,7 @@ struct NodeTests {
                 await child.addChild(parent)
             }
         }
+        #endif
     }
 
     @MainActor
@@ -442,6 +448,8 @@ struct NodeTests {
             #expect(child.rootNode === parent)
         }
         
+        // Exit tests aren't available on Android.
+        #if !os(Android)
         @Test func failsPreconditionWhenNodeAlreadyHasParent() async throws {
             await #expect(processExitsWith: .failure) {
                 let parent1 = await Node()
@@ -469,6 +477,7 @@ struct NodeTests {
                 await child.insertChild(parent, at: 0)
             }
         }
+        #endif
         
         @Test func maintainsOrderAfterMultipleInsertions() async throws {
             let parent = Node()

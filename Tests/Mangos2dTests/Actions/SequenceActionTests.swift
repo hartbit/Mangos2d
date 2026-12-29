@@ -15,6 +15,8 @@ struct SequenceActionTests {
         #expect(sequence.duration == 3.5) // 1.0 + 2.0 + 0.5
     }
     
+    // Exit tests aren't available on Android.
+    #if !os(Android)
     @Test func failsPreconditionWithEmptyActionArray() async throws {
         await #expect(processExitsWith: .failure) {
             await MainActor.run {
@@ -22,6 +24,7 @@ struct SequenceActionTests {
             }
         }
     }
+    #endif
     
     @Test func executesFirstActionOnStart() async throws {
         let node = Node()

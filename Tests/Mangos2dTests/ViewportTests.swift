@@ -15,26 +15,31 @@ import Mockable
 struct ViewportTests {
     /// Stubs the SDL window queries with the given values. Previously registered
     /// stubs are cleared so a test can re-stub with fresh values. The safe area
-    /// is in points (what SDL returns on the test host, like iOS) and defaults
-    /// to the full window.
+    /// is given in points and defaults to the full window. It's converted to
+    /// pixels on Android, as that's what SDL returns there.
     private func stubWindow(
         pixelWidth: Double,
         pixelHeight: Double,
         displayScale: Double,
         safeArea: Rect? = nil
     ) {
+        var sdlSafeArea = safeArea ?? Rect(
+            x: 0,
+            y: 0,
+            width: pixelWidth / displayScale,
+            height: pixelHeight / displayScale
+        )
+        #if os(Android)
+        sdlSafeArea = sdlSafeArea.scaled(by: displayScale)
+        #endif
+
         mockSDL.reset([.given])
         given(mockSDL).getWindowSizeInPixels(.any)
             .willReturn(Size(width: pixelWidth, height: pixelHeight))
         given(mockSDL).getWindowDisplayScale(.any)
             .willReturn(displayScale)
         given(mockSDL).getWindowSafeArea(.any)
-            .willReturn(safeArea ?? Rect(
-                x: 0,
-                y: 0,
-                width: pixelWidth / displayScale,
-                height: pixelHeight / displayScale
-            ))
+            .willReturn(sdlSafeArea)
     }
 
     /// Stubs the SDL window queries with the given values and triggers a resize.
