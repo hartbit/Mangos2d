@@ -62,7 +62,7 @@ for neither, as the built SDL libraries aren't in git.
       IssueReporting...), because both Mangos2d and the game were dynamic libraries. Mangos2d no
       longer is, so everything ends up in the game's own library. Checked with GraviMaze on an iOS
       simulator and an Android emulator.
-  - [ ] Update GraviMaze along with this change: remove `libMangos2d.so` and its dependencies from
+  - [x] Update GraviMaze along with this change: remove `libMangos2d.so` and its dependencies from
         `Android.mk`, and `"Mangos2d"` from `GraviMazeActivity.getLibraries()`.
 - [ ] Limit Mockable to tests, so games don't depend on it.
 - [ ] Tag a first release (`0.1.0`) and follow semantic versioning.
