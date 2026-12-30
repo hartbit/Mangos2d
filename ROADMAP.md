@@ -45,7 +45,7 @@ for neither, as the built SDL libraries aren't in git.
       before tagging Mangos2d: `Package.swift` must contain their checksums at the tagged commit.
       GitHub builds them, so their debug symbols contain no local paths such as `/Users/<name>`.
   - [x] Build the Android libraries as static libraries, the only kind SwiftPM can download. They
-        end up inside `libMangos2d.so`.
+        end up inside the game's own `.so`.
   - [x] Copy the SDL headers into `Sources`, so games find them without the SDL sources.
   - [x] Add `make sdl-package` and a workflow that publishes the libraries.
   - [x] Update GraviMaze, which packaged the four SDL `.so` files that this replaces. Checked on an
@@ -57,10 +57,13 @@ for neither, as the built SDL libraries aren't in git.
 - [x] Stop consumers from downloading the SDL submodules. SwiftPM fetched them recursively (over
       1 GB), even for iOS-only games. They are replaced by a list of pinned SDL releases, which
       `make sdl` downloads.
-- [ ] Stop games from having to ship Mangos2d's dependencies. With Swift 6.4.4, the default build
-      system builds them as separate `.so` files on Android (Parsing, Mockable, SDL, CasePaths,
-      IssueReporting...), which each game must package. `--build-system native` embeds them in
-      Mangos2d instead, but no longer finds the NDK's headers.
+- [x] Stop games from having to ship Mangos2d's dependencies. SwiftPM built those that the game also
+      uses as separate `.so` files on Android (Parsing, Mockable, SDL, CasePaths,
+      IssueReporting...), because both Mangos2d and the game were dynamic libraries. Mangos2d no
+      longer is, so everything ends up in the game's own library. Checked with GraviMaze on an iOS
+      simulator and an Android emulator.
+  - [ ] Update GraviMaze along with this change: remove `libMangos2d.so` and its dependencies from
+        `Android.mk`, and `"Mangos2d"` from `GraviMazeActivity.getLibraries()`.
 - [ ] Limit Mockable to tests, so games don't depend on it.
 - [ ] Tag a first release (`0.1.0`) and follow semantic versioning.
 - [ ] Switch GraviMaze to the git dependency as a real-world check. Its Makefile, `Android.mk` and

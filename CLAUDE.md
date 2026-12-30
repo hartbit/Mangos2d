@@ -20,7 +20,7 @@ Mangos2d is a custom 2D game engine built with Swift on top of SDL3, targeting i
 ### Platform Support
 
 - **iOS**: Uses SDL3 XCFrameworks
-- **Android**: Links static SDL3 libraries into `libMangos2d.so`
+- **Android**: Links Mangos2d and static SDL3 libraries into the game's own `.so`
 
 `Package.swift` downloads both from a GitHub release. To use libraries built by `make sdl` instead, set `MANGOS2D_LOCAL_SDL=1` (see `Docs/SDL_LIBRARIES.md`).
 

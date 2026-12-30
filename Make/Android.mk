@@ -1,6 +1,6 @@
 # Builds the SDL libraries for Android from the sources in Dependencies/, as static libraries.
 # They are packed into Libraries/SDLAndroid.artifactbundle, where Package.swift expects them when
-# MANGOS2D_LOCAL_SDL=1, and end up inside libMangos2d.so.
+# MANGOS2D_LOCAL_SDL=1, and end up inside the game's own .so.
 
 ANDROID_ABI := arm64-v8a
 ANDROID_PLATFORM := android-24

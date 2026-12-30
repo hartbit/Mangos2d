@@ -84,11 +84,14 @@ Each library is built in `Dependencies/<library>/build/android`. `make` then pac
 
 ### In a game
 
-SDL is linked into `libMangos2d.so`, so there are no separate `libSDL3*.so` files to package or to
-list in `SDLActivity.getLibraries()`.
+Mangos2d, SDL and their dependencies are linked into the game's own library, so there are no
+separate `libMangos2d.so` or `libSDL3*.so` files to package or to list in
+`SDLActivity.getLibraries()`. The game must still ship the Swift runtime.
 
-The libraries keep their debug symbols, which makes `libMangos2d.so` large. The Android Gradle
-plugin removes them from the app when it packages it.
+Build the game as a single `.dynamic` library product.
+
+The libraries keep their debug symbols, which makes the game's library large. The Android
+Gradle plugin removes them from the app when it packages it.
 
 ## Publishing the libraries
 

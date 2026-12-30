@@ -28,9 +28,10 @@ let package = Package(
         .custom("android", versionString: "24"),
     ],
     products: [
+        // Not `.dynamic`: on Android, SwiftPM would then build every dependency shared with the game
+        // as a separate `.so` file, which the game would have to ship.
         .library(
             name: "Mangos2d",
-            type: .dynamic,
             targets: ["Mangos2d"]
         ),
         .library(
@@ -84,6 +85,8 @@ let package = Package(
                 .byName(name: "SDLAndroid", condition: .when(platforms: [.android])),
             ],
             linkerSettings: [
+                // Lets apps that call SDL themselves, such as from `main.c`, link it.
+                .linkedFramework("SDL3", .when(platforms: [.iOS, .macOS])),
                 // The system libraries SDL needs, as it's linked statically on Android.
                 .linkedLibrary("m", .when(platforms: [.android])),
                 .linkedLibrary("OpenSLES", .when(platforms: [.android])),
