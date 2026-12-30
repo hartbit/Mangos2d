@@ -14,8 +14,8 @@ Required before the repository goes public.
 
 ## 2. Git dependency
 
-Goal: adding Mangos2d by URL and version is enough to build for iOS and Android. Today this works
-for neither, as the built SDL libraries aren't in git.
+Goal: adding Mangos2d by URL and version is enough to build for iOS and Android. This works
+since `0.1.0`.
 
 - [x] Update the SDL libraries to their latest stable releases, before publishing any binaries:
       SDL 3.4.22, SDL_image 3.4.10, SDL_mixer 3.2.6 and SDL_ttf 3.2.2.
@@ -73,9 +73,10 @@ for neither, as the built SDL libraries aren't in git.
       - Replacing swift-parsing, which only `BMFont.swift` uses, with a handwritten parser would make
         a small game's stripped Android library 0.8 MB smaller (8.5 MB to 7.7 MB). It wouldn't make
         builds faster, as Mockable needs swift-syntax too.
-- [ ] Tag a first release (`0.1.0`) and follow semantic versioning.
-- [ ] Switch GraviMaze to the git dependency as a real-world check. Its Makefile, `Android.mk` and
-      Xcode project also reference `../Mangos2d` directly.
+- [x] Tag a first release (`0.1.0`) and follow semantic versioning.
+- [x] Switch GraviMaze to the git dependency as a real-world check. Its Makefile, `Android.mk` and
+      Xcode project also referenced `../Mangos2d` directly. Checked on an iOS simulator and an
+      Android emulator.
 
 ## 3. Older OS versions
 
