@@ -64,7 +64,15 @@ for neither, as the built SDL libraries aren't in git.
       simulator and an Android emulator.
   - [x] Update GraviMaze along with this change: remove `libMangos2d.so` and its dependencies from
         `Android.mk`, and `"Mangos2d"` from `GraviMazeActivity.getLibraries()`.
-- [ ] Limit Mockable to tests, so games don't depend on it.
+- [x] Consider removing the dependencies that games get through Mangos2d without needing them.
+
+      **Decided:** Mockable and swift-parsing both stay.
+      - Limiting Mockable to the tests works, but only by repeating every mocked protocol in the
+        tests, as `@Mockable` must be attached to the protocol's declaration. That's too cumbersome
+        to maintain.
+      - Replacing swift-parsing, which only `BMFont.swift` uses, with a handwritten parser would make
+        a small game's stripped Android library 0.8 MB smaller (8.5 MB to 7.7 MB). It wouldn't make
+        builds faster, as Mockable needs swift-syntax too.
 - [ ] Tag a first release (`0.1.0`) and follow semantic versioning.
 - [ ] Switch GraviMaze to the git dependency as a real-world check. Its Makefile, `Android.mk` and
       Xcode project also reference `../Mangos2d` directly.
