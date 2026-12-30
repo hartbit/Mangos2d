@@ -99,7 +99,9 @@ on a Mac and on an Android emulator. The benchmark was temporary and has been re
 - [x] Choose the oldest Android version: API 24. The Swift 6.4.4 SDK supports API 23 at the oldest.
       The test suite gives the same results on API 23, 24 and 36 emulators, and a small scene renders
       on 23 and 24. Not yet checked on a device.
-- [ ] Lower GraviMaze's native build from API 28 to its `minSdkVersion` of 24.
+- [x] Lower GraviMaze's native build from API 28 to its `minSdkVersion` of 24. It crashed at launch on
+      Android 7, which ignores the relocation format used from API 28. Checked on API 24 and 36
+      emulators.
 - [x] Fix the `ViewportTests` that fail on Android (20 issues, on every version).
 
 ## 4. Example project

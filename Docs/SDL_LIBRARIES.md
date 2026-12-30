@@ -74,7 +74,7 @@ Xcode builds each framework inside the library's sources. `make` then copies it 
 Once `make sdl` has run, build Mangos2d with these libraries:
 
 ```bash
-MANGOS2D_LOCAL_SDL=1 swift build --swift-sdk aarch64-unknown-linux-android28
+MANGOS2D_LOCAL_SDL=1 swift build --swift-sdk aarch64-unknown-linux-android24
 ```
 
 ### Locations
