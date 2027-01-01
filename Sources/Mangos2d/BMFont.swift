@@ -155,8 +155,8 @@ public struct BMFont: Equatable, Sendable {
         /// Horizontal advance after the character.
         public let xadvance: Int16
 
-        /// Page index where the character image is found.
-        public let page: UInt8
+        /// The index in ``BMFont/pagePaths`` of the page where the character image is found.
+        public internal(set) var page: UInt8
 
         /// Texture channel where the chracter image is found.
         public let chnl: Channel
@@ -191,7 +191,10 @@ public struct BMFont: Equatable, Sendable {
 
     public let info: Info
     public let common: Common
+
+    /// The paths of the images, ordered by page id.
     public let pagePaths: [String]
+
     public let chars: [Unicode.Scalar: Char]
     public let kernings: [KerningPair: Kerning]
     public let contentScaleFactor: Int
@@ -464,15 +467,16 @@ extension BMFont {
     }
 
     private struct PageLine: Parser {
-        var body: some Parser<Substring, String> {
+        var body: some Parser<Substring, (Int?, String)> {
             Line("page").pipe {
+                OptionalProperty("id") { Int.parser() }
                 Property("file")
             }
         }
     }
 
     private struct PageLines: Parser {
-        var body: some Parser<Substring, [String]> {
+        var body: some Parser<Substring, [(Int?, String)]> {
             Many {
                 PageLine()
             }
@@ -555,7 +559,7 @@ extension BMFont {
 
     private struct BMFontParser: Parser {
 
-        var body: some Parser<Substring, (Info, Common, [String], [Char], [Kerning])> {
+        var body: some Parser<Substring, (Info, Common, [(Int?, String)], [Char], [Kerning])> {
             Parse {
                 InfoLine()
                 CommonLine()
@@ -586,16 +590,25 @@ extension BMFont {
     internal init(text: String, dir: String, contentScaleFactor: Int = 1, path: String = "BMFont") throws {
         let (info, common, pages, chars, kernings) = try BMFontParser().parse(text[...])
 
-        if let char = chars.first(where: { Int($0.page) >= pages.count }) {
-            throw BMFontError(message: "character \(char.id.value) is on page \(char.page), which doesn't exist")
+        // Characters refer to pages by id. The format allows any id, so replace them with indices in `pagePaths`.
+        let pagesById = pages.enumerated().map { index, page in (page.0 ?? index, page.1) }
+        let sortedPages = Dictionary(keepingLast: pagesById) { "\(path): page \($0)" }.sorted { $0.key < $1.key }
+        let pageIndices = Dictionary(uniqueKeysWithValues: zip(sortedPages.map(\.key), sortedPages.indices))
+        let indexedChars = try chars.map { char in
+            guard let index = pageIndices[Int(char.page)].flatMap(UInt8.init(exactly:)) else {
+                throw BMFontError(message: "character \(char.id.value) is on page \(char.page), which doesn't exist")
+            }
+            var char = char
+            char.page = index
+            return char
         }
 
         let fontDir = FilePath(dir)
         self.init(
             info: info,
             common: common,
-            pagePaths: pages.map { fontDir.appending($0).string },
-            chars: Dictionary(keepingLast: chars.map { ($0.id, $0) }) { "\(path): character \($0.value)" },
+            pagePaths: sortedPages.map { fontDir.appending($0.value).string },
+            chars: Dictionary(keepingLast: indexedChars.map { ($0.id, $0) }) { "\(path): character \($0.value)" },
             kernings: Dictionary(
                 keepingLast: kernings.map { (KerningPair(first: $0.first, second: $0.second), $0) }
             ) { "\(path): kerning \($0.first.value)-\($0.second.value)" },

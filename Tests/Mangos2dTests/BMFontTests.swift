@@ -675,6 +675,46 @@ struct BMFontTests {
             let error = #expect(throws: BMFontError.self) { try makeFont(chars: [char(id: "65", page: 1)]) }
             #expect(error?.description == "character 65 is on page 1, which doesn't exist")
         }
+
+        @Test
+        func ordersPagesById() throws {
+            let font = try makeFont(pages: [#"page id=1 file="b.png""#, #"page id=0 file="a.png""#])
+            #expect(font.pagePaths == ["/a.png", "/b.png"])
+        }
+
+        @Test
+        func acceptsPagesWithoutIds() throws {
+            let font = try makeFont(pages: [#"page file="a.png""#, #"page file="b.png""#])
+            #expect(font.pagePaths == ["/a.png", "/b.png"])
+        }
+
+        @Test(arguments: [[1, 2], [0, 2], [7, 3], [-1, 0], [255, 1000]])
+        func acceptsAnyPageIds(ids: [Int]) throws {
+            let charPages = ids.filter { (0...255).contains($0) }
+            let font = try makeFont(
+                pages: ids.map { "page id=\($0) file=\($0).png" },
+                chars: charPages.enumerated().map { char(id: "\(65 + $0)", page: $1) }
+            )
+
+            #expect(font.pagePaths == ids.sorted().map { "/\($0).png" })
+            for (index, page) in charPages.enumerated() {
+                let char = try #require(font.chars[Unicode.Scalar(UInt8(65 + index))])
+                #expect(font.pagePaths[Int(char.page)] == "/\(page).png")
+            }
+        }
+
+        @Test
+        func throwsForCharOnPageIdThatIsSkipped() {
+            #expect(throws: BMFontError.self) {
+                try makeFont(pages: ["page id=0 file=a.png", "page id=2 file=b.png"], chars: [char(id: "65", page: 1)])
+            }
+        }
+
+        @Test
+        func keepsLastPageWithSameId() throws {
+            let font = try makeFont(pages: ["page id=0 file=a.png", "page id=0 file=b.png"])
+            #expect(font.pagePaths == ["/b.png"])
+        }
     }
 
     struct DuplicateTests {
