@@ -24,10 +24,7 @@ private struct RotateAction: TypedAction {
             delta = d
         case .to(let target):
             // Normalize to shortest path in [-pi, pi]
-            var d = target - node.zRotation
-            while d > .pi { d -= 2 * .pi }
-            while d < -.pi { d += 2 * .pi }
-            delta = d
+            delta = (target - node.zRotation).remainder(dividingBy: 2 * .pi)
         }
         return RotateActionContext(startRotation: node.zRotation, delta: delta, elapsedTime: 0)
     }
@@ -46,6 +43,9 @@ extension Action {
     }
 
     public static func rotateTo(_ angle: Double, duration: TimeInterval) -> Action {
+        guard angle.isFinite else {
+            fatalError("Can't rotate to an angle of \(angle)")
+        }
         return Action(RotateAction(mode: .to(angle), duration: duration), duration: duration)
     }
 }
