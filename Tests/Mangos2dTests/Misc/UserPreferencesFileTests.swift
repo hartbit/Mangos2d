@@ -63,6 +63,21 @@ final class UserPreferencesFileTests {
     }
 }
 
+// Exit tests aren't available on Android.
+#if !os(Android)
+struct UserPreferencesMisuseTests {
+    @Test
+    func readingAsAnotherTypeNamesTheKeyAndTypes() async throws {
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) { @MainActor in
+            let prefs = UserPreferences(filePath: "/nonexistent/preferences.json")
+            prefs.set("loud", forKey: "volume")
+            _ = prefs.double(forKey: "volume")
+        }
+        expectMessage("'volume' was read as Double, but its value loud is of type String", in: result)
+    }
+}
+#endif
+
 @Suite(.mockingSDL)
 @MainActor
 struct UserPreferencesInterruptedSaveTests {

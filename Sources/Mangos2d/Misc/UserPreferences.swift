@@ -108,84 +108,66 @@ public final class UserPreferences {
     ///
     /// Returns the registered default if the key doesn't exist, otherwise false.
     public func bool(forKey key: String) -> Bool {
-        if let value = getValue(forKey: key) {
-            guard let boolValue = value as? Bool else {
-                preconditionFailure("Value for key '\(key)' is not of type Bool")
-            }
-            return boolValue
-        } else {
-            return false
+        guard let value = getValue(forKey: key) else { return false }
+        guard let boolValue = value as? Bool else {
+            typeMismatch(value, forKey: key, expected: "Bool")
         }
+        return boolValue
     }
 
     /// Returns the integer value for the specified key.
     ///
     /// Returns the registered default if the key doesn't exist, otherwise 0.
     public func integer(forKey key: String) -> Int {
-        if let value = getValue(forKey: key) {
-            guard let intValue = value as? Int else {
-                preconditionFailure("Value for key '\(key)' is not of type Int")
-            }
-            return intValue
-        } else {
-            return 0
+        guard let value = getValue(forKey: key) else { return 0 }
+        guard let intValue = value as? Int else {
+            typeMismatch(value, forKey: key, expected: "Int")
         }
+        return intValue
     }
 
     /// Returns the double value for the specified key.
     ///
     /// Returns the registered default if the key doesn't exist, otherwise 0.0.
     public func double(forKey key: String) -> Double {
-        if let value = getValue(forKey: key) {
-            guard let doubleValue = value as? Double else {
-                preconditionFailure("Value for key '\(key)' is not of type Double")
-            }
-            return doubleValue
-        } else {
-            return 0.0
+        guard let value = getValue(forKey: key) else { return 0.0 }
+        guard let doubleValue = value as? Double else {
+            typeMismatch(value, forKey: key, expected: "Double")
         }
+        return doubleValue
     }
 
     /// Returns the string value for the specified key.
     ///
     /// Returns the registered default if the key doesn't exist, otherwise nil.
     public func string(forKey key: String) -> String? {
-        if let value = getValue(forKey: key) {
-            guard let stringValue = value as? String else {
-                preconditionFailure("Value for key '\(key)' is not of type String")
-            }
-            return stringValue
-        } else {
-            return nil
+        guard let value = getValue(forKey: key) else { return nil }
+        guard let stringValue = value as? String else {
+            typeMismatch(value, forKey: key, expected: "String")
         }
+        return stringValue
     }
 
     /// Returns the array for the specified key.
     ///
     /// Returns the registered default if the key doesn't exist, otherwise nil.
     public func array(forKey key: String) -> [Any]? {
-        if let value = getValue(forKey: key) {
-            guard let arrayValue = value as? [Any] else {
-                preconditionFailure("Value for key '\(key)' is not of type Array")
-            }
-            return arrayValue
-        } else {
-            return nil
+        guard let value = getValue(forKey: key) else { return nil }
+        guard let arrayValue = value as? [Any] else {
+            typeMismatch(value, forKey: key, expected: "Array")
         }
+        return arrayValue
     }
 
     /// Returns the dictionary for the specified key.
     ///
     /// Returns the registered default if the key doesn't exist, otherwise nil.
     public func object(forKey key: String) -> [String: Any]? {
-        if let value = getValue(forKey: key) {
-            guard let objectValue = value as? [String: Any] else {
-                preconditionFailure("Value for key '\(key)' is not of type Dictionary")
-            }
-            return objectValue
-        } else {
-            return nil
+        guard let value = getValue(forKey: key) else { return nil }
+        guard let objectValue = value as? [String: Any] else {
+            typeMismatch(value, forKey: key, expected: "Dictionary")
         }
+        return objectValue
     }
 
     // MARK: - Inspection
@@ -256,6 +238,10 @@ public final class UserPreferences {
     private func getValue(forKey key: String) -> Any? {
         // Check cached value first, or defaults.
         return values[key] ?? defaults[key]
+    }
+
+    private func typeMismatch(_ value: Any, forKey key: String, expected: String) -> Never {
+        fatalError("Preference '\(key)' was read as \(expected), but its value \(value) is of type \(type(of: value))")
     }
 
     private func toJSONSendable(_ value: Any) throws -> Sendable {
