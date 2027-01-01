@@ -162,7 +162,8 @@ extension Director {
         self.appName = appName
 
         try sdlCall(SDL_SetAppMetadata(appName, appVersion, appIdentifier))
-        try sdlCall(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO))
+        // `AudioEngine` starts the audio itself, as the game must still run on a device that has none.
+        try sdlCall(SDL_Init(SDL_INIT_VIDEO))
         try sdlCall(TTF_Init())
         try sdlCall(MIX_Init())
 
