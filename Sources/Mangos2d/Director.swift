@@ -462,6 +462,11 @@ extension Director {
         // order in release builds).
         finalizeActiveTransition()
 
+        if transition != nil, let scene, scene === self.scene {
+            logWarn("The scene is already presented, so the transition to it was ignored")
+            return
+        }
+
         if let transition, let sourceScene = self.scene, let targetScene = scene {
             let transitionScene = Scene()
 

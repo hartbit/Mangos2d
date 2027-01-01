@@ -47,6 +47,20 @@ struct DirectorTests {
         }
         
         @Test
+        func withTransition_currentSceneIsLeftAlone() throws {
+            let scene = MockScene()
+            Director.shared.presentScene(scene)
+            scene.callbacks = []
+
+            Director.shared.presentScene(scene, transition: Transition(MockTypedTransition()))
+
+            #expect(Director.shared.scene === scene)
+            #expect(!Director.shared.isTransitioning)
+            #expect(scene.parent == nil)
+            #expect(scene.callbacks.isEmpty)
+        }
+
+        @Test
         func withoutTransition_firstScene() throws {
             let director = Director.shared
             let scene = MockScene()
