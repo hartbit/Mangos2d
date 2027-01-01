@@ -17,8 +17,9 @@ final class StartScene: Scene {
 //        font.style = [.underlined]
 //        let labelNode = LabelNode(ttfFont: font)
 //        labelNode.anchorPoint = .zero
-        AudioEngine.shared.playBackgroundMusic(at: "Assets/Theme.mp3", looping: true)
-        AudioEngine.shared.playEffect(at: "Assets/MenuButtonBack.wav")
+        // These files ship with the game, so failing to load them is a bug.
+        try! AudioEngine.shared.playBackgroundMusic(at: "Assets/Theme.mp3", looping: true)
+        try! AudioEngine.shared.playEffect(at: "Assets/MenuButtonBack.wav")
 
         labelNode = try! LabelNode(bmFontAtPath: "Assets/FontNormal-hd.fnt")
         labelNode.text = "Here is a longish prose area made as a calm parade of ideas and forms.\nIt uses letters and space only and aims to be clear and serene."
