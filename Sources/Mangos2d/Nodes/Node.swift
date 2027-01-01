@@ -229,11 +229,8 @@ extension Node {
     /// Removes all of the node's children.
     public func removeAllChildren() {
         for child in children {
-            child.removeFromHierarchy()
+            removeChild(child)
         }
-
-        children.removeAll()
-        childrenUpdateCount += 1
     }
 
     /// Removes a list of children from the node.
@@ -241,12 +238,8 @@ extension Node {
     ///     - nodes: The nodes to remove.
     public func removeChildren(in nodes: [Node]) {
         let nodesToRemove = Set(nodes.map { ObjectIdentifier($0) })
-        for (childIndex, child) in children.enumerated().reversed() {
-            if nodesToRemove.contains(ObjectIdentifier(child)) {
-                child.removeFromHierarchy()
-                children.remove(at: childIndex)
-                childrenUpdateCount += 1
-            }
+        for child in children.reversed() where nodesToRemove.contains(ObjectIdentifier(child)) {
+            removeChild(child)
         }
     }
 
@@ -352,7 +345,11 @@ extension Node {
         onEnter()
 
         for child in children {
-            child.onEnterRecursive(renderQueue)
+            // The callbacks can remove this node or its children.
+            guard self.renderQueue != nil else { return }
+            if child.parent === self {
+                child.onEnterRecursive(renderQueue)
+            }
         }
     }
 
@@ -381,17 +378,30 @@ extension Node {
     }
 
     internal func onExitRecursive() {
-        for child in children.reversed() {
-            child.onExitRecursive()
-        }
+        // Take the whole subtree out of the render queue before calling any callback, as they can change
+        // the hierarchy.
+        var exitedNodes: [Node] = []
+        leaveRenderQueue(exitedNodes: &exitedNodes)
 
-        onExit()
+        for node in exitedNodes {
+            node.onExit()
+        }
+    }
+
+    /// Removes the node and its descendants from the render queue, and collects them from the deepest up.
+    private func leaveRenderQueue(exitedNodes: inout [Node]) {
+        guard let renderQueue else { return }
+
+        for child in children.reversed() {
+            child.leaveRenderQueue(exitedNodes: &exitedNodes)
+        }
 
         if let renderableNode = self as? RenderableNode {
-            renderQueue!.removeNode(renderableNode)
+            renderQueue.removeNode(renderableNode)
         }
 
-        renderQueue = nil
+        self.renderQueue = nil
+        exitedNodes.append(self)
     }
 
     /// Check if this node comes before another in depth-first search order.
@@ -595,6 +605,19 @@ extension Node {
         return true
     }
 
+    /// Removes a child, unless an `onExit()` callback already removed it.
+    private func removeChild(_ child: Node) {
+        guard child.parent === self else { return }
+        child.onExitRecursive()
+
+        // The callbacks can change the hierarchy: the child might have been removed, or added again.
+        guard child.parent === self, child.renderQueue == nil,
+              let index = children.firstIndex(where: { $0 === child }) else { return }
+        children.remove(at: index)
+        childrenUpdateCount += 1
+        child.removeFromHierarchy()
+    }
+
     private func convertWildcardToRegex(_ pattern: Substring) -> Regex<Substring> {
         let regex = String(pattern)
             .replacing(/[.+?^$(){}|\\]/, with: "\\$0")
@@ -602,11 +625,8 @@ extension Node {
         return try! Regex(regex)
     }
 
-    internal func removeFromHierarchy(onExitDisabled: Bool = false) {
-        if !onExitDisabled && renderQueue != nil {
-            onExitRecursive()
-        }
-
+    /// Clears the parent of the node, without calling `onExit()`.
+    internal func removeFromHierarchy() {
         parent = nil
         setWorldTransformDirty()
         setWorldZPositionDirty()

@@ -506,7 +506,7 @@ extension Director {
         
         let transitionScene = active.transitionScene
         active.sourceScene.removeFromParent()
-        active.targetScene.removeFromHierarchy(onExitDisabled: true)
+        active.targetScene.removeFromHierarchy()
         let remainingChildren = transitionScene.children.filter {
             $0 !== active.sourceScene && $0 !== active.targetScene
         }

@@ -265,7 +265,7 @@ struct DirectorTests {
     /// finished animating — e.g. a player tapping a second menu button while a fade/push was still
     /// in flight. The first transition's completion handler detached its target scene
     /// (`parent = nil`) while deliberately leaving it in the shared render queue
-    /// (`removeFromHierarchy(onExitDisabled: true)`) and overwrote `director.scene`, while the
+    /// (`removeFromHierarchy()`) and overwrote `director.scene`, while the
     /// second transition's target was still parented under the second transition scene and also in
     /// the queue. The render queue then held renderable nodes from two different trees, and the next
     /// render pass that compared two such nodes (a z-position tie) tripped the assertion — randomly.
