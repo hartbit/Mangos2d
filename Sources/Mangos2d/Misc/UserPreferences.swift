@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// A preferences storage system that mimics iOS UserDefaults API.
 ///
@@ -31,9 +32,10 @@ public final class UserPreferences {
     public static let standard = UserPreferences()
 
     private let storage: FileStorage
-    private let filePath: String
     private var defaults: [String: Sendable] = [:]
     private var values: [String: Sendable] = [:]
+    /// The number of changes, so that an older version of the values never replaces a newer one on disk.
+    private var revision = 0
     private var saveTask: Task<Void, Never>?
 
     internal convenience init() {
@@ -42,7 +44,6 @@ public final class UserPreferences {
     }
 
     internal init(filePath: String) {
-        self.filePath = filePath
         storage = FileStorage(filePath: filePath)
         values = storage.load()
     }
@@ -194,11 +195,13 @@ public final class UserPreferences {
     /// where async continuations aren't scheduled once the engine stops iterating (on Android
     /// `@MainActor` work runs on the SDL thread, which is no longer pumped at that point).
     ///
+    /// Does nothing if no value changed since the last save.
+    ///
     /// The engine calls this automatically when the app is backgrounded, terminated, or quit, so
     /// games normally don't need to.
     public func save() {
         cancelPendingSave()
-        FileStorage.write(values, to: filePath)
+        storage.write(values, revision: revision)
     }
 
     // MARK: - Internal Helpers
@@ -216,10 +219,11 @@ public final class UserPreferences {
     }
 
     private func saveAsync() {
+        revision += 1
         cancelPendingSave()
         saveTask = Task { [storage] in
             guard !Task.isCancelled else { return }
-            await storage.save(values)
+            await storage.save(values, revision: revision)
             saveTask = nil
         }
     }
@@ -273,6 +277,10 @@ private struct PreferencesError: Error, CustomStringConvertible {
 // MARK: - PersistenceStorage Actor
 
 fileprivate actor FileStorage {
+    /// The revision of the values in the file. Locked while writing, as `save()` and the debounced writes can run on
+    /// different threads and use the same temporary file.
+    private let writtenRevision = Mutex(0)
+
     private let filePath: String
     private var saveTask: Task<Void, Never>?
 
@@ -303,7 +311,7 @@ fileprivate actor FileStorage {
 
     /// Schedules a debounced write, cancelling any previously scheduled one so a burst of changes
     /// collapses into a single disk write.
-    func save(_ object: [String: Sendable]) async {
+    func save(_ object: [String: Sendable], revision: Int) async {
         cancelPendingSave()
 
         saveTask = Task {
@@ -316,7 +324,7 @@ fileprivate actor FileStorage {
 
             guard !Task.isCancelled else { return }
 
-            Self.write(object, to: filePath)
+            write(object, revision: revision)
             saveTask = nil
         }
     }
@@ -331,12 +339,18 @@ fileprivate actor FileStorage {
     /// `nonisolated` and non-async so it can run on any executor: the actor uses it for its
     /// debounced writes, and ``UserPreferences/save()`` uses it to persist synchronously from a
     /// lifecycle callback without awaiting the actor.
-    nonisolated static func write(_ object: [String: Sendable], to filePath: String) {
+    nonisolated func write(_ object: [String: Sendable], revision: Int) {
         do {
             let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
-            let temporaryPath = filePath + ".tmp"
-            try sdl.saveFile(data: data, at: temporaryPath)
-            try sdl.renamePath(temporaryPath, to: filePath)
+            try writtenRevision.withLock { writtenRevision in
+                // Nothing changed, or a debounced write that was already on its way is now out of date.
+                guard revision > writtenRevision else { return }
+
+                let temporaryPath = filePath + ".tmp"
+                try sdl.saveFile(data: data, at: temporaryPath)
+                try sdl.renamePath(temporaryPath, to: filePath)
+                writtenRevision = revision
+            }
         } catch {
             logError("Failed to save preferences to \(filePath): \(error)")
         }

@@ -50,6 +50,28 @@ final class UserPreferencesFileTests {
     }
 
     @Test
+    func pendingSaveDoesNotReplaceANewerOne() async throws {
+        let prefs = UserPreferences(filePath: path)
+        prefs.set("old", forKey: "key")
+        // Leave time for the debounced write to be scheduled, but not to happen.
+        try await Task.sleep(for: .milliseconds(100))
+        prefs.set("new", forKey: "key")
+        prefs.save()
+        try await Task.sleep(for: .milliseconds(900))
+
+        #expect(UserPreferences(filePath: path).string(forKey: "key") == "new")
+    }
+
+    @Test
+    func savingWithoutChangesLeavesADamagedFileAlone() throws {
+        try "damaged".write(toFile: path, atomically: true, encoding: .utf8)
+
+        UserPreferences(filePath: path).save()
+
+        #expect(try String(contentsOfFile: path, encoding: .utf8) == "damaged")
+    }
+
+    @Test
     func savingReplacesTheFileAndLeavesNoOther() async throws {
         let prefs = UserPreferences(filePath: path)
         for value in ["first", "second"] {

@@ -251,6 +251,7 @@ struct DirectorTests {
         @Test("Backgrounding saves preferences to disk")
         func willEnterBackgroundSaves() throws {
             primeSharedPreferences()
+            UserPreferences.standard.set(true, forKey: "changed")
 
             try dispatch(SDL_EVENT_WILL_ENTER_BACKGROUND)
 
@@ -260,6 +261,7 @@ struct DirectorTests {
         @Test("Termination saves preferences to disk")
         func terminatingSaves() throws {
             primeSharedPreferences()
+            UserPreferences.standard.set(true, forKey: "changed")
 
             try dispatch(SDL_EVENT_TERMINATING)
 
