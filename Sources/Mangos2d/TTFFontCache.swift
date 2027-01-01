@@ -10,7 +10,7 @@
 /// ## Usage
 /// ```swift
 /// // Load and cache a font
-/// let font = TTFFontCache.shared.addFont(atPath: "arial.ttf")
+/// let font = try TTFFontCache.shared.addFont(atPath: "arial.ttf")
 ///
 /// // Retrieve a cached font
 /// if let cachedFont = TTFFontCache.shared.font(forKey: "arial.ttf") {
@@ -32,13 +32,13 @@ public final class TTFFontCache {
     ///
     /// - Parameter path: The file path to the font resource.
     /// - Returns: The cached or newly created font.
-    /// - Note: If the path does not point to a valid font, this function will crash.
+    /// - Throws: An ``AssetError`` if the path does not point to a valid font.
     @discardableResult
-    public func addFont(atPath path: String) -> TTFFont {
+    public func addFont(atPath path: String) throws -> TTFFont {
         if let font = font(forKey: path) {
             return font
         } else {
-            let sdlFont = sdl.openFont(at: path)
+            let sdlFont = try loadingAsset(at: path) { try sdl.openFont(at: path) }
             let font = TTFFont(sdlFont: sdlFont, originalFont: nil)
             fonts[path] = Weak(value: font)
             return font.copy()

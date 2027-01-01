@@ -13,7 +13,7 @@ internal protocol SDL {
     func destroyTexture(_ texture: UnsafeMutablePointer<SDL_Texture>)
 
     // Fonts
-    func openFont(at path: String) -> OpaquePointer
+    func openFont(at path: String) throws -> OpaquePointer
     func openFont(fromConstMemory memory: UnsafeRawPointer, length: Int, size: Float) -> OpaquePointer
     func copyFont(_ font: OpaquePointer) -> OpaquePointer
     func getFontFamilyName(_ font: OpaquePointer) -> String?
@@ -70,8 +70,8 @@ internal class RealSDL: SDL {
         SDL_DestroyTexture(texture)
     }
 
-    func openFont(at path: String) -> OpaquePointer {
-        return try! sdlCall(TTF_OpenFont(path, 17))
+    func openFont(at path: String) throws -> OpaquePointer {
+        return try sdlCall(TTF_OpenFont(path, 17))
     }
 
     func openFont(fromConstMemory memory: UnsafeRawPointer, length: Int, size: Float) -> OpaquePointer {

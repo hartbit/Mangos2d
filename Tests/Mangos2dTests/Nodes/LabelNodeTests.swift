@@ -41,7 +41,7 @@ struct LabelNodeTests {
             given(mockSDL).copyFont(.any).willReturn(mockFontCopy)
             given(mockSDL).getFontLineSkip(.any).willReturn(24)
             
-            let label = LabelNode(ttfFontAtPath: "test.ttf")
+            let label = try LabelNode(ttfFontAtPath: "test.ttf")
             
             #expect(label.ttfFont?.sdlFont == mockFontCopy)
             #expect(label.lineSpacing == 24)

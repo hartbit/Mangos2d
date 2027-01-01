@@ -9,7 +9,7 @@ import Foundation
 /// ## Usage
 ///
 /// ```swift
-/// let font = TTFFontCache.shared.addFont(atPath: "font.ttf")
+/// let font = try TTFFontCache.shared.addFont(atPath: "font.ttf")
 /// let label = LabelNode(ttfFont: font)
 /// label.text = "Hello, World!"
 /// label.color = .white
@@ -197,8 +197,9 @@ public class LabelNode: Node, @MainActor RenderableNode {
     /// Creates a label node by loading a TTF font from the specified path.
     /// - Parameter path: The path to the TTF font file.
     /// - Note: The font is loaded through the `TTFFontCache`.
-    public convenience init(ttfFontAtPath path: String) {
-        self.init(ttfFont: TTFFontCache.shared.addFont(atPath: path))
+    /// - Throws: An ``AssetError`` if the font cannot be loaded from the specified path.
+    public convenience init(ttfFontAtPath path: String) throws {
+        self.init(ttfFont: try TTFFontCache.shared.addFont(atPath: path))
     }
 
     public init(bmFont: BMFont) {

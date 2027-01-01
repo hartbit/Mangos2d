@@ -12,7 +12,7 @@ final class StartScene: Scene {
 //        rectNode.anchorPoint = .zero
         rectNode.color = Color(red: 1, green: 0, blue: 0, alpha: 1)
 
-//        let font = TTFFontCache.shared.addFont(atPath: "Assets/PublicPixel.ttf")
+//        let font = try! TTFFontCache.shared.addFont(atPath: "Assets/PublicPixel.ttf")
 //        font.size = 100
 //        font.style = [.underlined]
 //        let labelNode = LabelNode(ttfFont: font)
