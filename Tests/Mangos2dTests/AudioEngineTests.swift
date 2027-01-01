@@ -88,6 +88,22 @@ final class AudioEngineFileTests {
 // Exit tests aren't available on Android.
 #if !os(Android)
 struct AudioEngineFadeTests {
+    @Test(arguments: [Double.nan, .infinity])
+    func crashesOnInvalidFadeInDuration(duration: Double) async {
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) { @MainActor [duration = duration as Double] in
+            try AudioEngine.shared.playBackgroundMusic(at: "music.wav", looping: false, fadeInDuration: duration)
+        }
+        expectMessage("Can't fade music for a duration of \(duration)", in: result)
+    }
+
+    @Test(arguments: [Double.nan, .infinity])
+    func crashesOnInvalidFadeOutDuration(duration: Double) async {
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) { @MainActor [duration = duration as Double] in
+            AudioEngine.shared.stopBackgroundMusic(fadeOutDuration: duration)
+        }
+        expectMessage("Can't fade music for a duration of \(duration)", in: result)
+    }
+
     @Test
     func playEffectActionCrashesWithThePath() async {
         let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) { @MainActor in

@@ -61,6 +61,7 @@ public class AudioEngine {
     ///   - fadeInDuration: Duration in seconds for the fade-in effect. Use 0 for instant start.
     /// - Throws: An ``AssetError`` if the file is missing or can't be played.
     public func playBackgroundMusic(at path: String, looping: Bool, fadeInDuration: Double = 0) throws {
+        let fadeInMs = milliseconds(from: fadeInDuration)
         guard let mixer, let backgroundMusicTrack else { return }
 
         let audio = try loadingAsset(at: path) { try sdlCall(MIX_LoadAudio(mixer, path, false)) }
@@ -74,8 +75,7 @@ public class AudioEngine {
         defer { SDL_DestroyProperties(properties) }
         try! sdlCall(SDL_SetNumberProperty(properties, MIX_PROP_PLAY_LOOPS_NUMBER, looping ? -1 : 0))
 
-        if fadeInDuration > 0 {
-            let fadeInMs = Int64(fadeInDuration * 1000)
+        if fadeInMs > 0 {
             try! sdlCall(SDL_SetNumberProperty(properties, MIX_PROP_PLAY_FADE_IN_MILLISECONDS_NUMBER, fadeInMs))
         }
 
@@ -85,9 +85,10 @@ public class AudioEngine {
     /// Stops the currently playing background music.
     /// - Parameter fadeOutDuration: Duration in seconds for the fade-out effect. Use 0 for instant stop.
     public func stopBackgroundMusic(fadeOutDuration: Double = 0) {
+        let fadeOutMs = milliseconds(from: fadeOutDuration)
         guard let track = _backgroundMusicTrack else { return }
 
-        let fadeOutFrames = fadeOutDuration > 0 ? MIX_TrackMSToFrames(track, Int64(fadeOutDuration * 1000)) : 0
+        let fadeOutFrames = fadeOutMs > 0 ? MIX_TrackMSToFrames(track, fadeOutMs) : 0
         try! sdlCall(MIX_StopTrack(track, fadeOutFrames))
     }
 
@@ -104,6 +105,13 @@ public class AudioEngine {
     /// - Throws: An ``AssetError`` if the file is missing or invalid.
     public func preloadEffect(at path: String) throws {
         try loadEffect(at: path)
+    }
+
+    private func milliseconds(from duration: Double) -> Int64 {
+        guard let milliseconds = Int64(exactly: (duration * 1000).rounded(.towardZero)) else {
+            fatalError("Can't fade music for a duration of \(duration)")
+        }
+        return milliseconds
     }
 
     @discardableResult
