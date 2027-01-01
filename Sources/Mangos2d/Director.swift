@@ -462,7 +462,6 @@ extension Director {
 
             targetScene.name = "Target"
             transitionScene.addChild(targetScene)
-            targetScene.onEnterRecursive(renderQueue)
 
             self.scene = transitionScene
 
@@ -472,6 +471,11 @@ extension Director {
                 sourceScene: sourceScene,
                 targetScene: targetScene
             )
+
+            targetScene.onEnterRecursive(renderQueue)
+
+            // The target scene can present another scene when it enters.
+            guard activeTransition?.transitionScene === transitionScene else { return }
 
             let action = transition.start(from: sourceScene, to: targetScene, in: transitionScene)
             transitionScene.run(action) { [weak self] in
@@ -487,6 +491,9 @@ extension Director {
 
             if let targetScene = scene {
                 targetScene.onEnterRecursive(renderQueue)
+
+                // The target scene can present another scene when it enters.
+                guard self.scene === targetScene else { return }
                 targetScene.onEnterTransitionDidFinishRecursive()
             }
         }

@@ -205,3 +205,89 @@ struct NodeLifecycleTests {
         #expect(drawnNodes().count == 1)
     }
 }
+
+/// Checks that a scene can present another one from its `onEnter()`.
+@Suite(.mockingSDL)
+@MainActor
+struct SceneRedirectTests {
+    private final class RedirectingScene: Scene {
+        var next: Scene?
+        var nextTransition: Transition?
+        var callbacks: [String] = []
+
+        override func onEnter() {
+            callbacks.append("enter")
+            Director.shared.presentScene(next, transition: nextTransition)
+        }
+
+        override func onEnterTransitionDidFinish() { callbacks.append("enterFinished") }
+        override func onExitTransitionDidStart() { callbacks.append("exitStarted") }
+        override func onExit() { callbacks.append("exit") }
+    }
+
+    private let director = Director.shared
+
+    init() {
+        director.presentScene(nil)
+    }
+
+    private func makeScene<S: Scene>(_ scene: S) -> S {
+        scene.addChild(RectNode(size: Size(width: 10, height: 10)))
+        return scene
+    }
+
+    @Test
+    func sceneCanPresentAnotherSceneInOnEnter() {
+        let first = makeScene(RedirectingScene())
+        let second = makeScene(Scene())
+        first.next = second
+
+        director.presentScene(first)
+
+        #expect(director.scene === second)
+        #expect(first.callbacks == ["enter", "exitStarted", "exit"])
+        #expect(first.renderQueue == nil)
+        #expect(first.children[0].renderQueue == nil)
+        #expect(second.children[0].renderQueue != nil)
+        director.presentScene(nil)
+    }
+
+    @Test
+    func sceneCanStartTransitionInOnEnter() {
+        let first = makeScene(RedirectingScene())
+        let second = makeScene(Scene())
+        first.next = second
+        first.nextTransition = .push(.left, duration: 1)
+
+        director.presentScene(first)
+
+        #expect(director.isTransitioning)
+        #expect(first.parent === second.parent)
+        #expect(first.callbacks == ["enter", "exitStarted"])
+        #expect(first.children[0].renderQueue != nil)
+
+        director.presentScene(nil)
+        #expect(first.callbacks == ["enter", "exitStarted", "exit"])
+    }
+
+    @Test
+    func sceneCanPresentAnotherSceneWhileTransitioningIn() {
+        let initial = makeScene(Scene())
+        let first = makeScene(RedirectingScene())
+        let second = makeScene(Scene())
+        first.next = second
+        director.presentScene(initial)
+
+        director.presentScene(first, transition: .push(.left, duration: 1))
+
+        #expect(director.scene === second)
+        #expect(!director.isTransitioning)
+        for scene in [initial, first] {
+            #expect(scene.parent == nil)
+            #expect(scene.renderQueue == nil)
+            #expect(scene.children[0].renderQueue == nil)
+        }
+        #expect(second.children[0].renderQueue != nil)
+        director.presentScene(nil)
+    }
+}
