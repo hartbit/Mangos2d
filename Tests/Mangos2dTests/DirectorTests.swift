@@ -453,3 +453,24 @@ private final class TouchSpyNode: RectNode, Responder {
     func touchCancelled(_ touch: Touch) {}
     func touchEnded(_ touch: Touch) {}
 }
+
+// Exit tests aren't available on Android.
+#if !os(Android)
+struct PresentSceneMisuseTests {
+    private final class RedirectingScene: Scene {
+        override func onExit() {
+            super.onExit()
+            Director.shared.presentScene(Scene())
+        }
+    }
+
+    @Test
+    func crashesWhenPresentingFromOnExit() async {
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) { @MainActor in
+            Director.shared.presentScene(RedirectingScene())
+            Director.shared.presentScene(Scene())
+        }
+        expectMessage("Can't present a scene from onExitTransitionDidStart() or onExit()", in: result)
+    }
+}
+#endif

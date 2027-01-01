@@ -133,6 +133,9 @@ public final class Director {
     private let eventDispatcher = EventDispatcher()
     private var isInitialized = false
 
+    /// Whether the callbacks of the scene that is being replaced are running.
+    private var isLeavingScene = false
+
     /// The debug FPS overlay label, created lazily the first time the counter is drawn.
     private var fpsLabel: LabelNode?
 
@@ -446,7 +449,13 @@ extension Director {
     /// - Parameters:
     ///     - scene: The new scene to present, or nil to stop presenting the current scene.
     ///     - transition: The optional transition to use between the old and new scene.
+    /// - Note: Can be called from `onEnter()`, but not from `onExitTransitionDidStart()` or `onExit()`, as another
+    ///   scene is already being presented.
     public func presentScene(_ scene: Scene?, transition: Transition? = nil) {
+        guard !isLeavingScene else {
+            fatalError("Can't present a scene from onExitTransitionDidStart() or onExit(), as another one is being presented")
+        }
+
         // If a transition is still animating, finalize it immediately so transitions never
         // overlap. Overlapping transition scenes leave the render queue holding nodes from two
         // different trees, which trips Node.isBefore's `rootNode` assertion (and corrupts render
@@ -458,7 +467,7 @@ extension Director {
 
             sourceScene.name = "Source"
             transitionScene.addChild(sourceScene)
-            sourceScene.onExitTransitionDidStartRecursive()
+            leaveScene { sourceScene.onExitTransitionDidStartRecursive() }
 
             targetScene.name = "Target"
             transitionScene.addChild(targetScene)
@@ -483,8 +492,10 @@ extension Director {
             }
         } else {
             if let sourceScene = self.scene {
-                sourceScene.onExitTransitionDidStartRecursive()
-                sourceScene.onExitRecursive()
+                leaveScene {
+                    sourceScene.onExitTransitionDidStartRecursive()
+                    sourceScene.onExitRecursive()
+                }
             }
 
             self.scene = scene
@@ -499,6 +510,12 @@ extension Director {
         }
     }
     
+    private func leaveScene(_ callbacks: () -> Void) {
+        isLeavingScene = true
+        defer { isLeavingScene = false }
+        callbacks()
+    }
+
     /// Completes the in-flight transition immediately, if any, snapping to its end state.
     ///
     /// Runs the same cleanup as the transition's natural completion: the source scene leaves the
@@ -512,7 +529,7 @@ extension Director {
         activeTransition = nil
         
         let transitionScene = active.transitionScene
-        active.sourceScene.removeFromParent()
+        leaveScene { active.sourceScene.removeFromParent() }
         active.targetScene.removeFromHierarchy()
         let remainingChildren = transitionScene.children.filter {
             $0 !== active.sourceScene && $0 !== active.targetScene

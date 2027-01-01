@@ -26,6 +26,15 @@ struct TestAction: TypedAction {
 
 struct TestActionContext: ActionContext {}
 
+// Exit tests aren't available on Android.
+#if !os(Android)
+/// Checks what a process that was expected to crash printed. The exit test must observe `\.standardErrorContent`.
+func expectMessage(_ message: String, in result: ExitTest.Result?, sourceLocation: SourceLocation = #_sourceLocation) {
+    let output = String(decoding: result?.standardErrorContent ?? [], as: UTF8.self)
+    #expect(output.contains(message), sourceLocation: sourceLocation)
+}
+#endif
+
 func createMockSurface(width: Int32 = 32, height: Int32 = 32) -> UnsafeMutablePointer<SDL_Surface> {
     let surface = UnsafeMutablePointer<SDL_Surface>.allocate(capacity: 1)
     surface.pointee = SDL_Surface(
