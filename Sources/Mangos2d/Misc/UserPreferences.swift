@@ -57,10 +57,7 @@ public final class UserPreferences {
     /// - Parameter defaults: A dictionary of default values.
     public func register(defaults: [String: Any]) {
         for (key, value) in defaults {
-            guard let sendable = try? toJSONSendable(value) else {
-                preconditionFailure("Default value for key '\(key)' is not JSON compatible")
-            }
-            self.defaults[key] = sendable
+            self.defaults[key] = jsonSendable(value, forKey: key)
         }
     }
 
@@ -77,8 +74,10 @@ public final class UserPreferences {
     }
 
     /// Sets a double value for the specified key.
+    ///
+    /// The value must be finite, as JSON can't store NaN or infinity.
     public func set(_ value: Double, forKey key: String) {
-        setValue(value, forKey: key)
+        setValue(jsonSendable(value, forKey: key), forKey: key)
     }
 
     /// Sets a string value for the specified key.
@@ -88,18 +87,12 @@ public final class UserPreferences {
 
     /// Sets an array for the specified key.
     public func set(_ value: [Any], forKey key: String) {
-        guard let sendable = try? value.map({ try toJSONSendable($0) }) else {
-            preconditionFailure("Array values for key '\(key)' are not JSON compatible")
-        }
-        setValue(sendable, forKey: key)
+        setValue(jsonSendable(value, forKey: key), forKey: key)
     }
 
     /// Sets a dictionary for the specified key.
     public func set(_ value: [String: Any], forKey key: String) {
-        guard let sendable = try? value.mapValues({ try toJSONSendable($0) }) else {
-            preconditionFailure("Dictionary values for key '\(key)' are not JSON compatible")
-        }
-        setValue(sendable, forKey: key)
+        setValue(jsonSendable(value, forKey: key), forKey: key)
     }
 
     // MARK: - Get Methods
@@ -245,13 +238,21 @@ public final class UserPreferences {
         fatalError("Preference '\(key)' was read as \(expected), but its value \(value) is of type \(type(of: value))")
     }
 
+    private func jsonSendable(_ value: Any, forKey key: String) -> Sendable {
+        do {
+            return try toJSONSendable(value)
+        } catch {
+            fatalError("Preference '\(key)' can't be saved: \(error)")
+        }
+    }
+
     private func toJSONSendable(_ value: Any) throws -> Sendable {
         switch value {
         case let bool as Bool:
             return bool
         case let int as Int:
             return int
-        case let double as Double:
+        case let double as Double where double.isFinite:
             return double
         case let string as String:
             return string
@@ -260,12 +261,10 @@ public final class UserPreferences {
         case let dictionary as [String: Any]:
             return try dictionary.mapValues { try toJSONSendable($0) }
         default:
-            throw NotJSONError()
+            throw PreferencesError(description: "JSON can't store the value \(value) of type \(type(of: value))")
         }
     }
 }
-
-struct NotJSONError: Error {}
 
 private struct PreferencesError: Error, CustomStringConvertible {
     let description: String

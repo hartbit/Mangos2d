@@ -113,6 +113,23 @@ struct UserPreferencesMisuseTests {
         }
         expectMessage("'volume' was read as Int, but its value 80.5 is of type Double", in: result)
     }
+
+    @Test
+    func settingNaNNamesTheKey() async throws {
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) { @MainActor in
+            UserPreferences(filePath: "/nonexistent/preferences.json").set(Double.nan, forKey: "volume")
+        }
+        expectMessage("'volume' can't be saved: JSON can't store the value nan", in: result)
+    }
+
+    @Test
+    func settingNestedInfinityCrashes() async {
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) { @MainActor in
+            let prefs = UserPreferences(filePath: "/nonexistent/preferences.json")
+            prefs.set(["levels": [1.0, Double.infinity]], forKey: "volumes")
+        }
+        expectMessage("'volumes' can't be saved: JSON can't store the value inf", in: result)
+    }
 }
 #endif
 
