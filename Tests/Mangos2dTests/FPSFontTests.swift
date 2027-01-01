@@ -23,10 +23,10 @@ struct EmbeddedFontTests {
     }
 
     @Test
-    func rendersEveryGlyphItCovers() {
+    func rendersEveryGlyphItCovers() throws {
         let font = TTFFont.fpsFont(size: 32)
         // Every character the "%.0f FPS" format can produce.
-        let surface = sdl.renderFont(font.sdlFont, text: "0123456789. FPS", color: .white, wrapWidth: nil)
+        let surface = try sdl.renderFont(font.sdlFont, text: "0123456789. FPS", color: .white, wrapWidth: nil)
         defer { SDL_DestroySurface(surface) }
         #expect(surface.pointee.w > 0)
         #expect(surface.pointee.h > 0)

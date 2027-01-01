@@ -120,6 +120,32 @@ struct LabelNodeTests {
     }
 
     @MainActor
+    struct FailedRenderTests {
+        @Test
+        func skipsTheTextUntilItChanges() async throws {
+            given(mockSDL).closeFont(.any).willReturn()
+            given(mockSDL).getFontLineSkip(.any).willReturn(20)
+            given(mockSDL).setFontLineSkip(.any, .any).willReturn()
+            given(mockSDL).setFontWrapAlignment(.any, .any).willReturn()
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+            given(mockSDL).renderFont(.any, text: .any, color: .any, wrapWidth: .any)
+                .willThrow(SDLError(message: "Too big"))
+            let renderer = MockRenderer()
+            let label = LabelNode(ttfFont: createMockFont())
+
+            label.text = "First"
+            label.render(with: renderer)
+            label.render(with: renderer)
+            verify(mockSDL).renderFont(.any, text: .any, color: .any, wrapWidth: .any).called(1)
+
+            label.text = "Second"
+            label.render(with: renderer)
+            verify(mockSDL).renderFont(.any, text: .any, color: .any, wrapWidth: .any).called(2)
+            verify(renderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(0)
+        }
+    }
+
+    @MainActor
     class RenderTests {
         let mockRenderer: MockRenderer
         let mockTexture: UnsafeMutablePointer<SDL_Texture>

@@ -234,9 +234,14 @@ public class LabelNode: Node, @MainActor RenderableNode {
         return Texture(size: textSize) { [text, color, wrapWidth, lineSpacing, horizontalAlignment] renderer in
             sdl.setFontLineSkip(font.sdlFont, lineSpacing)
             sdl.setFontWrapAlignment(font.sdlFont, horizontalAlignment.ttfAlignment)
-            let surface = sdl.renderFont(font.sdlFont, text: text, color: color, wrapWidth: wrapWidth)
-            defer { sdl.destroySurface(surface) }
-            return renderer.createTexture(from: surface)
+            do {
+                let surface = try sdl.renderFont(font.sdlFont, text: text, color: color, wrapWidth: wrapWidth)
+                defer { sdl.destroySurface(surface) }
+                return renderer.createTexture(from: surface)
+            } catch {
+                logError("A label can't be drawn: \(error)")
+                return nil
+            }
         }
     }
 

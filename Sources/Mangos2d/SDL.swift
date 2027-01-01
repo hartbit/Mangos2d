@@ -25,7 +25,7 @@ internal protocol SDL {
     func setFontLineSkip(_ font: OpaquePointer, _ lineSkip: Int)
     func setFontWrapAlignment(_ font: OpaquePointer, _ alignment: TTF_HorizontalAlignment)
     func getFontStringSize(_ font: OpaquePointer, text: String, wrapWidth: Int?) -> Size
-    func renderFont(_ font: OpaquePointer, text: String, color: Color, wrapWidth: Int?) -> UnsafeMutablePointer<SDL_Surface>
+    func renderFont(_ font: OpaquePointer, text: String, color: Color, wrapWidth: Int?) throws -> UnsafeMutablePointer<SDL_Surface>
     func closeFont(_ font: OpaquePointer)
 
     // Window
@@ -127,11 +127,11 @@ internal class RealSDL: SDL {
         return Size(width: Double(width), height: Double(height))
     }
 
-    func renderFont(_ font: OpaquePointer, text: String, color: Color, wrapWidth: Int?) -> UnsafeMutablePointer<SDL_Surface> {
+    func renderFont(_ font: OpaquePointer, text: String, color: Color, wrapWidth: Int?) throws -> UnsafeMutablePointer<SDL_Surface> {
         if let wrapWidth {
-            return try! sdlCall(TTF_RenderText_Blended_Wrapped(font, text, 0, color.sdlColor, Int32(wrapWidth)))
+            return try sdlCall(TTF_RenderText_Blended_Wrapped(font, text, 0, color.sdlColor, Int32(wrapWidth)))
         } else {
-            return try! sdlCall(TTF_RenderText_Blended(font, text, 0, color.sdlColor))
+            return try sdlCall(TTF_RenderText_Blended(font, text, 0, color.sdlColor))
         }
     }
 
