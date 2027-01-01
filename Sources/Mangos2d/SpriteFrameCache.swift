@@ -141,7 +141,7 @@ public extension SpriteFrameCache {
 
 private extension SpriteFrameCache {
     func loadSpriteSheet(at path: String) -> SpriteSheet {
-        let data = sdl.loadFile(at: path)
+        let data = try! sdl.loadFile(at: path)
 
         do {
             return try decoder.decode(SpriteSheet.self, from: data)

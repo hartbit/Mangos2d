@@ -87,7 +87,7 @@ public final class Localization {
     // MARK: - Private
 
     private func loadStrings(at path: String) -> [String: String] {
-        let data = sdl.loadFile(at: path)
+        let data = try! sdl.loadFile(at: path)
         do {
             let decoded = try JSONDecoder().decode([String: String].self, from: data)
             return decoded

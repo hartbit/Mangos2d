@@ -36,11 +36,15 @@ public final class UserPreferences {
     private var values: [String: Sendable] = [:]
     private var saveTask: Task<Void, Never>?
 
-    internal init() {
+    internal convenience init() {
         let prefPath = sdl.getPrefPath(org: Director.shared.orgName, app: Director.shared.appName)
-        filePath = prefPath + "preferences.json"
+        self.init(filePath: prefPath + "preferences.json")
+    }
+
+    internal init(filePath: String) {
+        self.filePath = filePath
         storage = FileStorage(filePath: filePath)
-        values = try! storage.load()
+        values = storage.load()
     }
 
     // MARK: - Register Defaults
@@ -276,6 +280,10 @@ public final class UserPreferences {
 
 struct NotJSONError: Error {}
 
+private struct PreferencesError: Error, CustomStringConvertible {
+    let description: String
+}
+
 // MARK: - PersistenceStorage Actor
 
 fileprivate actor FileStorage {
@@ -287,14 +295,24 @@ fileprivate actor FileStorage {
     }
 
     /// Loads preferences from disk.
-    nonisolated func load() throws -> [String: Sendable] {
+    ///
+    /// A damaged file must not prevent the game from starting, so the preferences start empty. The next save
+    /// replaces the file.
+    nonisolated func load() -> [String: Sendable] {
         guard let _ = sdl.getPathInfo(at: filePath) else {
             return [:]
         }
 
-        let data = sdl.loadFile(at: filePath)
-        let object = try JSONSerialization.jsonObject(with: data)
-        return object as! [String: Sendable]
+        do {
+            let object = try JSONSerialization.jsonObject(with: sdl.loadFile(at: filePath))
+            guard object is [String: Any] else {
+                throw PreferencesError(description: "The file doesn't contain a dictionary")
+            }
+            return object as! [String: Sendable]
+        } catch {
+            logError("Failed to load preferences from \(filePath): \(error)")
+            return [:]
+        }
     }
 
     /// Schedules a debounced write, cancelling any previously scheduled one so a burst of changes

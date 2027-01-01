@@ -561,7 +561,7 @@ extension BMFont {
     }
 
     internal init(path: String, contentScaleFactor: Int = 1) throws {
-        let data = sdl.loadFile(at: path)
+        let data = try sdl.loadFile(at: path)
         guard let text = String(data: data, encoding: .utf8) else {
             preconditionFailure("Invalid bmfont contents")
         }
