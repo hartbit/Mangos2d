@@ -47,6 +47,13 @@ struct TTFFontTests {
             #expect(familyName == "Times New Roman")
             verify(mockSDL).getFontFamilyName(.value(font.sdlFont)).called(1)
         }
+
+        @Test
+        func isNilWhenFontHasNone() throws {
+            given(mockSDL).getFontFamilyName(.any).willReturn(nil)
+
+            #expect(createMockFont().familyName == nil)
+        }
     }
     
     @MainActor

@@ -18,7 +18,8 @@ public class TTFFont {
     internal let sdlFont: OpaquePointer
     private let originalFont: TTFFont?
 
-    public var familyName: String {
+    /// The name of the font's family, or nil if the font file doesn't have one.
+    public var familyName: String? {
         return sdl.getFontFamilyName(sdlFont)
     }
 
