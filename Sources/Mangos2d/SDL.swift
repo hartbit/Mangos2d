@@ -120,7 +120,7 @@ internal class RealSDL: SDL {
         var width: Int32 = 0
         var height: Int32 = 0
         if let wrapWidth {
-            try! sdlCall(TTF_GetStringSizeWrapped(font, text, 0, Int32(wrapWidth), &width, &height))
+            try! sdlCall(TTF_GetStringSizeWrapped(font, text, 0, ttfWrapWidth(wrapWidth), &width, &height))
         } else {
             try! sdlCall(TTF_GetStringSize(font, text, 0, &width, &height))
         }
@@ -129,10 +129,18 @@ internal class RealSDL: SDL {
 
     func renderFont(_ font: OpaquePointer, text: String, color: Color, wrapWidth: Int?) throws -> UnsafeMutablePointer<SDL_Surface> {
         if let wrapWidth {
-            return try sdlCall(TTF_RenderText_Blended_Wrapped(font, text, 0, color.sdlColor, Int32(wrapWidth)))
+            return try sdlCall(TTF_RenderText_Blended_Wrapped(font, text, 0, color.sdlColor, ttfWrapWidth(wrapWidth)))
         } else {
             return try sdlCall(TTF_RenderText_Blended(font, text, 0, color.sdlColor))
         }
+    }
+
+    /// Converts a wrap width to one that SDL_ttf accepts, where 0 only breaks lines at newlines.
+    ///
+    /// SDL_ttf renders wrapped text in a surface as wide as the wrap width, so a width larger than any texture
+    /// can be (such as `Int.max`) also only breaks lines at newlines.
+    private func ttfWrapWidth(_ wrapWidth: Int) -> Int32 {
+        return (0...16384).contains(wrapWidth) ? Int32(wrapWidth) : 0
     }
 
     func closeFont(_ font: OpaquePointer) {

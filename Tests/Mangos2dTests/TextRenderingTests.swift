@@ -3,6 +3,31 @@ import SDL
 import SDLTTF
 @testable import Mangos2d
 
+/// Renders text with values that SDL_ttf refuses, or can't handle.
+@Suite(.usingRealSDL)
+@MainActor
+struct TextRenderingTests {
+    private let font: TTFFont
+
+    init() {
+        _ = TTF_Init()
+        font = TTFFont.fpsFont(size: 32)
+    }
+
+    @Test(arguments: [Int.min, -1, Int(Int32.max), Int.max])
+    func wrapsOnlyAtNewlinesWhenWidthIsOutOfRange(wrapWidth: Int) throws {
+        let text = "60 FPS\n60 FPS"
+        let expected = sdl.getFontStringSize(font.sdlFont, text: text, wrapWidth: 0)
+
+        let size = sdl.getFontStringSize(font.sdlFont, text: text, wrapWidth: wrapWidth)
+        let surface = try sdl.renderFont(font.sdlFont, text: text, color: .white, wrapWidth: wrapWidth)
+        defer { SDL_DestroySurface(surface) }
+
+        #expect(size == expected)
+        #expect(Double(surface.pointee.w) == expected.width)
+    }
+}
+
 /// Uploads textures with SDL's software renderer.
 @Suite(.usingRealSDL)
 @MainActor
