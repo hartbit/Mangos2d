@@ -208,10 +208,12 @@ extension Node {
     ///     - node: The node to insert. The node must not already have a parent.
     ///     - index: The index to insert the node at.
     public func insertChild(_ node: Node, at index: Int) {
-        precondition(node.parent == nil, "Cannot add a node that already has a parent")
-        precondition(node !== self, "Cannot add a node to itself")
-        precondition(!inParentHierarchy(of: node), "Cannot add a node that would create a circular reference")
-        
+        guard node.parent == nil else { fatalError("Cannot add a node that already has a parent") }
+        guard node !== self else { fatalError("Cannot add a node to itself") }
+        guard !inParentHierarchy(of: node) else {
+            fatalError("Cannot add a node that would create a circular reference")
+        }
+
         children.insert(node, at: index)
         childrenUpdateCount += 1
         node.parent = self
