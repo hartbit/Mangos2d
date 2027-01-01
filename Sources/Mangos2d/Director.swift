@@ -449,7 +449,7 @@ extension Director {
     /// Present a new scene, replacing the currently presenting scene.
     /// - Parameters:
     ///     - scene: The new scene to present, or nil to stop presenting the current scene.
-    ///     - transition: The optional transition to use between the old and new scene.
+    ///     - transition: The optional transition to use between the old and new scene. Ignored if either is nil.
     /// - Note: Can be called from `onEnter()`, but not from `onExitTransitionDidStart()` or `onExit()`, as another
     ///   scene is already being presented.
     public func presentScene(_ scene: Scene?, transition: Transition? = nil) {
