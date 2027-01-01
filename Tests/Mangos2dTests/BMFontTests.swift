@@ -1,6 +1,8 @@
 import Testing
 import Foundation
 import Mockable
+import SDL
+import Synchronization
 import SystemPackage
 @testable import Mangos2d
 
@@ -675,6 +677,48 @@ struct BMFontTests {
         }
     }
 
+    struct DuplicateTests {
+        init() {
+            stubExistingImages()
+        }
+
+        @Test
+        func keepsLastDuplicatesAndLogsWarnings() throws {
+            let path = "/duplicates.fnt"
+            let text = fontText(
+                common: "base=1 base=2",
+                chars: [char(id: "65", "x=7"), char(id: "65", "x=8")],
+                kernings: ["kerning first=65 second=66 amount=1", "kerning first=65 second=66 amount=2"]
+            )
+            given(mockSDL).loadFile(at: .value(path)).willReturn(Data(text.utf8))
+
+            var font: BMFont?
+            let messages = try capturingLogs { font = try BMFont(path: path) }
+
+            #expect(font?.common.base == 2)
+            #expect(font?.chars["A"]?.x == 8)
+            #expect(font?.kerning(between: "A", and: "B") == 2)
+            #expect(messages.filter { $0.contains(path) } == [
+                "/duplicates.fnt: character 65 is a duplicate, so it replaces the previous one",
+                "/duplicates.fnt: kerning 65-66 is a duplicate, so it replaces the previous one",
+            ])
+            #expect(messages.contains(
+                "Bitmap font: property base in a common line is a duplicate, so it replaces the previous one"
+            ))
+        }
+
+        @Test
+        func logsNothingWithoutDuplicates() throws {
+            let path = "/no-duplicates.fnt"
+            let text = fontText(chars: [char(id: "65"), char(id: "66")])
+            given(mockSDL).loadFile(at: .value(path)).willReturn(Data(text.utf8))
+
+            let messages = try capturingLogs { _ = try BMFont(path: path) }
+
+            #expect(!messages.contains { $0.contains(path) })
+        }
+    }
+
     struct ValidVariantTests {
         @Test
         func parsesWindowsLineEndings() throws {
@@ -762,3 +806,21 @@ private func fontText(
 private func char(id: String, page: Int = 0, _ properties: String = "") -> String {
     "char id=\(id) x=1 y=2 width=3 height=4 xoffset=5 yoffset=6 xadvance=7 page=\(page) chnl=15 \(properties)"
 }
+
+/// Returns the messages logged while running `body`, which can include those of tests running in parallel.
+private func capturingLogs(_ body: () throws -> Void) rethrows -> [String] {
+    var previousCallback: SDL_LogOutputFunction?
+    var previousUserdata: UnsafeMutableRawPointer?
+    SDL_GetLogOutputFunction(&previousCallback, &previousUserdata)
+    defer { SDL_SetLogOutputFunction(previousCallback, previousUserdata) }
+
+    capturedLogs.withLock { $0 = [] }
+    SDL_SetLogOutputFunction({ _, _, _, message in
+        guard let message else { return }
+        capturedLogs.withLock { $0.append(String(cString: message)) }
+    }, nil)
+    try body()
+    return capturedLogs.withLock { $0 }
+}
+
+private let capturedLogs = Mutex<[String]>([])

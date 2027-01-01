@@ -255,8 +255,8 @@ extension BMFont {
                 Whitespace(1..., .horizontal)
             } terminator: {
                 Whitespace()
-            }.map {
-                Dictionary(uniqueKeysWithValues: $0)
+            }.map { properties in
+                Dictionary(keepingLast: properties) { "Bitmap font: property \($0) in a \(name) line" }
             }
         }
     }
@@ -573,7 +573,7 @@ extension BMFont {
             }
 
             let dir = FilePath(path).removingLastComponent().string
-            let font = try BMFont(text: text, dir: dir, contentScaleFactor: contentScaleFactor)
+            let font = try BMFont(text: text, dir: dir, contentScaleFactor: contentScaleFactor, path: path)
             // The images are only loaded once they are drawn, which is too late to handle an error.
             for pagePath in font.pagePaths where sdl.getPathInfo(at: pagePath) == nil {
                 throw BMFontError(message: "the image \(pagePath) doesn't exist")
@@ -582,7 +582,8 @@ extension BMFont {
         }
     }
 
-    internal init(text: String, dir: String, contentScaleFactor: Int = 1) throws {
+    /// - Parameter path: The path of the font, only used to log warnings.
+    internal init(text: String, dir: String, contentScaleFactor: Int = 1, path: String = "BMFont") throws {
         let (info, common, pages, chars, kernings) = try BMFontParser().parse(text[...])
 
         if let char = chars.first(where: { Int($0.page) >= pages.count }) {
@@ -594,12 +595,22 @@ extension BMFont {
             info: info,
             common: common,
             pagePaths: pages.map { fontDir.appending($0).string },
-            chars: Dictionary(uniqueKeysWithValues: chars.map { ($0.id, $0) }),
-            kernings: Dictionary(uniqueKeysWithValues: kernings.map {
-                (KerningPair(first: $0.first, second: $0.second), $0)
-            }),
+            chars: Dictionary(keepingLast: chars.map { ($0.id, $0) }) { "\(path): character \($0.value)" },
+            kernings: Dictionary(
+                keepingLast: kernings.map { (KerningPair(first: $0.first, second: $0.second), $0) }
+            ) { "\(path): kerning \($0.first.value)-\($0.second.value)" },
             contentScaleFactor: contentScaleFactor
         )
+    }
+}
+
+extension Dictionary {
+    /// Creates a dictionary from pairs with duplicate keys, by keeping the last one and logging a warning.
+    fileprivate init(keepingLast pairs: [(Key, Value)], describe: (Key) -> String) {
+        self.init(minimumCapacity: pairs.count)
+        for (key, value) in pairs where updateValue(value, forKey: key) != nil {
+            logWarn("\(describe(key)) is a duplicate, so it replaces the previous one")
+        }
     }
 }
 
