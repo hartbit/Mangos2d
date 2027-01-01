@@ -26,7 +26,7 @@ final class StartScene: Scene {
         labelNode.horizontalAlignment = .center
         labelNode.position = Point(x: winSize.width / 2, y: winSize.height / 2)
 //        labelNode.anchorPoint = .zero
-//        SpriteFrameCache.shared.addSpriteFrames(fromSheetAtPath: "Assets/Sprites.json")
+//        try! SpriteFrameCache.shared.addSpriteFrames(fromSheetAtPath: "Assets/Sprites.json")
 //        sprite = SpriteNode(spriteFrame: .named("Coin"))
 //        let winSize = Director.shared.windowSizeInPixels
 //        sprite.anchorPoint = Point(x: 0, y: 0)

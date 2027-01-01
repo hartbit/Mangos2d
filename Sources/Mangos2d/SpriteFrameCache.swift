@@ -99,7 +99,8 @@ public extension SpriteFrameCache {
     ///     - path: The path to the sprite sheet definition file (the first part of a multi-pack sheet).
     ///     - force: Whether to force loading of the sheet if it was already previous loaded. This can
     ///     be useful in cases where a frame with the same name overwrote a frame from the sheet.
-    func addSpriteFrames(fromSheetAtPath path: String, force: Bool = false) {
+    /// - Throws: An ``AssetError`` if a file of the sheet is missing or invalid, in which case no frame is added.
+    func addSpriteFrames(fromSheetAtPath path: String, force: Bool = false) throws {
         guard force || loadedSpriteSheets[path] == nil else {
             return
         }
@@ -107,16 +108,15 @@ public extension SpriteFrameCache {
         let resolved = resolveAssetPath(path)
         let directory = FilePath(resolved.path).removingLastComponent()
 
-        let definition = loadSpriteSheet(at: resolved.path)
-        var names = registerSpriteFrames(from: definition, in: directory, scaleFactor: resolved.scaleFactor, sheetPath: path)
-
+        let definition = try loadSpriteSheet(at: resolved.path)
         // The related parts are listed by file name, already resolved for the same scale variant.
-        for relatedPart in definition.meta.relatedMultiPacks ?? [] {
-            let partDefinition = loadSpriteSheet(at: directory.appending(relatedPart).string)
-            names += registerSpriteFrames(from: partDefinition, in: directory, scaleFactor: resolved.scaleFactor, sheetPath: path)
+        let relatedDefinitions = try (definition.meta.relatedMultiPacks ?? []).map {
+            try loadSpriteSheet(at: directory.appending($0).string)
         }
 
-        loadedSpriteSheets[path] = names
+        loadedSpriteSheets[path] = ([definition] + relatedDefinitions).flatMap {
+            registerSpriteFrames(from: $0, in: directory, scaleFactor: resolved.scaleFactor, sheetPath: path)
+        }
     }
 
     /// Removes all sprite frames that were previously added from the specified sprite sheet.
@@ -140,13 +140,16 @@ public extension SpriteFrameCache {
 }
 
 private extension SpriteFrameCache {
-    func loadSpriteSheet(at path: String) -> SpriteSheet {
-        let data = try! sdl.loadFile(at: path)
-
-        do {
-            return try decoder.decode(SpriteSheet.self, from: data)
-        } catch {
-            preconditionFailure("Failed to parse sprite sheet at \(path): \(error)")
+    /// Loads a single sprite sheet file, and checks that its image exists.
+    func loadSpriteSheet(at path: String) throws -> SpriteSheet {
+        return try loadingAsset(at: path) {
+            let definition = try decoder.decode(SpriteSheet.self, from: sdl.loadFile(at: path))
+            // The image is only loaded once a frame is used, which is too late to handle an error.
+            let imagePath = FilePath(path).removingLastComponent().appending(definition.meta.image).string
+            guard sdl.getPathInfo(at: imagePath) != nil else {
+                throw AssetError(path: path, reason: "the image \(imagePath) doesn't exist")
+            }
+            return definition
         }
     }
 
