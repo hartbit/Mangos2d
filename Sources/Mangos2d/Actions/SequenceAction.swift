@@ -44,7 +44,7 @@ private struct SequenceAction: TypedAction {
 
 extension Action {
     public static func sequence(_ actions: [Action]) -> Action {
-        precondition(!actions.isEmpty, "actions must not be empty")
+        guard !actions.isEmpty else { return .wait(forDuration: 0) }
         let duration = actions.reduce(0) { $0 + $1.duration }
         return Action(SequenceAction(actions: actions), duration: duration)
     }

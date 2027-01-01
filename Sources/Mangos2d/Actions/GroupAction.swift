@@ -29,7 +29,7 @@ private struct GroupAction: TypedAction {
 
 extension Action {
     public static func group(_ actions: [Action]) -> Action {
-        precondition(!actions.isEmpty, "actions must not be empty")
+        guard !actions.isEmpty else { return .wait(forDuration: 0) }
         let duration = actions.map(\.duration).max()!
         return Action(GroupAction(actions: actions), duration: duration)
     }
