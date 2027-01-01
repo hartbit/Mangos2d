@@ -117,10 +117,11 @@ public final class UserPreferences {
 
     /// Returns the integer value for the specified key.
     ///
-    /// Returns the registered default if the key doesn't exist, otherwise 0.
+    /// Returns the registered default if the key doesn't exist, otherwise 0. A double is converted if it's a whole
+    /// number.
     public func integer(forKey key: String) -> Int {
         guard let value = getValue(forKey: key) else { return 0 }
-        guard let intValue = value as? Int else {
+        guard let intValue = value as? Int ?? (value as? Double).flatMap(Int.init(exactly:)) else {
             typeMismatch(value, forKey: key, expected: "Int")
         }
         return intValue
@@ -131,7 +132,7 @@ public final class UserPreferences {
     /// Returns the registered default if the key doesn't exist, otherwise 0.0.
     public func double(forKey key: String) -> Double {
         guard let value = getValue(forKey: key) else { return 0.0 }
-        guard let doubleValue = value as? Double else {
+        guard let doubleValue = value as? Double ?? (value as? Int).map(Double.init) else {
             typeMismatch(value, forKey: key, expected: "Double")
         }
         return doubleValue

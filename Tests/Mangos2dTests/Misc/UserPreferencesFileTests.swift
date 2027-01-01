@@ -63,6 +63,34 @@ final class UserPreferencesFileTests {
     }
 }
 
+/// Checks that a number can be read as the other number type both before and after it was saved.
+@Suite(.usingRealSDL)
+@MainActor
+struct UserPreferencesNumberTests {
+    private func reload(_ prefs: UserPreferences, from path: String) async -> UserPreferences {
+        prefs.save()
+        await prefs.cancelPendingSaveForUnitTests()
+        return UserPreferences(filePath: path)
+    }
+
+    @Test
+    func wholeNumbersCanBeReadAsTheOtherType() async throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path
+        defer { try? FileManager.default.removeItem(atPath: path) }
+        let prefs = UserPreferences(filePath: path)
+        prefs.register(defaults: ["defaultInt": 1, "defaultDouble": 2.0])
+        prefs.set(80, forKey: "int")
+        prefs.set(80.0, forKey: "double")
+
+        #expect(prefs.double(forKey: "defaultInt") == 1)
+        #expect(prefs.integer(forKey: "defaultDouble") == 2)
+        for prefs in [prefs, await reload(prefs, from: path)] {
+            #expect(prefs.double(forKey: "int") == 80)
+            #expect(prefs.integer(forKey: "double") == 80)
+        }
+    }
+}
+
 // Exit tests aren't available on Android.
 #if !os(Android)
 struct UserPreferencesMisuseTests {
@@ -74,6 +102,16 @@ struct UserPreferencesMisuseTests {
             _ = prefs.double(forKey: "volume")
         }
         expectMessage("'volume' was read as Double, but its value loud is of type String", in: result)
+    }
+
+    @Test
+    func readingAFractionAsAnIntegerCrashes() async {
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) { @MainActor in
+            let prefs = UserPreferences(filePath: "/nonexistent/preferences.json")
+            prefs.set(80.5, forKey: "volume")
+            _ = prefs.integer(forKey: "volume")
+        }
+        expectMessage("'volume' was read as Int, but its value 80.5 is of type Double", in: result)
     }
 }
 #endif
