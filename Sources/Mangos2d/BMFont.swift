@@ -196,6 +196,11 @@ public struct BMFont: Equatable, Sendable {
     public let pagePaths: [String]
 
     public let chars: [Unicode.Scalar: Char]
+
+    /// The glyph to draw for characters that aren't in the font, if it has one.
+    /// Its id is U+FFFD (replacement character).
+    public let invalidChar: Char?
+
     public let kernings: [KerningPair: Kerning]
     public let contentScaleFactor: Int
 
@@ -485,10 +490,26 @@ extension BMFont {
         }
     }
 
+    private struct CharIdParser: Parser {
+        var body: some Parser<Substring, Unicode.Scalar?> {
+            OneOf {
+                // The glyph for invalid characters, which has no unicode scalar.
+                Parse {
+                    "-1"
+                    End()
+                }.map { Unicode.Scalar?.none }
+                ScalarParser().map { Unicode.Scalar?.some($0) }
+            }
+        }
+    }
+
+    /// The id is `nil` for the invalid character glyph.
+    private typealias IdentifiedChar = (id: Unicode.Scalar?, char: Char)
+
     private struct CharLine: Parser {
-        var body: some Parser<Substring, Char> {
+        var body: some Parser<Substring, IdentifiedChar> {
             Line("char").pipe {
-                Property("id") { ScalarParser() }
+                Property("id") { CharIdParser() }
                 Property("x") { UInt16.parser() }
                 Property("y") { UInt16.parser() }
                 Property("width") { UInt16.parser() }
@@ -500,8 +521,8 @@ extension BMFont {
                 Property("chnl") { UInt8.parser().map(.representing(Char.Channel.self)) }
                 OptionalProperty("letter") { First() }
             }.map {
-                Char(
-                    id: $0.0,
+                (id: $0.0, char: Char(
+                    id: $0.0 ?? "\u{FFFD}",
                     x: $0.1,
                     y: $0.2,
                     width: $0.3,
@@ -512,13 +533,13 @@ extension BMFont {
                     page: $0.8,
                     chnl: $0.9,
                     letter: $0.10
-                )
+                ))
             }
         }
     }
 
     private struct CharLines: Parser {
-        var body: some Parser<Substring, [Char]> {
+        var body: some Parser<Substring, [IdentifiedChar]> {
             Skip {
                 Optionally {
                     Line("chars")
@@ -561,7 +582,7 @@ extension BMFont {
 
     private struct BMFontParser: Parser {
 
-        var body: some Parser<Substring, (Info, Common, [(Int?, String)], [Char], [Kerning])> {
+        var body: some Parser<Substring, (Info, Common, [(Int?, String)], [IdentifiedChar], [Kerning])> {
             Parse {
                 InfoLine()
                 CommonLine()
@@ -596,21 +617,27 @@ extension BMFont {
         let pagesById = pages.enumerated().map { index, page in (page.0 ?? index, page.1) }
         let sortedPages = Dictionary(keepingLast: pagesById) { "\(path): page \($0)" }.sorted { $0.key < $1.key }
         let pageIndices = Dictionary(uniqueKeysWithValues: zip(sortedPages.map(\.key), sortedPages.indices))
-        let indexedChars = try chars.map { char in
+        let describeChar = { (id: Unicode.Scalar?) in
+            id.map { "character \($0.value)" } ?? "the invalid character glyph"
+        }
+        let indexedChars = try chars.map { id, char in
             guard let index = pageIndices[Int(char.page)].flatMap(UInt8.init(exactly:)) else {
-                throw BMFontError(message: "character \(char.id.value) is on page \(char.page), which doesn't exist")
+                throw BMFontError(message: "\(describeChar(id)) is on page \(char.page), which doesn't exist")
             }
             var char = char
             char.page = index
-            return char
+            return (id, char)
         }
+        var charsById = Dictionary(keepingLast: indexedChars) { "\(path): \(describeChar($0))" }
+        let invalidChar = charsById.removeValue(forKey: nil)
 
         let fontDir = FilePath(dir)
         self.init(
             info: info,
             common: common,
             pagePaths: sortedPages.map { fontDir.appending($0.value).string },
-            chars: Dictionary(keepingLast: indexedChars.map { ($0.id, $0) }) { "\(path): character \($0.value)" },
+            chars: Dictionary(uniqueKeysWithValues: charsById.values.map { ($0.id, $0) }),
+            invalidChar: invalidChar,
             kernings: Dictionary(
                 keepingLast: kernings.map { (KerningPair(first: $0.first, second: $0.second), $0) }
             ) { "\(path): kerning \($0.first.value)-\($0.second.value)" },

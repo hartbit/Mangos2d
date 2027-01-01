@@ -420,7 +420,7 @@ public class LabelNode: Node, @MainActor RenderableNode {
 
         guard let char = font.chars[scalar] else {
             logWarn("Character '\(Character(scalar))' (U+\(String(scalar.value, radix: 16, uppercase: true))) not found in font")
-            return font.chars[Unicode.Scalar(63)]
+            return font.invalidChar ?? font.chars["?"]
         }
 
         return char

@@ -283,6 +283,7 @@ private func createSampleBMFont(face: String = "Test Font", size: UInt16 = 32) -
         common: common,
         pagePaths: ["test.png"],
         chars: [char65: char],
+        invalidChar: nil,
         kernings: [BMFont.KerningPair(first: char65, second: char66): kerning],
         contentScaleFactor: 1
     )

@@ -790,6 +790,26 @@ struct BMFontTests {
         }
 
         @Test
+        func parsesInvalidCharacterGlyph() throws {
+            let font = try makeFont(chars: [char(id: "-1"), char(id: "65"), char(id: "65533")])
+            #expect(Set(font.chars.keys) == ["A", "\u{FFFD}"])
+            #expect(font.invalidChar?.id == "\u{FFFD}")
+            #expect(font.invalidChar?.width == 3)
+        }
+
+        @Test
+        func invalidCharacterGlyphIsNilWhenAbsent() throws {
+            #expect(try makeFont(chars: [char(id: "65")]).invalidChar == nil)
+        }
+
+        @Test
+        func invalidCharacterGlyphUsesPageIndex() throws {
+            let pages = ["page id=3 file=a.png", "page id=5 file=b.png"]
+            #expect(try makeFont(pages: pages, chars: [char(id: "-1", page: 5)]).invalidChar?.page == 1)
+            #expect(throws: BMFontError.self) { try makeFont(pages: pages, chars: [char(id: "-1", page: 4)]) }
+        }
+
+        @Test
         func emptyCharsetIsNil() throws {
             #expect(try makeFont().info.charset == nil)
         }
