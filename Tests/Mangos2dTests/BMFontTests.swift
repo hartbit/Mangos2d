@@ -785,6 +785,11 @@ struct BMFontTests {
         }
 
         @Test
+        func storesMagnitudeOfNegativeSize() throws {
+            #expect(try makeFont(size: "-32").info.size == 32)
+        }
+
+        @Test
         func emptyCharsetIsNil() throws {
             #expect(try makeFont().info.charset == nil)
         }

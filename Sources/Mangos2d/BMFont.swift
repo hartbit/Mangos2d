@@ -406,7 +406,9 @@ extension BMFont {
         var body: some Parser<Substring, Info> {
             Line("info").pipe {
                 Property("face")
-                Property("size") { UInt16.parser() }
+                // BMFont writes a negative size when its "Match char height" option is on. It only affects how the font
+                // was generated, so drop the sign.
+                Property("size") { Int.parser().compactMap { UInt16(exactly: $0.magnitude) } }
                 Property("bold") { BoolIntParser() }
                 Property("italic") { BoolIntParser() }
                 Property("charset") { CharsetParser() }.optional()
