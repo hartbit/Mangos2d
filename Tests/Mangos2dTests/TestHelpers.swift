@@ -1,6 +1,7 @@
 import Foundation
 import SDL
 import Testing
+import Mockable
 @testable import Mangos2d
 
 // Shared test helpers for action testing
@@ -34,6 +35,11 @@ func expectMessage(_ message: String, in result: ExitTest.Result?, sourceLocatio
     #expect(output.contains(message), sourceLocation: sourceLocation)
 }
 #endif
+
+/// Makes the images that sprite sheets and bitmap fonts refer to exist.
+func stubExistingImages() {
+    given(mockSDL).getPathInfo(at: .matching { $0.hasSuffix(".png") }).willReturn(SDL_PathInfo())
+}
 
 func createMockSurface(width: Int32 = 32, height: Int32 = 32) -> UnsafeMutablePointer<SDL_Surface> {
     let surface = UnsafeMutablePointer<SDL_Surface>.allocate(capacity: 1)

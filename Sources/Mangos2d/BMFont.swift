@@ -263,7 +263,13 @@ extension BMFont {
 
     private struct ChannelContentParser: Parser {
         var body: some Parser<Substring, Common.ChannelContent> {
-            UInt8.parser().map { Common.ChannelContent(rawValue: $0)! }
+            UInt8.parser().compactMap { Common.ChannelContent(rawValue: $0) }
+        }
+    }
+
+    private struct ScalarParser: Parser {
+        var body: some Parser<Substring, Unicode.Scalar> {
+            UInt32.parser().compactMap { Unicode.Scalar($0) }
         }
     }
 
@@ -353,6 +359,22 @@ extension BMFont {
         }
     }
 
+    /// A property that can be absent, but throws if it's present and invalid, unlike `Property(...).optional()`.
+    private struct OptionalProperty<Value: Parser>: Parser where Value.Input == Substring {
+        let name: String
+        let valueParser: Value
+
+        init(_ name: String, @ParserBuilder<Substring> _ value: () -> Value) {
+            self.name = name
+            self.valueParser = value()
+        }
+
+        func parse(_ input: inout [Substring: Substring]) throws -> Value.Output? {
+            guard input[name[...]] != nil else { return nil }
+            return try Property(name) { valueParser }.parse(&input)
+        }
+    }
+
     private struct PaddingParser: Parser {
         var body: some Parser<Substring, Info.Padding> {
             Many(4) {
@@ -420,10 +442,10 @@ extension BMFont {
                 Property("scaleH") { UInt16.parser() }
                 Property("pages") { UInt16.parser() }
                 Property("packed", default: false) { BoolIntParser() }
-                Property("alphaChnl") { ChannelContentParser() }.optional()
-                Property("redChnl") { ChannelContentParser() }.optional()
-                Property("greenChnl") { ChannelContentParser() }.optional()
-                Property("blueChnl") { ChannelContentParser() }.optional()
+                OptionalProperty("alphaChnl") { ChannelContentParser() }
+                OptionalProperty("redChnl") { ChannelContentParser() }
+                OptionalProperty("greenChnl") { ChannelContentParser() }
+                OptionalProperty("blueChnl") { ChannelContentParser() }
             }.map {
                 Common(
                     lineHeight: $0.0,
@@ -460,7 +482,7 @@ extension BMFont {
     private struct CharLine: Parser {
         var body: some Parser<Substring, Char> {
             Line("char").pipe {
-                Property("id") { UInt32.parser() }
+                Property("id") { ScalarParser() }
                 Property("x") { UInt16.parser() }
                 Property("y") { UInt16.parser() }
                 Property("width") { UInt16.parser() }
@@ -470,10 +492,10 @@ extension BMFont {
                 Property("xadvance") { Int16.parser() }
                 Property("page") { UInt8.parser() }
                 Property("chnl") { UInt8.parser().map(.representing(Char.Channel.self)) }
-                Property("letter").map { $0.first! }.optional()
+                OptionalProperty("letter") { First() }
             }.map {
                 Char(
-                    id: Unicode.Scalar($0.0)!,
+                    id: $0.0,
                     x: $0.1,
                     y: $0.2,
                     width: $0.3,
@@ -505,13 +527,13 @@ extension BMFont {
     private struct KerningLine: Parser {
         var body: some Parser<Substring, Kerning> {
             Line("kerning").pipe {
-                Property("first") { UInt32.parser() }
-                Property("second") { UInt32.parser() }
+                Property("first") { ScalarParser() }
+                Property("second") { ScalarParser() }
                 Property("amount") { Int16.parser() }
             }.map {
                 Kerning(
-                    first: Unicode.Scalar($0.0)!,
-                    second: Unicode.Scalar($0.1)!,
+                    first: $0.0,
+                    second: $0.1,
                     amount: $0.2
                 )
             }
@@ -532,48 +554,52 @@ extension BMFont {
     }
 
     private struct BMFontParser: Parser {
-        let dir: String
-        let contentScaleFactor: Int
 
-        var body: some Parser<Substring, BMFont> {
+        var body: some Parser<Substring, (Info, Common, [String], [Char], [Kerning])> {
             Parse {
                 InfoLine()
                 CommonLine()
                 PageLines()
                 CharLines()
                 KerningLines()
-            }.map { info, common, pages, charsList, kerningsList in
-                let fontDir = FilePath(dir)
-                let pagePaths = pages.map { fontDir.appending($0).string }
-                let chars = Dictionary(uniqueKeysWithValues: charsList.map { ($0.id, $0) })
-                let kernings = Dictionary(uniqueKeysWithValues: kerningsList.map { kerning in
-                    return (KerningPair(first: kerning.first, second: kerning.second), kerning)
-                })
-                return BMFont(
-                    info: info,
-                    common: common,
-                    pagePaths: pagePaths,
-                    chars: chars,
-                    kernings: kernings,
-                    contentScaleFactor: contentScaleFactor
-                )
             }
         }
     }
 
     internal init(path: String, contentScaleFactor: Int = 1) throws {
-        let data = try sdl.loadFile(at: path)
-        guard let text = String(data: data, encoding: .utf8) else {
-            preconditionFailure("Invalid bmfont contents")
-        }
+        self = try loadingAsset(at: path) {
+            guard let text = String(data: try sdl.loadFile(at: path), encoding: .utf8) else {
+                throw BMFontError(message: "the file isn't valid UTF-8")
+            }
 
-        let dir = FilePath(path).removingLastComponent().string
-        try self.init(text: text, dir: dir, contentScaleFactor: contentScaleFactor)
+            let dir = FilePath(path).removingLastComponent().string
+            let font = try BMFont(text: text, dir: dir, contentScaleFactor: contentScaleFactor)
+            // The images are only loaded once they are drawn, which is too late to handle an error.
+            for pagePath in font.pagePaths where sdl.getPathInfo(at: pagePath) == nil {
+                throw BMFontError(message: "the image \(pagePath) doesn't exist")
+            }
+            return font
+        }
     }
 
     internal init(text: String, dir: String, contentScaleFactor: Int = 1) throws {
-        let parser = BMFontParser(dir: dir, contentScaleFactor: contentScaleFactor)
-        self = try parser.parse(text[...])
+        let (info, common, pages, chars, kernings) = try BMFontParser().parse(text[...])
+
+        if let char = chars.first(where: { Int($0.page) >= pages.count }) {
+            throw BMFontError(message: "character \(char.id.value) is on page \(char.page), which doesn't exist")
+        }
+
+        let fontDir = FilePath(dir)
+        self.init(
+            info: info,
+            common: common,
+            pagePaths: pages.map { fontDir.appending($0).string },
+            chars: Dictionary(uniqueKeysWithValues: chars.map { ($0.id, $0) }),
+            kernings: Dictionary(uniqueKeysWithValues: kernings.map {
+                (KerningPair(first: $0.first, second: $0.second), $0)
+            }),
+            contentScaleFactor: contentScaleFactor
+        )
     }
 }
 
@@ -584,6 +610,8 @@ extension Parser {
     }
 }
 
-struct BMFontError: Error {
+struct BMFontError: Error, CustomStringConvertible {
     let message: String
+
+    var description: String { message }
 }

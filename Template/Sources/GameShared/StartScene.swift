@@ -20,7 +20,7 @@ final class StartScene: Scene {
         AudioEngine.shared.playBackgroundMusic(at: "Assets/Theme.mp3", looping: true)
         AudioEngine.shared.playEffect(at: "Assets/MenuButtonBack.wav")
 
-        labelNode = LabelNode(bmFontAtPath: "Assets/FontNormal-hd.fnt")
+        labelNode = try! LabelNode(bmFontAtPath: "Assets/FontNormal-hd.fnt")
         labelNode.text = "Here is a longish prose area made as a calm parade of ideas and forms.\nIt uses letters and space only and aims to be clear and serene."
         labelNode.wrapWidth = 400
         labelNode.horizontalAlignment = .center

@@ -209,8 +209,12 @@ public class LabelNode: Node, @MainActor RenderableNode {
         super.init()
     }
 
-    public convenience init(bmFontAtPath path: String) {
-        self.init(bmFont: BMFontCache.shared.addFont(atPath: path))
+    /// Creates a label node by loading a bitmap font from the specified path.
+    /// - Parameter path: The path to the bitmap font file.
+    /// - Note: The font is loaded through the `BMFontCache`.
+    /// - Throws: An ``AssetError`` if the font cannot be loaded from the specified path.
+    public convenience init(bmFontAtPath path: String) throws {
+        self.init(bmFont: try BMFontCache.shared.addFont(atPath: path))
     }
 
     private func setRenderComponentsDirty() {
