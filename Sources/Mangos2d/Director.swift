@@ -47,7 +47,7 @@ public final class Director {
     public var minAspectRatio: Double? {
         didSet {
             guard isInitialized else { return }
-            do { try handleResize() } catch { logError(error.localizedDescription) }
+            do { try handleResize() } catch { logError("\(error)") }
         }
     }
 
@@ -60,7 +60,7 @@ public final class Director {
     public var maxAspectRatio: Double? {
         didSet {
             guard isInitialized else { return }
-            do { try handleResize() } catch { logError(error.localizedDescription) }
+            do { try handleResize() } catch { logError("\(error)") }
         }
     }
 
@@ -72,7 +72,7 @@ public final class Director {
     public var aspectRatioMode: AspectRatioMode = .window {
         didSet {
             guard isInitialized else { return }
-            do { try handleResize() } catch { logError(error.localizedDescription) }
+            do { try handleResize() } catch { logError("\(error)") }
         }
     }
 
@@ -631,7 +631,7 @@ public func doCatch(_ callback: () throws -> Void) -> SDL_AppResult {
         try callback()
         return SDL_APP_CONTINUE
     } catch {
-        logError(error.localizedDescription)
+        logError("\(error)")
         return SDL_APP_FAILURE
     }
 }
