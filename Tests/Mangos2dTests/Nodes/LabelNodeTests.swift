@@ -152,6 +152,18 @@ struct LabelNodeTests {
         }
 
         @Test
+        func textureCanBeCreatedAfterTheLabelIsGone() async throws {
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+            var temporaryLabel: LabelNode? = LabelNode(ttfFont: createMockFont())
+            temporaryLabel?.text = "Test"
+            let texture = try #require(temporaryLabel?.renderComponents[0].texture)
+            temporaryLabel = nil
+
+            #expect(texture.sdlTexture(with: mockRenderer) == mockTexture)
+            verify(mockSDL).renderFont(.any, text: .value("Test"), color: .any, wrapWidth: .any).called(1)
+        }
+
+        @Test
         func rendersWithCustomColor() async throws {
             given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
 

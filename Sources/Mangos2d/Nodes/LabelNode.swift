@@ -230,7 +230,8 @@ public class LabelNode: Node, @MainActor RenderableNode {
 
     private func createTTFTexture(from font: TTFFont) -> Texture {
         let textSize = sdl.getFontStringSize(font.sdlFont, text: text, wrapWidth: wrapWidth)
-        return Texture(size: textSize) { [unowned self] renderer in
+        // Capture the values instead of the label, as the texture can outlive it.
+        return Texture(size: textSize) { [text, color, wrapWidth, lineSpacing, horizontalAlignment] renderer in
             sdl.setFontLineSkip(font.sdlFont, lineSpacing)
             sdl.setFontWrapAlignment(font.sdlFont, horizontalAlignment.ttfAlignment)
             let surface = sdl.renderFont(font.sdlFont, text: text, color: color, wrapWidth: wrapWidth)
