@@ -75,9 +75,9 @@ open class SpriteNode: Node, @MainActor RenderableNode {
     /// Initializes a sprite by loading a texture from the specified path via the TextureCache.
     /// - Parameter textureAtPath: The path to the texture file.
     /// - Note: This loads the texture through `TextureCache.shared.addTexture(atPath:)`.
-    ///   Will crash if the texture cannot be loaded from the specified path.
-    public convenience init(textureAtPath path: String) {
-        let texture = TextureCache.shared.addTexture(atPath: path)
+    /// - Throws: An ``AssetError`` if the texture cannot be loaded from the specified path.
+    public convenience init(textureAtPath path: String) throws {
+        let texture = try TextureCache.shared.addTexture(atPath: path)
         self.init(texture: texture)
     }
     
@@ -86,7 +86,9 @@ open class SpriteNode: Node, @MainActor RenderableNode {
     /// - Note: This loads the sprite frame through `SpriteFrameCache.shared.spriteFrame(named:)`.
     ///   Will crash if the cache does not contain a sprite frame with that name.
     public convenience init(spriteFrameNamed name: String) {
-        let spriteFrame = SpriteFrameCache.shared.spriteFrame(named: name)!
+        guard let spriteFrame = SpriteFrameCache.shared.spriteFrame(named: name) else {
+            fatalError("There is no sprite frame named '\(name)' in the cache")
+        }
         self.init(spriteFrame: spriteFrame)
     }
 

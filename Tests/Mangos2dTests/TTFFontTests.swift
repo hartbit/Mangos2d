@@ -47,6 +47,13 @@ struct TTFFontTests {
             #expect(familyName == "Times New Roman")
             verify(mockSDL).getFontFamilyName(.value(font.sdlFont)).called(1)
         }
+
+        @Test
+        func isNilWhenFontHasNone() throws {
+            given(mockSDL).getFontFamilyName(.any).willReturn(nil)
+
+            #expect(createMockFont().familyName == nil)
+        }
     }
     
     @MainActor
@@ -77,6 +84,28 @@ struct TTFFontTests {
         }
     }
     
+    // Exit tests aren't available on Android.
+    #if !os(Android)
+    struct InvalidSizeTests {
+        @Test(arguments: [0, -1, .nan, .infinity] as [Float])
+        func crashes(size: Float) async {
+            let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) { [size = size as Float] in
+                TTFFont(sdlFont: OpaquePointer(bitPattern: 0x1000)!, originalFont: nil).size = size
+            }
+            expectMessage("The font size must be finite and greater than 0, but was \(size)", in: result)
+        }
+
+        @Test
+        func namesASizeThatSDLRefuses() async {
+            let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) {
+                _ = TTF_Init()
+                TTFFont.fpsFont(size: 10).size = 1_000_000
+            }
+            expectMessage("Can't set the font size to 1000000.0", in: result)
+        }
+    }
+    #endif
+
     @MainActor
     class StyleTests {
         init() {

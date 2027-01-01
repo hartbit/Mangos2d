@@ -18,8 +18,8 @@ struct TextureTests {
             let mockSurface = createMockSurface(width: 100, height: 50)
             given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
 
-            let texture1 = TextureCache.shared.addTexture(atPath: "test_sprite.png")
-            let texture2 = TextureCache.shared.addTexture(atPath: "test_sprite.png")
+            let texture1 = try TextureCache.shared.addTexture(atPath: "test_sprite.png")
+            let texture2 = try TextureCache.shared.addTexture(atPath: "test_sprite.png")
 
             #expect(texture1 === texture2)
         }
@@ -47,6 +47,7 @@ struct TextureTests {
             let mockTexture = createMockSDLTexture(width: 500, height: 600)
             given(mockRenderer).createTexture(from: .any).willReturn(mockTexture)
             given(mockSDL).destroyTexture(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
 
             let texture = Texture(surface: mockSurface)
 
@@ -69,6 +70,7 @@ struct TextureTests {
             let mockTexture = createMockSDLTexture(width: 200, height: 200)
             given(mockRenderer).createTexture(from: .any).willReturn(mockTexture)
             given(mockSDL).destroyTexture(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
 
             let texture = Texture(surface: mockSurface)
             
@@ -85,6 +87,7 @@ struct TextureTests {
             let mockTexture = createMockSDLTexture(width: 300, height: 300)
             given(mockRenderer).createTexture(from: .any).willReturn(mockTexture)
             given(mockSDL).destroyTexture(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
 
             let texture = Texture(surface: mockSurface)
 
@@ -109,6 +112,7 @@ struct TextureTests {
             let mockTexture = createMockSDLTexture(width: 100, height: 100)
             given(mockRenderer).createTexture(from: .any).willReturn(mockTexture)
             given(mockSDL).destroyTexture(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
 
             let texture = Texture(surface: mockSurface)
 
@@ -150,14 +154,51 @@ struct TextureTests {
             let mockTexture = createMockSDLTexture(width: 100, height: 100)
             given(mockRenderer).createTexture(from: .any).willReturn(mockTexture)
             given(mockSDL).destroyTexture(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
 
             do {
                 let texture = Texture(surface: mockSurface)
                 _ = texture.sdlTexture(with: mockRenderer) // Moves to texture state
             } // texture is deallocated here
             
-            // Texture should be destroyed, but not surface (surface was destroyed during state transition)
             verify(mockSDL).destroyTexture(.value(mockTexture)).called(1)
+        }
+
+        @Test
+        func failedUploadKeepsTheSizeAndIsNotRetried() throws {
+            let mockRenderer = MockRenderer()
+            let mockSurface = createMockSurface(width: 100, height: 50)
+            given(mockRenderer).createTexture(from: .any).willReturn(nil)
+            given(mockSDL).destroySurface(.any).willReturn()
+
+            do {
+                let texture = Texture(surface: mockSurface)
+                #expect(texture.sdlTexture(with: mockRenderer) == nil)
+                #expect(texture.sdlTexture(with: mockRenderer) == nil)
+                #expect(texture.size == Size(width: 100, height: 50))
+            }
+
+            verify(mockRenderer).createTexture(from: .any).called(1)
+            verify(mockSDL).destroySurface(.value(mockSurface)).called(1)
+        }
+
+        @Test
+        func destroysSurfaceOnceUploaded() throws {
+            let mockRenderer = MockRenderer()
+            let mockSurface = createMockSurface(width: 100, height: 100)
+            let mockTexture = createMockSDLTexture(width: 100, height: 100)
+            given(mockRenderer).createTexture(from: .any).willReturn(mockTexture)
+            given(mockSDL).destroyTexture(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
+
+            do {
+                let texture = Texture(surface: mockSurface)
+                _ = texture.sdlTexture(with: mockRenderer)
+                verify(mockSDL).destroySurface(.value(mockSurface)).called(1)
+                _ = texture.sdlTexture(with: mockRenderer)
+            }
+
+            verify(mockSDL).destroySurface(.value(mockSurface)).called(1)
         }
     }
 }

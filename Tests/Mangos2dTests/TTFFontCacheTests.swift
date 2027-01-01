@@ -28,7 +28,7 @@ struct TTFFontCacheTests {
             given(mockSDL).openFont(at: .any).willReturn(mockFontPointer1)
             given(mockSDL).copyFont(.any).willReturn(mockFontPointer2)
 
-            let font = TTFFontCache.shared.addFont(atPath: "test.ttf")
+            let font = try TTFFontCache.shared.addFont(atPath: "test.ttf")
 
             verify(mockSDL).openFont(at: .value("test.ttf")).called(1)
             verify(mockSDL).copyFont(.value(mockFontPointer1)).called(1)
@@ -47,8 +47,8 @@ struct TTFFontCacheTests {
                 return calls == 0 ? fontPointerCopy1 : fontPointerCopy2
             }
 
-            let font1 = TTFFontCache.shared.addFont(atPath: "test.ttf")
-            let font2 = TTFFontCache.shared.addFont(atPath: "test.ttf")
+            let font1 = try TTFFontCache.shared.addFont(atPath: "test.ttf")
+            let font2 = try TTFFontCache.shared.addFont(atPath: "test.ttf")
 
             verify(mockSDL).openFont(at: .value("test.ttf")).called(1)
             verify(mockSDL).copyFont(.value(originalFontPointer)).called(2)
@@ -67,8 +67,8 @@ struct TTFFontCacheTests {
             given(mockSDL).copyFont(.value(originalFontPointer1)).willReturn(fontPointer1Copy)
             given(mockSDL).copyFont(.value(originalFontPointer2)).willReturn(fontPointer2Copy)
 
-            let font1 = TTFFontCache.shared.addFont(atPath: "font1.ttf")
-            let font2 = TTFFontCache.shared.addFont(atPath: "font2.ttf")
+            let font1 = try TTFFontCache.shared.addFont(atPath: "font1.ttf")
+            let font2 = try TTFFontCache.shared.addFont(atPath: "font2.ttf")
 
             verify(mockSDL).openFont(at: .value("font1.ttf")).called(1)
             verify(mockSDL).openFont(at: .value("font2.ttf")).called(1)
@@ -110,7 +110,7 @@ struct TTFFontCacheTests {
                 }
             }
 
-            let font1 = TTFFontCache.shared.addFont(atPath: "test.ttf")
+            let font1 = try TTFFontCache.shared.addFont(atPath: "test.ttf")
             let font2 = TTFFontCache.shared.font(forKey: "test.ttf")
             let font3 = TTFFontCache.shared.font(forKey: "test.ttf")
 
@@ -138,8 +138,8 @@ struct TTFFontCacheTests {
 
             // Add multiple fonts
             var fonts = [
-                TTFFontCache.shared.addFont(atPath: "font1.ttf"),
-                TTFFontCache.shared.addFont(atPath: "font2.ttf"),
+                try TTFFontCache.shared.addFont(atPath: "font1.ttf"),
+                try TTFFontCache.shared.addFont(atPath: "font2.ttf"),
             ]
 
             // Verify both are cached
@@ -178,8 +178,8 @@ struct TTFFontCacheTests {
 
             // Add multiple fonts
             var fonts = [
-                TTFFontCache.shared.addFont(atPath: "font1.ttf"),
-                TTFFontCache.shared.addFont(atPath: "font2.ttf"),
+                try TTFFontCache.shared.addFont(atPath: "font1.ttf"),
+                try TTFFontCache.shared.addFont(atPath: "font2.ttf"),
             ]
 
             // Verify all are cached
@@ -211,13 +211,13 @@ struct TTFFontCacheTests {
             given(mockSDL).copyFont(.value(originalFontPointer2)).willReturn(fontPointer2Copy)
 
             // Add font
-            _ = TTFFontCache.shared.addFont(atPath: "test.ttf")
+            _ = try TTFFontCache.shared.addFont(atPath: "test.ttf")
 
             // Clear cache
             TTFFontCache.shared.removeAllFonts()
 
             // Should be able to load again
-            let newFont = TTFFontCache.shared.addFont(atPath: "test.ttf")
+            let newFont = try TTFFontCache.shared.addFont(atPath: "test.ttf")
 
             // Should have called openFont twice (once before clear, once after)
             verify(mockSDL).openFont(at: .value("test.ttf")).called(2)
@@ -241,7 +241,7 @@ struct TTFFontCacheTests {
 
             // Add font and let it be deallocated
             do {
-                _ = TTFFontCache.shared.addFont(atPath: "test.ttf")
+                _ = try TTFFontCache.shared.addFont(atPath: "test.ttf")
                 // Font should be deallocated when leaving this scope
             }
 
@@ -249,6 +249,20 @@ struct TTFFontCacheTests {
 
             #expect(retrievedFont == nil)
             verify(mockSDL).openFont(at: .value("test.ttf")).called(1)
+        }
+    }
+
+    @MainActor
+    struct InvalidFontTests {
+        @Test
+        func throwsAnErrorWithThePath() {
+            TTFFontCache.shared.removeAllFonts()
+            given(mockSDL).openFont(at: .any).willThrow(SDLError(message: "Unknown file format"))
+
+            let error = #expect(throws: AssetError.self) { try TTFFontCache.shared.addFont(atPath: "bad.ttf") }
+            #expect(error?.description == "bad.ttf: SDL failed: Unknown file format")
+            #expect(TTFFontCache.shared.font(forKey: "bad.ttf") == nil)
+            #expect(throws: AssetError.self) { try LabelNode(ttfFontAtPath: "bad.ttf") }
         }
     }
 }

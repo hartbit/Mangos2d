@@ -22,10 +22,13 @@ public struct SpriteFrame {
     }
 
     /// Gets the texture for this sprite frame, loading it if necessary.
+    ///
+    /// Crashes if the texture can't be loaded. Frames are usually added by `SpriteFrameCache`, which already checked
+    /// that the image exists.
     public var texture: Texture {
         switch textureSource {
         case .path(let path):
-            return TextureCache.shared.addTexture(atExactPath: path)
+            return try! TextureCache.shared.addTexture(atExactPath: path)
         case .reference(let texture):
             return texture
         }

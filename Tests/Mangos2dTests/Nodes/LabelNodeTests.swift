@@ -41,7 +41,7 @@ struct LabelNodeTests {
             given(mockSDL).copyFont(.any).willReturn(mockFontCopy)
             given(mockSDL).getFontLineSkip(.any).willReturn(24)
             
-            let label = LabelNode(ttfFontAtPath: "test.ttf")
+            let label = try LabelNode(ttfFontAtPath: "test.ttf")
             
             #expect(label.ttfFont?.sdlFont == mockFontCopy)
             #expect(label.lineSpacing == 24)
@@ -120,6 +120,32 @@ struct LabelNodeTests {
     }
 
     @MainActor
+    struct FailedRenderTests {
+        @Test
+        func skipsTheTextUntilItChanges() async throws {
+            given(mockSDL).closeFont(.any).willReturn()
+            given(mockSDL).getFontLineSkip(.any).willReturn(20)
+            given(mockSDL).setFontLineSkip(.any, .any).willReturn()
+            given(mockSDL).setFontWrapAlignment(.any, .any).willReturn()
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+            given(mockSDL).renderFont(.any, text: .any, color: .any, wrapWidth: .any)
+                .willThrow(SDLError(message: "Too big"))
+            let renderer = MockRenderer()
+            let label = LabelNode(ttfFont: createMockFont())
+
+            label.text = "First"
+            label.render(with: renderer)
+            label.render(with: renderer)
+            verify(mockSDL).renderFont(.any, text: .any, color: .any, wrapWidth: .any).called(1)
+
+            label.text = "Second"
+            label.render(with: renderer)
+            verify(mockSDL).renderFont(.any, text: .any, color: .any, wrapWidth: .any).called(2)
+            verify(renderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(0)
+        }
+    }
+
+    @MainActor
     class RenderTests {
         let mockRenderer: MockRenderer
         let mockTexture: UnsafeMutablePointer<SDL_Texture>
@@ -149,6 +175,18 @@ struct LabelNodeTests {
             given(mockSDL).setFontLineSkip(.any, .any).willReturn()
             given(mockSDL).setFontWrapAlignment(.any, .any).willReturn()
             given(mockSDL).renderFont(.any, text: .any, color: .any, wrapWidth: .any).willReturn(mockSurface)
+        }
+
+        @Test
+        func textureCanBeCreatedAfterTheLabelIsGone() async throws {
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
+            var temporaryLabel: LabelNode? = LabelNode(ttfFont: createMockFont())
+            temporaryLabel?.text = "Test"
+            let texture = try #require(temporaryLabel?.renderComponents[0].texture)
+            temporaryLabel = nil
+
+            #expect(texture.sdlTexture(with: mockRenderer) == mockTexture)
+            verify(mockSDL).renderFont(.any, text: .value("Test"), color: .any, wrapWidth: .any).called(1)
         }
 
         @Test
@@ -290,6 +328,17 @@ struct LabelNodeTests {
         }
 
         @Test
+        func destroysSurfaceOnceUploaded() async throws {
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(Size(width: 40, height: 20))
+            label.text = "Test"
+
+            label.render(with: mockRenderer)
+            label.render(with: mockRenderer)
+
+            verify(mockSDL).destroySurface(.value(mockSurface)).called(1)
+        }
+
+        @Test
         func rendersTextWithWrapping() async throws {
             given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
 
@@ -401,6 +450,43 @@ struct LabelNodeTests {
             #expect(label.renderComponents.count == 3)
             #expect(label.size.width > 0)
             #expect(label.size.height > 0)
+        }
+
+        /// The characters of each font are at their own id in the texture, except the invalid character glyph, at 1.
+        @Test(arguments: [([-1, 63, 65], [65, 1]), ([63, 65], [65, 63]), ([65], [65])])
+        func drawsFallbackForMissingCharacters(ids: [Int], expected: [Double]) throws {
+            let chars = ids.map {
+                "char id=\($0) x=\(abs($0)) y=0 width=20 height=20 xoffset=0 yoffset=0 xadvance=22 page=0 chnl=15"
+            }
+            let font = try BMFont(text: """
+                info face="Test" size=20 bold=0 italic=0 unicode=1 stretchH=100 smooth=0 aa=1 padding=0,0,0,0 spacing=0,0
+                common lineHeight=30 base=24 scaleW=128 scaleH=128 pages=1 packed=0
+                page id=0 file="test.png"
+                \(chars.joined(separator: "\n"))
+                """, dir: "/")
+            let label = LabelNode(bmFont: font)
+            label.text = "AZ"
+
+            #expect(label.renderComponents.map { $0.spriteFrame?.frame.origin.x } == expected)
+        }
+
+        @Test
+        func acceptsExtremeAdvanceAndKerning() throws {
+            let font = try BMFont(text: """
+                info face="Test" size=20 bold=0 italic=0 unicode=1 stretchH=100 smooth=0 aa=1 padding=0,0,0,0 spacing=0,0
+                common lineHeight=30 base=24 scaleW=128 scaleH=128 pages=1 packed=0
+                page id=0 file="test.png"
+                chars count=1
+                char id=65 x=0 y=0 width=20 height=20 xoffset=0 yoffset=0 xadvance=32767 page=0 chnl=15 letter="A"
+                kernings count=1
+                kerning first=65 second=65 amount=32767
+                """, dir: "/")
+            let label = LabelNode(bmFont: font)
+            label.lineSpacing = .max
+            label.text = "AA\nA\nA"
+
+            #expect(label.renderComponents.count == 4)
+            #expect(label.size.width.isApproximatelyEqual(to: 2 * 32767 + 20))
         }
     }
 }

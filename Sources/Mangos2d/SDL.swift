@@ -7,25 +7,25 @@ import Mockable
 @Mockable
 internal protocol SDL {
     func getPathInfo(at path: String) -> SDL_PathInfo?
-    func loadFile(at path: String) -> Data
-    func loadImage(at path: String) -> UnsafeMutablePointer<SDL_Surface>
+    func loadFile(at path: String) throws -> Data
+    func loadImage(at path: String) throws -> UnsafeMutablePointer<SDL_Surface>
     func destroySurface(_ surface: UnsafeMutablePointer<SDL_Surface>)
     func destroyTexture(_ texture: UnsafeMutablePointer<SDL_Texture>)
 
     // Fonts
-    func openFont(at path: String) -> OpaquePointer
+    func openFont(at path: String) throws -> OpaquePointer
     func openFont(fromConstMemory memory: UnsafeRawPointer, length: Int, size: Float) -> OpaquePointer
     func copyFont(_ font: OpaquePointer) -> OpaquePointer
-    func getFontFamilyName(_ font: OpaquePointer) -> String
+    func getFontFamilyName(_ font: OpaquePointer) -> String?
     func getFontSize(_ font: OpaquePointer) -> Float
-    func setFontSize(_ font: OpaquePointer, _ size: Float)
+    func setFontSize(_ font: OpaquePointer, _ size: Float) throws
     func getFontStyle(_ font: OpaquePointer) -> TTF_FontStyleFlags
     func setFontStyle(_ font: OpaquePointer, _ size: TTF_FontStyleFlags)
     func getFontLineSkip(_ font: OpaquePointer) -> Int
     func setFontLineSkip(_ font: OpaquePointer, _ lineSkip: Int)
     func setFontWrapAlignment(_ font: OpaquePointer, _ alignment: TTF_HorizontalAlignment)
     func getFontStringSize(_ font: OpaquePointer, text: String, wrapWidth: Int?) -> Size
-    func renderFont(_ font: OpaquePointer, text: String, color: Color, wrapWidth: Int?) -> UnsafeMutablePointer<SDL_Surface>
+    func renderFont(_ font: OpaquePointer, text: String, color: Color, wrapWidth: Int?) throws -> UnsafeMutablePointer<SDL_Surface>
     func closeFont(_ font: OpaquePointer)
 
     // Window
@@ -34,9 +34,10 @@ internal protocol SDL {
     func getWindowSafeArea(_ window: OpaquePointer?) throws -> Rect
 
     // Filesystem
-    func getPrefPath(org: String, app: String) -> String
+    func getPrefPath(org: String, app: String) throws -> String
     func saveFile(data: Data, at path: String) throws
     func createDirectory(at path: String) throws
+    func renamePath(_ path: String, to newPath: String) throws
 
     // Locale
     func getPreferredLocales() -> [(language: String, country: String?)]
@@ -49,16 +50,16 @@ internal class RealSDL: SDL {
         return success ? pathInfo : nil
     }
 
-    func loadFile(at path: String) -> Data {
+    func loadFile(at path: String) throws -> Data {
         var dataSize: size_t = 0
-        let dataPtr = try! sdlCall(SDL_LoadFile(path, &dataSize))
+        let dataPtr = try sdlCall(SDL_LoadFile(path, &dataSize))
         return Data(bytesNoCopy: dataPtr, count: dataSize, deallocator: .custom { pointer, _ in
             SDL_free(pointer)
         })
     }
 
-    func loadImage(at path: String) -> UnsafeMutablePointer<SDL_Surface> {
-        return try! sdlCall(IMG_Load(path))
+    func loadImage(at path: String) throws -> UnsafeMutablePointer<SDL_Surface> {
+        return try sdlCall(IMG_Load(path))
     }
 
     func destroySurface(_ surface: UnsafeMutablePointer<SDL_Surface>) {
@@ -69,8 +70,8 @@ internal class RealSDL: SDL {
         SDL_DestroyTexture(texture)
     }
 
-    func openFont(at path: String) -> OpaquePointer {
-        return try! sdlCall(TTF_OpenFont(path, 17))
+    func openFont(at path: String) throws -> OpaquePointer {
+        return try sdlCall(TTF_OpenFont(path, 17))
     }
 
     func openFont(fromConstMemory memory: UnsafeRawPointer, length: Int, size: Float) -> OpaquePointer {
@@ -84,16 +85,16 @@ internal class RealSDL: SDL {
         return try! sdlCall(TTF_CopyFont(font))
     }
 
-    func getFontFamilyName(_ font: OpaquePointer) -> String {
-        return String(cString: try! sdlCall(TTF_GetFontFamilyName(font)))
+    func getFontFamilyName(_ font: OpaquePointer) -> String? {
+        return TTF_GetFontFamilyName(font).map { String(cString: $0) }
     }
 
     func getFontSize(_ font: OpaquePointer) -> Float {
         return try! sdlCall(TTF_GetFontSize(font))
     }
 
-    func setFontSize(_ font: OpaquePointer, _ size: Float) {
-        try! sdlCall(TTF_SetFontSize(font, size))
+    func setFontSize(_ font: OpaquePointer, _ size: Float) throws {
+        try sdlCall(TTF_SetFontSize(font, size))
     }
 
     func getFontStyle(_ font: OpaquePointer) -> TTF_FontStyleFlags {
@@ -109,7 +110,8 @@ internal class RealSDL: SDL {
     }
 
     func setFontLineSkip(_ font: OpaquePointer, _ lineSkip: Int) {
-        try! sdlCall(TTF_SetFontLineSkip(font, Int32(lineSkip)))
+        // SDL_ttf multiplies the value by the number of lines, so clamp it well before that overflows.
+        try! sdlCall(TTF_SetFontLineSkip(font, Int32(Int16(clamping: lineSkip))))
     }
 
     func setFontWrapAlignment(_ font: OpaquePointer, _ alignment: TTF_HorizontalAlignment) {
@@ -119,20 +121,27 @@ internal class RealSDL: SDL {
     func getFontStringSize(_ font: OpaquePointer, text: String, wrapWidth: Int?) -> Size {
         var width: Int32 = 0
         var height: Int32 = 0
-        if let wrapWidth {
-            try! sdlCall(TTF_GetStringSizeWrapped(font, text, 0, Int32(wrapWidth), &width, &height))
-        } else {
+        // SDL_ttf refuses to wrap text without any visible character, such as a zero-width space.
+        if wrapWidth.map({ TTF_GetStringSizeWrapped(font, text, 0, ttfWrapWidth($0), &width, &height) }) != true {
             try! sdlCall(TTF_GetStringSize(font, text, 0, &width, &height))
         }
         return Size(width: Double(width), height: Double(height))
     }
 
-    func renderFont(_ font: OpaquePointer, text: String, color: Color, wrapWidth: Int?) -> UnsafeMutablePointer<SDL_Surface> {
+    func renderFont(_ font: OpaquePointer, text: String, color: Color, wrapWidth: Int?) throws -> UnsafeMutablePointer<SDL_Surface> {
         if let wrapWidth {
-            return try! sdlCall(TTF_RenderText_Blended_Wrapped(font, text, 0, color.sdlColor, Int32(wrapWidth)))
+            return try sdlCall(TTF_RenderText_Blended_Wrapped(font, text, 0, color.sdlColor, ttfWrapWidth(wrapWidth)))
         } else {
-            return try! sdlCall(TTF_RenderText_Blended(font, text, 0, color.sdlColor))
+            return try sdlCall(TTF_RenderText_Blended(font, text, 0, color.sdlColor))
         }
+    }
+
+    /// Converts a wrap width to one that SDL_ttf accepts, where 0 only breaks lines at newlines.
+    ///
+    /// SDL_ttf renders wrapped text in a surface as wide as the wrap width, so a width larger than any texture
+    /// can be (such as `Int.max`) also only breaks lines at newlines.
+    private func ttfWrapWidth(_ wrapWidth: Int) -> Int32 {
+        return (0...16384).contains(wrapWidth) ? Int32(wrapWidth) : 0
     }
 
     func closeFont(_ font: OpaquePointer) {
@@ -163,8 +172,8 @@ internal class RealSDL: SDL {
         )
     }
 
-    func getPrefPath(org: String, app: String) -> String {
-        let cPath = try! sdlCall(SDL_GetPrefPath(org, app))
+    func getPrefPath(org: String, app: String) throws -> String {
+        let cPath = try sdlCall(SDL_GetPrefPath(org, app))
         defer { SDL_free(cPath) }
         return String(cString: cPath)
     }
@@ -180,6 +189,10 @@ internal class RealSDL: SDL {
 
     func createDirectory(at path: String) throws {
         try sdlCall(SDL_CreateDirectory(path))
+    }
+
+    func renamePath(_ path: String, to newPath: String) throws {
+        try sdlCall(SDL_RenamePath(path, newPath))
     }
 
     func getPreferredLocales() -> [(language: String, country: String?)] {

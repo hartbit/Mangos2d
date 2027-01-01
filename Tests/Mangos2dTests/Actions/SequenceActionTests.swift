@@ -15,16 +15,16 @@ struct SequenceActionTests {
         #expect(sequence.duration == 3.5) // 1.0 + 2.0 + 0.5
     }
     
-    // Exit tests aren't available on Android.
-    #if !os(Android)
-    @Test func failsPreconditionWithEmptyActionArray() async throws {
-        await #expect(processExitsWith: .failure) {
-            await MainActor.run {
-                _ = Action.sequence([])
-            }
-        }
+    @Test func emptySequenceDoesNothing() async throws {
+        let node = Node()
+        var next = false
+
+        #expect(Action.sequence([]).duration == 0)
+        node.run(.sequence([.sequence([]), .run { next = true }]))
+        node.update(deltaTime: 0.1)
+
+        #expect(next)
     }
-    #endif
     
     @Test func executesFirstActionOnStart() async throws {
         let node = Node()

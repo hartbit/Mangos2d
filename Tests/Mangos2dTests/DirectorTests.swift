@@ -47,6 +47,20 @@ struct DirectorTests {
         }
         
         @Test
+        func withTransition_currentSceneIsLeftAlone() throws {
+            let scene = MockScene()
+            Director.shared.presentScene(scene)
+            scene.callbacks = []
+
+            Director.shared.presentScene(scene, transition: Transition(MockTypedTransition()))
+
+            #expect(Director.shared.scene === scene)
+            #expect(!Director.shared.isTransitioning)
+            #expect(scene.parent == nil)
+            #expect(scene.callbacks.isEmpty)
+        }
+
+        @Test
         func withoutTransition_firstScene() throws {
             let director = Director.shared
             let scene = MockScene()
@@ -211,6 +225,8 @@ struct DirectorTests {
                 .willReturn(Data("{}".utf8))
             given(mockSDL).saveFile(data: .any, at: .any)
                 .willProduce { _, _ in }
+            given(mockSDL).renamePath(.any, to: .any)
+                .willProduce { _, _ in }
         }
 
         /// Dispatches a bare lifecycle event (no payload) through the Director.
@@ -228,11 +244,14 @@ struct DirectorTests {
             mockSDL.reset()
             given(mockSDL).saveFile(data: .any, at: .any)
                 .willProduce { _, _ in }
+            given(mockSDL).renamePath(.any, to: .any)
+                .willProduce { _, _ in }
         }
 
         @Test("Backgrounding saves preferences to disk")
         func willEnterBackgroundSaves() throws {
             primeSharedPreferences()
+            UserPreferences.standard.set(true, forKey: "changed")
 
             try dispatch(SDL_EVENT_WILL_ENTER_BACKGROUND)
 
@@ -242,6 +261,7 @@ struct DirectorTests {
         @Test("Termination saves preferences to disk")
         func terminatingSaves() throws {
             primeSharedPreferences()
+            UserPreferences.standard.set(true, forKey: "changed")
 
             try dispatch(SDL_EVENT_TERMINATING)
 
@@ -265,7 +285,7 @@ struct DirectorTests {
     /// finished animating — e.g. a player tapping a second menu button while a fade/push was still
     /// in flight. The first transition's completion handler detached its target scene
     /// (`parent = nil`) while deliberately leaving it in the shared render queue
-    /// (`removeFromHierarchy(onExitDisabled: true)`) and overwrote `director.scene`, while the
+    /// (`removeFromHierarchy()`) and overwrote `director.scene`, while the
     /// second transition's target was still parented under the second transition scene and also in
     /// the queue. The render queue then held renderable nodes from two different trees, and the next
     /// render pass that compared two such nodes (a z-position tie) tripped the assertion — randomly.
@@ -453,3 +473,24 @@ private final class TouchSpyNode: RectNode, Responder {
     func touchCancelled(_ touch: Touch) {}
     func touchEnded(_ touch: Touch) {}
 }
+
+// Exit tests aren't available on Android.
+#if !os(Android)
+struct PresentSceneMisuseTests {
+    private final class RedirectingScene: Scene {
+        override func onExit() {
+            super.onExit()
+            Director.shared.presentScene(Scene())
+        }
+    }
+
+    @Test
+    func crashesWhenPresentingFromOnExit() async {
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) { @MainActor in
+            Director.shared.presentScene(RedirectingScene())
+            Director.shared.presentScene(Scene())
+        }
+        expectMessage("Can't present a scene from onExitTransitionDidStart() or onExit()", in: result)
+    }
+}
+#endif

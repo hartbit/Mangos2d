@@ -57,6 +57,22 @@ struct RenderComponentTests {
     }
 
     @MainActor
+    struct FailedTextureTests {
+        @Test
+        func drawsNothing() {
+            given(mockSDL).destroySurface(.any).willReturn()
+            let renderer = MockRenderer()
+            given(renderer).createTexture(from: .any).willReturn(nil)
+
+            RenderComponent(texture: createMockTexture())
+                .render(with: renderer, worldTransform: .identity, inheritedAlpha: 1)
+
+            verify(renderer).setDrawBlendMode(.any).called(0)
+            verify(renderer).renderGeometry(texture: .any, vertices: .any, indices: .any).called(0)
+        }
+    }
+
+    @MainActor
     struct GeometryTests {
         @Test
         func passesQuadVerticesAndIndicesToRenderer() {
@@ -96,6 +112,7 @@ struct RenderComponentTests {
         @Test
         func setsBlendModeAroundRenderWhenNoTexture() {
             given(mockSDL).destroyTexture(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
 
             let renderer = MockRenderer()
             var callOrder: [String] = []
@@ -119,6 +136,7 @@ struct RenderComponentTests {
         @Test
         func doesNotSetBlendModeWhenTextured() {
             given(mockSDL).destroyTexture(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
 
             let renderer = MockRenderer()
             let mockTexture = createMockSDLTexture()

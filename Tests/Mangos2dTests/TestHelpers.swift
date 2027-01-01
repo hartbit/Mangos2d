@@ -1,6 +1,7 @@
 import Foundation
 import SDL
 import Testing
+import Mockable
 @testable import Mangos2d
 
 // Shared test helpers for action testing
@@ -25,6 +26,20 @@ struct TestAction: TypedAction {
 }
 
 struct TestActionContext: ActionContext {}
+
+// Exit tests aren't available on Android.
+#if !os(Android)
+/// Checks what a process that was expected to crash printed. The exit test must observe `\.standardErrorContent`.
+func expectMessage(_ message: String, in result: ExitTest.Result?, sourceLocation: SourceLocation = #_sourceLocation) {
+    let output = String(decoding: result?.standardErrorContent ?? [], as: UTF8.self)
+    #expect(output.contains(message), sourceLocation: sourceLocation)
+}
+#endif
+
+/// Makes the images that sprite sheets and bitmap fonts refer to exist.
+func stubExistingImages() {
+    given(mockSDL).getPathInfo(at: .matching { $0.hasSuffix(".png") }).willReturn(SDL_PathInfo())
+}
 
 func createMockSurface(width: Int32 = 32, height: Int32 = 32) -> UnsafeMutablePointer<SDL_Surface> {
     let surface = UnsafeMutablePointer<SDL_Surface>.allocate(capacity: 1)

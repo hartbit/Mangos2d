@@ -38,7 +38,9 @@ private struct RepeatForeverAction: TypedAction {
 
 extension Action {
     public static func repeatForever(_ action: Action) -> Action {
-        precondition(action.duration > 0, "action duration must be greater than 0")
+        guard action.duration > 0 else {
+            fatalError("Can't repeat forever an action with a duration of \(action.duration)")
+        }
         return Action(RepeatForeverAction(action: action), duration: .infinity)
     }
 }

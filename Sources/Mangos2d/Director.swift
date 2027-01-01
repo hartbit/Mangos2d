@@ -47,7 +47,7 @@ public final class Director {
     public var minAspectRatio: Double? {
         didSet {
             guard isInitialized else { return }
-            do { try handleResize() } catch { logError(error.localizedDescription) }
+            do { try handleResize() } catch { logError("\(error)") }
         }
     }
 
@@ -60,7 +60,7 @@ public final class Director {
     public var maxAspectRatio: Double? {
         didSet {
             guard isInitialized else { return }
-            do { try handleResize() } catch { logError(error.localizedDescription) }
+            do { try handleResize() } catch { logError("\(error)") }
         }
     }
 
@@ -72,7 +72,7 @@ public final class Director {
     public var aspectRatioMode: AspectRatioMode = .window {
         didSet {
             guard isInitialized else { return }
-            do { try handleResize() } catch { logError(error.localizedDescription) }
+            do { try handleResize() } catch { logError("\(error)") }
         }
     }
 
@@ -133,6 +133,9 @@ public final class Director {
     private let eventDispatcher = EventDispatcher()
     private var isInitialized = false
 
+    /// Whether the callbacks of the scene that is being replaced are running.
+    private var isLeavingScene = false
+
     /// The debug FPS overlay label, created lazily the first time the counter is drawn.
     private var fpsLabel: LabelNode?
 
@@ -159,7 +162,8 @@ extension Director {
         self.appName = appName
 
         try sdlCall(SDL_SetAppMetadata(appName, appVersion, appIdentifier))
-        try sdlCall(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO))
+        // `AudioEngine` starts the audio itself, as the game must still run on a device that has none.
+        try sdlCall(SDL_Init(SDL_INIT_VIDEO))
         try sdlCall(TTF_Init())
         try sdlCall(MIX_Init())
 
@@ -445,24 +449,34 @@ extension Director {
     /// Present a new scene, replacing the currently presenting scene.
     /// - Parameters:
     ///     - scene: The new scene to present, or nil to stop presenting the current scene.
-    ///     - transition: The optional transition to use between the old and new scene.
+    ///     - transition: The optional transition to use between the old and new scene. Ignored if either is nil.
+    /// - Note: Can be called from `onEnter()`, but not from `onExitTransitionDidStart()` or `onExit()`, as another
+    ///   scene is already being presented.
     public func presentScene(_ scene: Scene?, transition: Transition? = nil) {
+        guard !isLeavingScene else {
+            fatalError("Can't present a scene from onExitTransitionDidStart() or onExit(), as another one is being presented")
+        }
+
         // If a transition is still animating, finalize it immediately so transitions never
         // overlap. Overlapping transition scenes leave the render queue holding nodes from two
         // different trees, which trips Node.isBefore's `rootNode` assertion (and corrupts render
         // order in release builds).
         finalizeActiveTransition()
 
+        if transition != nil, let scene, scene === self.scene {
+            logWarn("The scene is already presented, so the transition to it was ignored")
+            return
+        }
+
         if let transition, let sourceScene = self.scene, let targetScene = scene {
             let transitionScene = Scene()
 
             sourceScene.name = "Source"
             transitionScene.addChild(sourceScene)
-            sourceScene.onExitTransitionDidStartRecursive()
+            leaveScene { sourceScene.onExitTransitionDidStartRecursive() }
 
             targetScene.name = "Target"
             transitionScene.addChild(targetScene)
-            targetScene.onEnterRecursive(renderQueue)
 
             self.scene = transitionScene
 
@@ -473,25 +487,41 @@ extension Director {
                 targetScene: targetScene
             )
 
+            targetScene.onEnterRecursive(renderQueue)
+
+            // The target scene can present another scene when it enters.
+            guard activeTransition?.transitionScene === transitionScene else { return }
+
             let action = transition.start(from: sourceScene, to: targetScene, in: transitionScene)
             transitionScene.run(action) { [weak self] in
                 self?.finalizeActiveTransition()
             }
         } else {
             if let sourceScene = self.scene {
-                sourceScene.onExitTransitionDidStartRecursive()
-                sourceScene.onExitRecursive()
+                leaveScene {
+                    sourceScene.onExitTransitionDidStartRecursive()
+                    sourceScene.onExitRecursive()
+                }
             }
 
             self.scene = scene
 
             if let targetScene = scene {
                 targetScene.onEnterRecursive(renderQueue)
+
+                // The target scene can present another scene when it enters.
+                guard self.scene === targetScene else { return }
                 targetScene.onEnterTransitionDidFinishRecursive()
             }
         }
     }
     
+    private func leaveScene(_ callbacks: () -> Void) {
+        isLeavingScene = true
+        defer { isLeavingScene = false }
+        callbacks()
+    }
+
     /// Completes the in-flight transition immediately, if any, snapping to its end state.
     ///
     /// Runs the same cleanup as the transition's natural completion: the source scene leaves the
@@ -505,8 +535,8 @@ extension Director {
         activeTransition = nil
         
         let transitionScene = active.transitionScene
-        active.sourceScene.removeFromParent()
-        active.targetScene.removeFromHierarchy(onExitDisabled: true)
+        leaveScene { active.sourceScene.removeFromParent() }
+        active.targetScene.removeFromHierarchy()
         let remainingChildren = transitionScene.children.filter {
             $0 !== active.sourceScene && $0 !== active.targetScene
         }
@@ -602,7 +632,7 @@ public func doCatch(_ callback: () throws -> Void) -> SDL_AppResult {
         try callback()
         return SDL_APP_CONTINUE
     } catch {
-        logError(error.localizedDescription)
+        logError("\(error)")
         return SDL_APP_FAILURE
     }
 }

@@ -98,6 +98,7 @@ struct SpriteFrameCacheTests {
         init() {
             Director.shared.displayScale = 1
             given(mockSDL).destroySurface(.any).willReturn()
+            stubExistingImages()
         }
 
         @Test
@@ -106,7 +107,7 @@ struct SpriteFrameCacheTests {
 
             let cache = SpriteFrameCache.shared
             
-            cache.addSpriteFrames(fromSheetAtPath: "test_sheet.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "test_sheet.json")
             
             #expect(cache.spriteFrame(named: "sprite1") != nil)
             #expect(cache.spriteFrame(named: "sprite2") != nil)
@@ -119,10 +120,10 @@ struct SpriteFrameCacheTests {
             let cache = SpriteFrameCache.shared
             
             // First load
-            cache.addSpriteFrames(fromSheetAtPath: "cached_sheet.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "cached_sheet.json")
             
             // Second load should be skipped (no additional file loading)
-            cache.addSpriteFrames(fromSheetAtPath: "cached_sheet.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "cached_sheet.json")
 
             verify(mockSDL).loadFile(at: .value("cached_sheet.json")).called(1)
             #expect(cache.spriteFrame(named: "frame1") != nil)
@@ -135,7 +136,7 @@ struct SpriteFrameCacheTests {
             let cache = SpriteFrameCache.shared
             
             // First load
-            cache.addSpriteFrames(fromSheetAtPath: "force_sheet.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "force_sheet.json")
             #expect(cache.spriteFrame(named: "conflicting_frame")?.frame.width.isApproximatelyEqual(to: 32) ?? false)
             
             // Add individual frame with same name (overwrites sheet frame)
@@ -151,7 +152,7 @@ struct SpriteFrameCacheTests {
             #expect(cache.spriteFrame(named: "conflicting_frame")?.frame.width.isApproximatelyEqual(to: 64) ?? false)
             
             // Force reload should overwrite the manually added frame
-            cache.addSpriteFrames(fromSheetAtPath: "force_sheet.json", force: true)
+            try cache.addSpriteFrames(fromSheetAtPath: "force_sheet.json", force: true)
             
             // Verify file was loaded twice
             verify(mockSDL).loadFile(at: .value("force_sheet.json")).called(2)
@@ -167,7 +168,7 @@ struct SpriteFrameCacheTests {
 
             let cache = SpriteFrameCache.shared
             
-            cache.addSpriteFrames(fromSheetAtPath: "empty_sheet.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "empty_sheet.json")
             
             // Should not have added any sprite frames
             #expect(cache.spriteFrame(named: "anything") == nil)
@@ -180,7 +181,7 @@ struct SpriteFrameCacheTests {
             let cache = SpriteFrameCache.shared
             
             // Add sprite sheet frames
-            cache.addSpriteFrames(fromSheetAtPath: "remove_sheet.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "remove_sheet.json")
             #expect(cache.spriteFrame(named: "frame1") != nil)
             #expect(cache.spriteFrame(named: "frame2") != nil)
             #expect(cache.spriteFrame(named: "frame3") != nil)
@@ -208,7 +209,7 @@ struct SpriteFrameCacheTests {
                 originalSize: Size(width: 32, height: 32)
             )
             cache.addSpriteFrame(individualSpriteFrame, withName: "individual")
-            cache.addSpriteFrames(fromSheetAtPath: "mixed_sheet.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "mixed_sheet.json")
             
             #expect(cache.spriteFrame(named: "individual") != nil)
             #expect(cache.spriteFrame(named: "sheet_frame") != nil)
@@ -228,7 +229,7 @@ struct SpriteFrameCacheTests {
             let cache = SpriteFrameCache.shared
             
             // Add sheet frame
-            cache.addSpriteFrames(fromSheetAtPath: "conflict_sheet.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "conflict_sheet.json")
             
             // Add individual frame with same name (overwrites sheet frame)
             let texture = createMockTexture()
@@ -264,7 +265,7 @@ struct SpriteFrameCacheTests {
             )
 
             let cache = SpriteFrameCache.shared
-            cache.addSpriteFrames(fromSheetAtPath: "retina_sheet.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "retina_sheet.json")
 
             let frame = cache.spriteFrame(named: "retina_sprite1")
             #expect(frame != nil)
@@ -290,7 +291,7 @@ struct SpriteFrameCacheTests {
             )
 
             let cache = SpriteFrameCache.shared
-            cache.addSpriteFrames(fromSheetAtPath: "fallback_sheet.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "fallback_sheet.json")
 
             let frame = cache.spriteFrame(named: "fallback_sprite1")
             #expect(frame != nil)
@@ -309,7 +310,7 @@ struct SpriteFrameCacheTests {
             given(mockSDL).loadFile(at: .value("multi_sheet-2.json")).willReturn(createMockSpriteSheetData(frameNames: ["part2_frame"], imageName: "multi_sheet-2.png"))
 
             let cache = SpriteFrameCache.shared
-            cache.addSpriteFrames(fromSheetAtPath: "multi_sheet-0.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "multi_sheet-0.json")
 
             // Each part's frames reference that part's texture.
             #expect(cache.spriteFrame(named: "part0_frame")?.texturePath == "multi_sheet-0.png")
@@ -332,7 +333,7 @@ struct SpriteFrameCacheTests {
             ))
 
             let cache = SpriteFrameCache.shared
-            cache.addSpriteFrames(fromSheetAtPath: "Sheets/scaled_multi-0.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "Sheets/scaled_multi-0.json")
 
             let frame = cache.spriteFrame(named: "scaled_part1_frame")
             #expect(frame?.texturePath == "Sheets/scaled_multi-1@2x.png")
@@ -349,8 +350,8 @@ struct SpriteFrameCacheTests {
             given(mockSDL).loadFile(at: .value("cached_multi-1.json")).willReturn(createMockSpriteSheetData(frameNames: ["cached_part1_frame"], imageName: "cached_multi-1.png"))
 
             let cache = SpriteFrameCache.shared
-            cache.addSpriteFrames(fromSheetAtPath: "cached_multi-0.json")
-            cache.addSpriteFrames(fromSheetAtPath: "cached_multi-0.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "cached_multi-0.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "cached_multi-0.json")
 
             verify(mockSDL).loadFile(at: .value("cached_multi-0.json")).called(1)
             verify(mockSDL).loadFile(at: .value("cached_multi-1.json")).called(1)
@@ -366,7 +367,7 @@ struct SpriteFrameCacheTests {
             given(mockSDL).loadFile(at: .value("remove_multi-1.json")).willReturn(createMockSpriteSheetData(frameNames: ["remove_part1_frame"], imageName: "remove_multi-1.png"))
 
             let cache = SpriteFrameCache.shared
-            cache.addSpriteFrames(fromSheetAtPath: "remove_multi-0.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "remove_multi-0.json")
             #expect(cache.spriteFrame(named: "remove_part0_frame") != nil)
             #expect(cache.spriteFrame(named: "remove_part1_frame") != nil)
 
@@ -385,11 +386,11 @@ struct SpriteFrameCacheTests {
             given(mockSDL).loadFile(at: .value("tracked_multi-1.json")).willReturn(createMockSpriteSheetData(frameNames: ["tracked_part1_frame"], imageName: "tracked_multi-1.png"))
 
             let cache = SpriteFrameCache.shared
-            cache.addSpriteFrames(fromSheetAtPath: "tracked_multi-0.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "tracked_multi-0.json")
 
             // Removing a frame from a related part marks the whole sheet as unloaded, so it reloads.
             cache.removeSpriteFrame(named: "tracked_part1_frame")
-            cache.addSpriteFrames(fromSheetAtPath: "tracked_multi-0.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "tracked_multi-0.json")
 
             verify(mockSDL).loadFile(at: .value("tracked_multi-0.json")).called(2)
             verify(mockSDL).loadFile(at: .value("tracked_multi-1.json")).called(2)
@@ -403,7 +404,7 @@ struct SpriteFrameCacheTests {
             let cache = SpriteFrameCache.shared
             
             // Add sheet frame
-            cache.addSpriteFrames(fromSheetAtPath: "tracked_sheet.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "tracked_sheet.json")
             #expect(cache.spriteFrame(named: "tracked_frame") != nil)
             
             // Remove the frame individually should mark sheet as unloaded
@@ -411,7 +412,7 @@ struct SpriteFrameCacheTests {
             #expect(cache.spriteFrame(named: "tracked_frame") == nil)
             
             // Adding the sheet again should reload it (not skip it)
-            cache.addSpriteFrames(fromSheetAtPath: "tracked_sheet.json")
+            try cache.addSpriteFrames(fromSheetAtPath: "tracked_sheet.json")
             
             // Verify file was loaded twice (once initially, once after individual removal)
             verify(mockSDL).loadFile(at: .value("tracked_sheet.json")).called(2)
@@ -419,5 +420,62 @@ struct SpriteFrameCacheTests {
             #expect(cache.spriteFrame(named: "tracked_frame") != nil)
         }
     }
-}
 
+    @MainActor
+    struct InvalidSheetTests {
+        private let cache = SpriteFrameCache.shared
+
+        init() {
+            Director.shared.displayScale = 1
+            // The cache can hold textures from other tests.
+            given(mockSDL).destroySurface(.any).willReturn()
+            given(mockSDL).destroyTexture(.any).willReturn()
+            cache.removeAllSpriteFrames()
+        }
+
+        @Test
+        func throwsWhenSheetIsMissing() {
+            given(mockSDL).loadFile(at: .any).willThrow(SDLError(message: "No such file"))
+
+            let error = #expect(throws: AssetError.self) { try cache.addSpriteFrames(fromSheetAtPath: "Art/sheet.json") }
+            #expect(error?.description == "Art/sheet.json: SDL failed: No such file")
+        }
+
+        @Test
+        func throwsWhenSheetIsInvalid() {
+            given(mockSDL).loadFile(at: .any).willReturn(Data("{}".utf8))
+
+            let error = #expect(throws: AssetError.self) { try cache.addSpriteFrames(fromSheetAtPath: "Art/sheet.json") }
+            #expect(error?.path == "Art/sheet.json")
+        }
+
+        @Test
+        func throwsWhenImageIsMissing() {
+            given(mockSDL).loadFile(at: .any).willReturn(createMockSpriteSheetData(frameNames: ["a"], imageName: "sheet.png"))
+            given(mockSDL).getPathInfo(at: .any).willReturn(nil)
+
+            let error = #expect(throws: AssetError.self) { try cache.addSpriteFrames(fromSheetAtPath: "Art/sheet.json") }
+            #expect(error?.description == "Art/sheet.json: the image Art/sheet.png doesn't exist")
+            #expect(cache.spriteFrame(named: "a") == nil)
+        }
+
+        @Test
+        func addsNoFrameWhenARelatedSheetIsMissing() throws {
+            let sheet = createMockSpriteSheetData(frameNames: ["a"], relatedMultiPacks: ["sheet-1.json"])
+            given(mockSDL).loadFile(at: .value("sheet-0.json")).willReturn(sheet)
+            given(mockSDL).loadFile(at: .value("sheet-1.json"))
+                .willThrow(SDLError(message: "No such file"))
+            given(mockSDL).loadFile(at: .value("sheet-1.json"))
+                .willReturn(createMockSpriteSheetData(frameNames: ["b"]))
+            stubExistingImages()
+
+            let error = #expect(throws: AssetError.self) { try cache.addSpriteFrames(fromSheetAtPath: "sheet-0.json") }
+            #expect(error?.path == "sheet-1.json")
+            #expect(cache.spriteFrame(named: "a") == nil)
+
+            // It can be loaded again after a failure.
+            try cache.addSpriteFrames(fromSheetAtPath: "sheet-0.json")
+            #expect(cache.spriteFrame(named: "b") != nil)
+        }
+    }
+}

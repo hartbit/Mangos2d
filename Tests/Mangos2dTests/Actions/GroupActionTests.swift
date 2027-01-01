@@ -12,6 +12,17 @@ struct GroupActionTests {
         #expect(action.duration == 2.0)
     }
 
+    @Test func emptyGroupDoesNothing() async throws {
+        let node = Node()
+        var next = false
+
+        #expect(Action.group([]).duration == 0)
+        node.run(.sequence([.group([]), .run { next = true }]))
+        node.update(deltaTime: 0.1)
+
+        #expect(next)
+    }
+
     @Test func runsActionsInParallel() async throws {
         let node = Node()
         var first = false

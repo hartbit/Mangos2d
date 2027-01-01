@@ -14,7 +14,7 @@ struct LocalizationTests {
     struct StringLookupTests {
         let loc: Localization
 
-        init() {
+        init() throws {
             let enJSON = """
             {"greeting": "Hello", "farewell": "Goodbye"}
             """.data(using: .utf8)!
@@ -38,7 +38,7 @@ struct LocalizationTests {
                 .willReturn(frJSON)
 
             loc = Localization()
-            loc.load(fromDirectoryAtPath: "Localizations", defaultLanguage: "en")
+            try loc.load(fromDirectoryAtPath: "Localizations", defaultLanguage: "en")
         }
 
         @Test
@@ -52,7 +52,7 @@ struct LocalizationTests {
         }
 
         @Test
-        func returnsKeyWhenNotFound() {
+        func returnsKeyWhenNotFound() throws {
             #expect(loc.string(forKey: "unknown_key") == "unknown_key")
         }
     }
@@ -64,7 +64,7 @@ struct LocalizationTests {
     struct InterpolationTests {
         let loc: Localization
 
-        init() {
+        init() throws {
             let enJSON = """
             {"music": "Music: %@", "greeting": "Hello %@, welcome to %@"}
             """.data(using: .utf8)!
@@ -75,7 +75,7 @@ struct LocalizationTests {
                 .willReturn([])
 
             loc = Localization()
-            loc.load(fromDirectoryAtPath: "Localizations", defaultLanguage: "en")
+            try loc.load(fromDirectoryAtPath: "Localizations", defaultLanguage: "en")
         }
 
         @Test
@@ -95,7 +95,7 @@ struct LocalizationTests {
     @Suite
     struct LocaleResolutionTests {
         @Test
-        func picksFirstMatchingFile() {
+        func picksFirstMatchingFile() throws {
             let enJSON = """
             {"key": "en"}
             """.data(using: .utf8)!
@@ -124,13 +124,13 @@ struct LocalizationTests {
                 .willReturn(deJSON)
 
             let loc = Localization()
-            loc.load(fromDirectoryAtPath: "Loc", defaultLanguage: "en")
+            try loc.load(fromDirectoryAtPath: "Loc", defaultLanguage: "en")
 
             #expect(loc.string(forKey: "key") == "de")
         }
 
         @Test
-        func fallsBackToDefaultWhenNoLocaleMatches() {
+        func fallsBackToDefaultWhenNoLocaleMatches() throws {
             let enJSON = """
             {"key": "en"}
             """.data(using: .utf8)!
@@ -145,13 +145,13 @@ struct LocalizationTests {
                 .willReturn(nil)
 
             let loc = Localization()
-            loc.load(fromDirectoryAtPath: "Loc", defaultLanguage: "en")
+            try loc.load(fromDirectoryAtPath: "Loc", defaultLanguage: "en")
 
             #expect(loc.string(forKey: "key") == "en")
         }
 
         @Test
-        func triesLanguageCountryBeforeBareLanguage() {
+        func triesLanguageCountryBeforeBareLanguage() throws {
             let enJSON = """
             {"key": "en"}
             """.data(using: .utf8)!
@@ -172,13 +172,13 @@ struct LocalizationTests {
                 .willReturn(ptBRJSON)
 
             let loc = Localization()
-            loc.load(fromDirectoryAtPath: "Loc", defaultLanguage: "en")
+            try loc.load(fromDirectoryAtPath: "Loc", defaultLanguage: "en")
 
             #expect(loc.string(forKey: "key") == "pt-BR")
         }
 
         @Test
-        func fallsBackToBareLanguageWhenCountryNotFound() {
+        func fallsBackToBareLanguageWhenCountryNotFound() throws {
             let enJSON = """
             {"key": "en"}
             """.data(using: .utf8)!
@@ -203,13 +203,13 @@ struct LocalizationTests {
                 .willReturn(ptJSON)
 
             let loc = Localization()
-            loc.load(fromDirectoryAtPath: "Loc", defaultLanguage: "en")
+            try loc.load(fromDirectoryAtPath: "Loc", defaultLanguage: "en")
 
             #expect(loc.string(forKey: "key") == "pt")
         }
 
         @Test
-        func chineseSimplifiedMapping() {
+        func chineseSimplifiedMapping() throws {
             let enJSON = """
             {"key": "en"}
             """.data(using: .utf8)!
@@ -234,9 +234,49 @@ struct LocalizationTests {
                 .willReturn(zhHansJSON)
 
             let loc = Localization()
-            loc.load(fromDirectoryAtPath: "Loc", defaultLanguage: "en")
+            try loc.load(fromDirectoryAtPath: "Loc", defaultLanguage: "en")
 
             #expect(loc.string(forKey: "key") == "zh-Hans")
+        }
+    }
+
+    // MARK: - Invalid Files
+
+    @MainActor
+    @Suite
+    struct InvalidFileTests {
+        private let loc = Localization()
+        private let valid = Data(#"{"greeting": "Hello"}"#.utf8)
+
+        @Test
+        func throwsWhenDefaultLanguageIsMissing() {
+            given(mockSDL).loadFile(at: .any).willThrow(SDLError(message: "No such file"))
+
+            let error = #expect(throws: AssetError.self) {
+                try loc.load(fromDirectoryAtPath: "Localizations", defaultLanguage: "en")
+            }
+            #expect(error?.path == "Localizations/en.json")
+        }
+
+        @Test
+        func throwsWhenDefaultLanguageIsInvalid() {
+            given(mockSDL).loadFile(at: .any).willReturn(Data("[]".utf8))
+
+            #expect(throws: AssetError.self) {
+                try loc.load(fromDirectoryAtPath: "Localizations", defaultLanguage: "en")
+            }
+        }
+
+        @Test
+        func usesDefaultLanguageWhenPreferredOneIsInvalid() throws {
+            given(mockSDL).loadFile(at: .value("Localizations/en.json")).willReturn(valid)
+            given(mockSDL).loadFile(at: .value("Localizations/fr.json")).willReturn(Data("[]".utf8))
+            given(mockSDL).getPreferredLocales().willReturn([(language: "fr", country: nil)])
+            given(mockSDL).getPathInfo(at: .any).willReturn(SDL_PathInfo())
+
+            try loc.load(fromDirectoryAtPath: "Localizations", defaultLanguage: "en")
+
+            #expect(loc.string(forKey: "greeting") == "Hello")
         }
     }
 }

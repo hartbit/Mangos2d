@@ -18,6 +18,7 @@ struct BMFontCacheTests {
         init() {
             Director.shared.displayScale = 1
             BMFontCache.shared.removeAllFonts()
+            stubExistingImages()
         }
 
         @Test
@@ -25,7 +26,7 @@ struct BMFontCacheTests {
             let fontData = createSampleBMFontData()
             given(mockSDL).loadFile(at: .value("test.fnt")).willReturn(fontData)
 
-            let font = BMFontCache.shared.addFont(atPath: "test.fnt")
+            let font = try BMFontCache.shared.addFont(atPath: "test.fnt")
 
             verify(mockSDL).loadFile(at: .value("test.fnt")).called(1)
             #expect(font.info.face == "TestFont")
@@ -38,8 +39,8 @@ struct BMFontCacheTests {
             let fontData = createSampleBMFontData()
             given(mockSDL).loadFile(at: .value("cached.fnt")).willReturn(fontData)
 
-            let font1 = BMFontCache.shared.addFont(atPath: "cached.fnt")
-            let font2 = BMFontCache.shared.addFont(atPath: "cached.fnt")
+            let font1 = try BMFontCache.shared.addFont(atPath: "cached.fnt")
+            let font2 = try BMFontCache.shared.addFont(atPath: "cached.fnt")
 
             verify(mockSDL).loadFile(at: .value("cached.fnt")).called(1)
             #expect(font1.info.face == font2.info.face)
@@ -53,13 +54,40 @@ struct BMFontCacheTests {
             given(mockSDL).loadFile(at: .value("font1.fnt")).willReturn(fontData1)
             given(mockSDL).loadFile(at: .value("font2.fnt")).willReturn(fontData2)
 
-            let font1 = BMFontCache.shared.addFont(atPath: "font1.fnt")
-            let font2 = BMFontCache.shared.addFont(atPath: "font2.fnt")
+            let font1 = try BMFontCache.shared.addFont(atPath: "font1.fnt")
+            let font2 = try BMFontCache.shared.addFont(atPath: "font2.fnt")
 
             verify(mockSDL).loadFile(at: .value("font1.fnt")).called(1)
             verify(mockSDL).loadFile(at: .value("font2.fnt")).called(1)
             #expect(font1.info.face == "Font One")
             #expect(font2.info.face == "Font Two")
+        }
+    }
+
+    @MainActor
+    struct InvalidFontTests {
+        init() {
+            Director.shared.displayScale = 1
+            BMFontCache.shared.removeAllFonts()
+        }
+
+        @Test
+        func throwsWhenFontIsMissing() {
+            given(mockSDL).loadFile(at: .any).willThrow(SDLError(message: "No such file"))
+
+            let error = #expect(throws: AssetError.self) { try BMFontCache.shared.addFont(atPath: "Fonts/a.fnt") }
+            #expect(error?.description == "Fonts/a.fnt: SDL failed: No such file")
+            #expect(throws: AssetError.self) { try LabelNode(bmFontAtPath: "Fonts/a.fnt") }
+        }
+
+        @Test
+        func throwsWhenImageIsMissing() {
+            given(mockSDL).loadFile(at: .any).willReturn(createSampleBMFontData())
+            given(mockSDL).getPathInfo(at: .any).willReturn(nil)
+
+            let error = #expect(throws: AssetError.self) { try BMFontCache.shared.addFont(atPath: "Fonts/a.fnt") }
+            #expect(error?.description == "Fonts/a.fnt: the image Fonts/test.png doesn't exist")
+            #expect(BMFontCache.shared.font(forKey: "Fonts/a.fnt") == nil)
         }
     }
 
@@ -156,6 +184,7 @@ struct BMFontCacheTests {
         init() {
             Director.shared.displayScale = 1
             BMFontCache.shared.removeAllFonts()
+            stubExistingImages()
         }
 
         @Test
@@ -181,13 +210,13 @@ struct BMFontCacheTests {
             given(mockSDL).loadFile(at: .value("reload_test.fnt")).willReturn(fontData)
 
             // Add font
-            _ = BMFontCache.shared.addFont(atPath: "reload_test.fnt")
+            _ = try BMFontCache.shared.addFont(atPath: "reload_test.fnt")
 
             // Clear cache
             BMFontCache.shared.removeAllFonts()
 
             // Should be able to load again
-            let newFont = BMFontCache.shared.addFont(atPath: "reload_test.fnt")
+            let newFont = try BMFontCache.shared.addFont(atPath: "reload_test.fnt")
 
             verify(mockSDL).loadFile(at: .value("reload_test.fnt")).called(2)
             #expect(newFont.info.face == "TestFont")
@@ -239,8 +268,7 @@ private func createSampleBMFont(face: String = "Test Font", size: UInt16 = 32) -
         yoffset: 0,
         xadvance: 32,
         page: 0,
-        chnl: [],
-        letter: "A"
+        chnl: []
     )
     
     let kerning = BMFont.Kerning(
@@ -254,6 +282,7 @@ private func createSampleBMFont(face: String = "Test Font", size: UInt16 = 32) -
         common: common,
         pagePaths: ["test.png"],
         chars: [char65: char],
+        invalidChar: nil,
         kernings: [BMFont.KerningPair(first: char65, second: char66): kerning],
         contentScaleFactor: 1
     )

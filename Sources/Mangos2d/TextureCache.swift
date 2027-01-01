@@ -10,7 +10,7 @@
 /// ## Usage
 /// ```swift
 /// // Load and cache a texture
-/// let texture = TextureCache.shared.addTexture(atPath: "player.png")
+/// let texture = try TextureCache.shared.addTexture(atPath: "player.png")
 ///
 /// // Retrieve a cached texture
 /// if let cachedTexture = TextureCache.shared.texture(forKey: "player.png") {
@@ -32,14 +32,14 @@ public final class TextureCache {
     ///
     /// - Parameter path: The file path to the texture resource.
     /// - Returns: The cached or newly created texture.
-    /// - Note: If the path does not point to a valid image, this function will crash.
+    /// - Throws: An ``AssetError`` if the path does not point to a valid image.
     @discardableResult
-    public func addTexture(atPath path: String) -> Texture {
+    public func addTexture(atPath path: String) throws -> Texture {
         if let texture = texture(forKey: path) {
             return texture
         } else {
             let resolved = resolveAssetPath(path)
-            let surface = sdl.loadImage(at: resolved.path)
+            let surface = try loadingAsset(at: resolved.path) { try sdl.loadImage(at: resolved.path) }
             let texture = Texture(surface: surface, contentScaleFactor: resolved.scaleFactor)
             textures[path] = Weak(value: texture)
             return texture
@@ -49,11 +49,11 @@ public final class TextureCache {
     /// Loads a texture from the exact path without resolving @2x/@3x variants.
     /// Used internally when the path already points to a resolved asset.
     @discardableResult
-    internal func addTexture(atExactPath path: String) -> Texture {
+    internal func addTexture(atExactPath path: String) throws -> Texture {
         if let texture = texture(forKey: path) {
             return texture
         } else {
-            let surface = sdl.loadImage(at: path)
+            let surface = try loadingAsset(at: path) { try sdl.loadImage(at: path) }
             let texture = Texture(surface: surface)
             textures[path] = Weak(value: texture)
             return texture

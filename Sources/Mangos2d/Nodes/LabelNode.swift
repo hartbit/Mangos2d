@@ -9,7 +9,7 @@ import Foundation
 /// ## Usage
 ///
 /// ```swift
-/// let font = TTFFontCache.shared.addFont(atPath: "font.ttf")
+/// let font = try TTFFontCache.shared.addFont(atPath: "font.ttf")
 /// let label = LabelNode(ttfFont: font)
 /// label.text = "Hello, World!"
 /// label.color = .white
@@ -197,8 +197,9 @@ public class LabelNode: Node, @MainActor RenderableNode {
     /// Creates a label node by loading a TTF font from the specified path.
     /// - Parameter path: The path to the TTF font file.
     /// - Note: The font is loaded through the `TTFFontCache`.
-    public convenience init(ttfFontAtPath path: String) {
-        self.init(ttfFont: TTFFontCache.shared.addFont(atPath: path))
+    /// - Throws: An ``AssetError`` if the font cannot be loaded from the specified path.
+    public convenience init(ttfFontAtPath path: String) throws {
+        self.init(ttfFont: try TTFFontCache.shared.addFont(atPath: path))
     }
 
     public init(bmFont: BMFont) {
@@ -208,8 +209,12 @@ public class LabelNode: Node, @MainActor RenderableNode {
         super.init()
     }
 
-    public convenience init(bmFontAtPath path: String) {
-        self.init(bmFont: BMFontCache.shared.addFont(atPath: path))
+    /// Creates a label node by loading a bitmap font from the specified path.
+    /// - Parameter path: The path to the bitmap font file.
+    /// - Note: The font is loaded through the `BMFontCache`.
+    /// - Throws: An ``AssetError`` if the font cannot be loaded from the specified path.
+    public convenience init(bmFontAtPath path: String) throws {
+        self.init(bmFont: try BMFontCache.shared.addFont(atPath: path))
     }
 
     private func setRenderComponentsDirty() {
@@ -230,11 +235,18 @@ public class LabelNode: Node, @MainActor RenderableNode {
 
     private func createTTFTexture(from font: TTFFont) -> Texture {
         let textSize = sdl.getFontStringSize(font.sdlFont, text: text, wrapWidth: wrapWidth)
-        return Texture(size: textSize) { [unowned self] renderer in
+        // Capture the values instead of the label, as the texture can outlive it.
+        return Texture(size: textSize) { [text, color, wrapWidth, lineSpacing, horizontalAlignment] renderer in
             sdl.setFontLineSkip(font.sdlFont, lineSpacing)
             sdl.setFontWrapAlignment(font.sdlFont, horizontalAlignment.ttfAlignment)
-            let surface = sdl.renderFont(font.sdlFont, text: text, color: color, wrapWidth: wrapWidth)
-            return renderer.createTexture(from: surface)
+            do {
+                let surface = try sdl.renderFont(font.sdlFont, text: text, color: color, wrapWidth: wrapWidth)
+                defer { sdl.destroySurface(surface) }
+                return renderer.createTexture(from: surface)
+            } catch {
+                logError("A label can't be drawn: \(error)")
+                return nil
+            }
         }
     }
 
@@ -260,7 +272,7 @@ public class LabelNode: Node, @MainActor RenderableNode {
                 let char = bmChar(for: scalar, font: font)
                 let advance = char.map { char in
                     let kerning = nextScalar.map { font.kerning(between: scalar, and: $0) } ?? 0
-                    return Double(char.xadvance + kerning) / scaleFactor
+                    return (Double(char.xadvance) + Double(kerning)) / scaleFactor
                 } ?? 0
                 return CharMetric(char: char, advance: advance)
             }
@@ -335,7 +347,7 @@ public class LabelNode: Node, @MainActor RenderableNode {
         let scaleFactor = Double(font.contentScaleFactor)
         let scaledLineHeight = Double(font.common.lineHeight) / scaleFactor
         let width = wrapWidth.map(Double.init) ?? lines.lazy.map { $0.width }.max() ?? 0
-        let height = Double(lines.count) * scaledLineHeight + Double(max(lines.count - 1, 0) * lineSpacing)
+        let height = Double(lines.count) * scaledLineHeight + Double(max(lines.count - 1, 0)) * Double(lineSpacing)
         _bmSize = Size(width: width, height: height)
 
         // Apply anchor point.
@@ -408,7 +420,7 @@ public class LabelNode: Node, @MainActor RenderableNode {
 
         guard let char = font.chars[scalar] else {
             logWarn("Character '\(Character(scalar))' (U+\(String(scalar.value, radix: 16, uppercase: true))) not found in font")
-            return font.chars[Unicode.Scalar(63)]
+            return font.invalidChar ?? font.chars["?"]
         }
 
         return char

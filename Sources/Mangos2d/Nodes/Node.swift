@@ -33,6 +33,7 @@ open class Node {
     /// The position of the node in its parent’s coordinate system.
     public var position: Point = .zero {
         didSet {
+            assert(!position.x.isNaN && !position.y.isNaN, "The position of a node can't be NaN")
             setLocalTransformDirty()
         }
     }
@@ -207,10 +208,12 @@ extension Node {
     ///     - node: The node to insert. The node must not already have a parent.
     ///     - index: The index to insert the node at.
     public func insertChild(_ node: Node, at index: Int) {
-        precondition(node.parent == nil, "Cannot add a node that already has a parent")
-        precondition(node !== self, "Cannot add a node to itself")
-        precondition(!inParentHierarchy(of: node), "Cannot add a node that would create a circular reference")
-        
+        guard node.parent == nil else { fatalError("Cannot add a node that already has a parent") }
+        guard node !== self else { fatalError("Cannot add a node to itself") }
+        guard !inParentHierarchy(of: node) else {
+            fatalError("Cannot add a node that would create a circular reference")
+        }
+
         children.insert(node, at: index)
         childrenUpdateCount += 1
         node.parent = self
@@ -229,11 +232,8 @@ extension Node {
     /// Removes all of the node's children.
     public func removeAllChildren() {
         for child in children {
-            child.removeFromHierarchy()
+            removeChild(child)
         }
-
-        children.removeAll()
-        childrenUpdateCount += 1
     }
 
     /// Removes a list of children from the node.
@@ -241,12 +241,8 @@ extension Node {
     ///     - nodes: The nodes to remove.
     public func removeChildren(in nodes: [Node]) {
         let nodesToRemove = Set(nodes.map { ObjectIdentifier($0) })
-        for (childIndex, child) in children.enumerated().reversed() {
-            if nodesToRemove.contains(ObjectIdentifier(child)) {
-                child.removeFromHierarchy()
-                children.remove(at: childIndex)
-                childrenUpdateCount += 1
-            }
+        for child in children.reversed() where nodesToRemove.contains(ObjectIdentifier(child)) {
+            removeChild(child)
         }
     }
 
@@ -352,7 +348,11 @@ extension Node {
         onEnter()
 
         for child in children {
-            child.onEnterRecursive(renderQueue)
+            // The callbacks can remove this node or its children.
+            guard self.renderQueue != nil else { return }
+            if child.parent === self {
+                child.onEnterRecursive(renderQueue)
+            }
         }
     }
 
@@ -381,17 +381,30 @@ extension Node {
     }
 
     internal func onExitRecursive() {
-        for child in children.reversed() {
-            child.onExitRecursive()
-        }
+        // Take the whole subtree out of the render queue before calling any callback, as they can change
+        // the hierarchy.
+        var exitedNodes: [Node] = []
+        leaveRenderQueue(exitedNodes: &exitedNodes)
 
-        onExit()
+        for node in exitedNodes {
+            node.onExit()
+        }
+    }
+
+    /// Removes the node and its descendants from the render queue, and collects them from the deepest up.
+    private func leaveRenderQueue(exitedNodes: inout [Node]) {
+        guard let renderQueue else { return }
+
+        for child in children.reversed() {
+            child.leaveRenderQueue(exitedNodes: &exitedNodes)
+        }
 
         if let renderableNode = self as? RenderableNode {
-            renderQueue!.removeNode(renderableNode)
+            renderQueue.removeNode(renderableNode)
         }
 
-        renderQueue = nil
+        self.renderQueue = nil
+        exitedNodes.append(self)
     }
 
     /// Check if this node comes before another in depth-first search order.
@@ -557,9 +570,9 @@ extension Node {
             }
 
         default:
-            let regex = convertWildcardToRegex(head)
+            let pattern = NamePattern(head)
 
-            if recursive && tail == nil && (self.name ?? "").wholeMatch(of: regex) != nil {
+            if recursive && tail == nil && pattern.matches(self.name ?? "") {
                 var stop = false
                 block(self, &stop)
                 if stop {
@@ -568,7 +581,7 @@ extension Node {
             }
 
             for child in children {
-                if child.name?.wholeMatch(of: regex) != nil {
+                if let childName = child.name, pattern.matches(childName) {
                     if let tail {
                         if !child.enumerateChildren(
                             withName: tail, recursive: isTailRecursive, using: block)
@@ -595,18 +608,21 @@ extension Node {
         return true
     }
 
-    private func convertWildcardToRegex(_ pattern: Substring) -> Regex<Substring> {
-        let regex = String(pattern)
-            .replacing(/[.+?^$(){}|\\]/, with: "\\$0")
-            .replacing(/\*/, with: ".*")
-        return try! Regex(regex)
+    /// Removes a child, unless an `onExit()` callback already removed it.
+    private func removeChild(_ child: Node) {
+        guard child.parent === self else { return }
+        child.onExitRecursive()
+
+        // The callbacks can change the hierarchy: the child might have been removed, or added again.
+        guard child.parent === self, child.renderQueue == nil,
+              let index = children.firstIndex(where: { $0 === child }) else { return }
+        children.remove(at: index)
+        childrenUpdateCount += 1
+        child.removeFromHierarchy()
     }
 
-    internal func removeFromHierarchy(onExitDisabled: Bool = false) {
-        if !onExitDisabled && renderQueue != nil {
-            onExitRecursive()
-        }
-
+    /// Clears the parent of the node, without calling `onExit()`.
+    internal func removeFromHierarchy() {
         parent = nil
         setWorldTransformDirty()
         setWorldZPositionDirty()
@@ -886,6 +902,87 @@ extension Node {
         isInheritedHiddenDirty = true
         for child in children {
             child.setInheritedHiddenDirty()
+        }
+    }
+}
+
+//MARK: - Name Matching
+
+/// A pattern for node names, in which `*` stands for any number of characters, and `[a1]` or `[0-9]` for one
+/// character of a set. A `[` that doesn't start a set stands for itself.
+private struct NamePattern {
+    private enum Element {
+        case wildcard
+        case character(Character)
+        case set([ClosedRange<Character>])
+
+        func matches(_ character: Character) -> Bool {
+            switch self {
+            case .wildcard: false
+            case .character(let expected): character == expected
+            case .set(let ranges): ranges.contains { $0.contains(character) }
+            }
+        }
+    }
+
+    private let elements: [Element]
+
+    init(_ pattern: Substring) {
+        var elements: [Element] = []
+        var rest = pattern
+        while let character = rest.popFirst() {
+            if character == "*" {
+                elements.append(.wildcard)
+            } else if character == "[", let end = rest.firstIndex(of: "]"), end > rest.startIndex {
+                elements.append(.set(Self.ranges(in: rest[..<end])))
+                rest = rest[end...].dropFirst()
+            } else {
+                elements.append(.character(character))
+            }
+        }
+        self.elements = elements
+    }
+
+    private static func ranges(in set: Substring) -> [ClosedRange<Character>] {
+        var ranges: [ClosedRange<Character>] = []
+        var rest = set
+        while let first = rest.popFirst() {
+            if rest.first == "-", let last = rest.dropFirst().first {
+                ranges.append(min(first, last)...max(first, last))
+                rest = rest.dropFirst(2)
+            } else {
+                ranges.append(first...first)
+            }
+        }
+        return ranges
+    }
+
+    /// Returns whether the pattern matches the whole name.
+    func matches(_ name: String) -> Bool {
+        var index = name.startIndex
+        var elementIndex = 0
+        // Where to resume from after a mismatch: after the last wildcard, and after the characters it stands for.
+        var lastWildcard: (nextElement: Int, end: String.Index)?
+
+        while index < name.endIndex {
+            if elementIndex < elements.count, case .wildcard = elements[elementIndex] {
+                elementIndex += 1
+                lastWildcard = (elementIndex, index)
+            } else if elementIndex < elements.count, elements[elementIndex].matches(name[index]) {
+                elementIndex += 1
+                name.formIndex(after: &index)
+            } else if let wildcard = lastWildcard {
+                // Let the wildcard stand for one more character.
+                index = name.index(after: wildcard.end)
+                elementIndex = wildcard.nextElement
+                lastWildcard = (elementIndex, index)
+            } else {
+                return false
+            }
+        }
+
+        return elements[elementIndex...].allSatisfy {
+            if case .wildcard = $0 { true } else { false }
         }
     }
 }

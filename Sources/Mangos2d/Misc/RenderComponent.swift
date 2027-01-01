@@ -145,6 +145,9 @@ public final class RenderComponent {
         updateAlpha(inheritedAlpha: inheritedAlpha)
 
         let sdlTexture = texture?.sdlTexture(with: renderer)
+        // Without a texture, SDL would draw a solid rectangle.
+        if texture != nil && sdlTexture == nil { return }
+
         if sdlTexture == nil {
             renderer.setDrawBlendMode(SDL_BLENDMODE_BLEND)
         }

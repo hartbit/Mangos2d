@@ -220,6 +220,8 @@ struct UserPreferencesTests {
                 .willReturn(nil)
             given(mockSDL).saveFile(data: .any, at: .any)
                 .willProduce { _, _ in }
+            given(mockSDL).renamePath(.any, to: .any)
+                .willProduce { _, _ in }
 
             prefs = UserPreferences()
         }

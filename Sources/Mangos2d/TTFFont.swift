@@ -18,16 +18,25 @@ public class TTFFont {
     internal let sdlFont: OpaquePointer
     private let originalFont: TTFFont?
 
-    public var familyName: String {
+    /// The name of the font's family, or nil if the font file doesn't have one.
+    public var familyName: String? {
         return sdl.getFontFamilyName(sdlFont)
     }
 
+    /// The size of the font in points. Must be greater than 0.
     public var size: Float {
         get {
             return sdl.getFontSize(sdlFont)
         }
         set {
-            sdl.setFontSize(sdlFont, newValue)
+            guard newValue > 0 && newValue.isFinite else {
+                fatalError("The font size must be finite and greater than 0, but was \(newValue)")
+            }
+            do {
+                try sdl.setFontSize(sdlFont, newValue)
+            } catch {
+                fatalError("Can't set the font size to \(newValue): \(error)")
+            }
         }
     }
 

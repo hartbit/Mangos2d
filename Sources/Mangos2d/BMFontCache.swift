@@ -10,7 +10,7 @@
 /// ## Usage
 /// ```swift
 /// // Load and cache a bitmap font
-/// let font = BMFontCache.shared.addFont(atPath: "arial.fnt")
+/// let font = try BMFontCache.shared.addFont(atPath: "arial.fnt")
 ///
 /// // Retrieve a cached bitmap font
 /// if let cachedFont = BMFontCache.shared.font(forKey: "arial.fnt") {
@@ -38,13 +38,14 @@ public final class BMFontCache {
     ///
     /// - Parameter path: The file path to the BMFont resource.
     /// - Returns: The cached or newly created BMFont.
-    /// - Note: If the path does not point to a valid BMFont file, this function will crash.
+    /// - Throws: An ``AssetError`` if the path does not point to a valid BMFont file, or if an image of the font is
+    ///   missing.
     @discardableResult
-    public func addFont(atPath path: String) -> BMFont {
+    public func addFont(atPath path: String) throws -> BMFont {
         if let font = font(forKey: path) {
             return font
         } else {
-            let font = parseFont(atPath: path)
+            let font = try parseFont(atPath: path)
             bmFonts[path] = font
             return font
         }
@@ -88,8 +89,8 @@ public final class BMFontCache {
         bmFonts.removeAll()
     }
 
-    private func parseFont(atPath path: String) -> BMFont {
+    private func parseFont(atPath path: String) throws -> BMFont {
         let resolved = resolveAssetPath(path)
-        return try! BMFont(path: resolved.path, contentScaleFactor: resolved.scaleFactor)
+        return try BMFont(path: resolved.path, contentScaleFactor: resolved.scaleFactor)
     }
 }
