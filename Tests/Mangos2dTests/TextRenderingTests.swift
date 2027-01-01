@@ -26,6 +26,13 @@ struct TextRenderingTests {
         #expect(size == expected)
         #expect(Double(surface.pointee.w) == expected.width)
     }
+
+    @Test(arguments: ["", "\u{200B}", "\u{FEFF}"])
+    func measuresWrappedTextWithoutVisibleCharacters(text: String) {
+        let size = sdl.getFontStringSize(font.sdlFont, text: text, wrapWidth: 100)
+
+        #expect(size == sdl.getFontStringSize(font.sdlFont, text: text, wrapWidth: nil))
+    }
 }
 
 /// Uploads textures with SDL's software renderer.

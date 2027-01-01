@@ -119,9 +119,8 @@ internal class RealSDL: SDL {
     func getFontStringSize(_ font: OpaquePointer, text: String, wrapWidth: Int?) -> Size {
         var width: Int32 = 0
         var height: Int32 = 0
-        if let wrapWidth {
-            try! sdlCall(TTF_GetStringSizeWrapped(font, text, 0, ttfWrapWidth(wrapWidth), &width, &height))
-        } else {
+        // SDL_ttf refuses to wrap text without any visible character, such as a zero-width space.
+        if wrapWidth.map({ TTF_GetStringSizeWrapped(font, text, 0, ttfWrapWidth($0), &width, &height) }) != true {
             try! sdlCall(TTF_GetStringSize(font, text, 0, &width, &height))
         }
         return Size(width: Double(width), height: Double(height))
