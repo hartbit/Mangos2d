@@ -213,7 +213,8 @@ extension BMFont {
 
     private struct KeyParser: Parser {
         var body: some Parser<Substring, Substring> {
-            Prefix { $0 != "=" }
+            // Stop at the end of the line, or a trailing space would merge the line with the next one.
+            Prefix { $0 != "=" && !$0.isNewline }
         }
     }
 
@@ -225,7 +226,7 @@ extension BMFont {
                   Prefix { $0 != "\"" }
                   "\""
                 }
-                Prefix { $0 != " " && $0 != "\n" }
+                Prefix { $0 != " " && !$0.isNewline }
             }
         }
     }
@@ -253,7 +254,7 @@ extension BMFont {
             } separator: {
                 Whitespace(1..., .horizontal)
             } terminator: {
-                Whitespace(.vertical)
+                Whitespace()
             }.map {
                 Dictionary(uniqueKeysWithValues: $0)
             }

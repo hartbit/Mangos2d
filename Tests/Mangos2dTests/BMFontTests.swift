@@ -623,4 +623,49 @@ struct BMFontTests {
             #expect(font.kernings.count == 0)
         }
     }
+
+    struct ValidVariantTests {
+        @Test
+        func parsesWindowsLineEndings() throws {
+            let text = fontText(
+                common: "alphaChnl=1",
+                chars: ["chars count=2", char(id: "65"), char(id: "66", #"letter="B""#)],
+                kernings: ["kernings count=1", "kerning first=65 second=66 amount=-3"]
+            )
+            let font = try BMFont(text: text, dir: "/")
+            #expect(try BMFont(text: text.replacing("\n", with: "\r\n"), dir: "/") == font)
+            #expect(font.chars.count == 2)
+            #expect(font.kernings.count == 1)
+        }
+
+        @Test
+        func trailingSpacesDoNotMergeLines() throws {
+            let text = fontText(
+                chars: ["chars count=2", char(id: "65"), char(id: "66")],
+                kernings: ["kernings count=1", "kerning first=65 second=66 amount=-3"]
+            )
+            let font = try BMFont(text: text, dir: "/")
+            #expect(try BMFont(text: text.replacing("\n", with: "  \n"), dir: "/") == font)
+            #expect(try BMFont(text: text.replacing("\n", with: " \r\n"), dir: "/") == font)
+        }
+    }
+}
+
+private func fontText(
+    size: String = "32",
+    paddingAndSpacing: String = "padding=0,0,0,0 spacing=1,1",
+    common: String = "",
+    pages: [String] = [#"page id=0 file="page.png""#],
+    chars: [String] = [],
+    kernings: [String] = []
+) -> String {
+    let lines = [
+        #"info face="Test" size=\#(size) bold=0 italic=0 charset="" unicode=1 stretchH=100 aa=1 \#(paddingAndSpacing)"#,
+        "common lineHeight=18 base=15 scaleW=256 scaleH=128 pages=1 \(common)",
+    ] + pages + chars + kernings
+    return lines.joined(separator: "\n") + "\n"
+}
+
+private func char(id: String, page: Int = 0, _ properties: String = "") -> String {
+    "char id=\(id) x=1 y=2 width=3 height=4 xoffset=5 yoffset=6 xadvance=7 page=\(page) chnl=15 \(properties)"
 }
