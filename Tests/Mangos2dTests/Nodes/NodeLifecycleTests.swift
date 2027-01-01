@@ -316,3 +316,16 @@ struct NodeNamePatternTests {
         #expect(found == matches)
     }
 }
+
+// Exit tests aren't available on Android, and assertions are removed from release builds.
+#if !os(Android) && DEBUG
+struct NodePositionTests {
+    @Test
+    func crashesInDebugWhenPositionIsNaN() async {
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) { @MainActor in
+            Node().position = Point(x: .nan, y: 0)
+        }
+        expectMessage("The position of a node can't be NaN", in: result)
+    }
+}
+#endif

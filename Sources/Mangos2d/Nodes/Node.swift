@@ -33,6 +33,7 @@ open class Node {
     /// The position of the node in its parent’s coordinate system.
     public var position: Point = .zero {
         didSet {
+            assert(!position.x.isNaN && !position.y.isNaN, "The position of a node can't be NaN")
             setLocalTransformDirty()
         }
     }
