@@ -109,7 +109,8 @@ internal class RealSDL: SDL {
     }
 
     func setFontLineSkip(_ font: OpaquePointer, _ lineSkip: Int) {
-        try! sdlCall(TTF_SetFontLineSkip(font, Int32(lineSkip)))
+        // SDL_ttf multiplies the value by the number of lines, so clamp it well before that overflows.
+        try! sdlCall(TTF_SetFontLineSkip(font, Int32(Int16(clamping: lineSkip))))
     }
 
     func setFontWrapAlignment(_ font: OpaquePointer, _ alignment: TTF_HorizontalAlignment) {

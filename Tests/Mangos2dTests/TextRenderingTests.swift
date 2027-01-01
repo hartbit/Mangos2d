@@ -33,6 +33,28 @@ struct TextRenderingTests {
 
         #expect(size == sdl.getFontStringSize(font.sdlFont, text: text, wrapWidth: nil))
     }
+
+    @Test(arguments: [Int.min, Int.max])
+    func acceptsHugeLineSpacing(lineSpacing: Int) {
+        sdl.setFontLineSkip(font.sdlFont, lineSpacing)
+
+        let size = sdl.getFontStringSize(font.sdlFont, text: "60 FPS\n60 FPS", wrapWidth: 0)
+
+        #expect(size.width > 0)
+    }
+
+    @Test
+    func labelsWithHugeLineSpacingCanBeRendered() {
+        let renderer = MockRenderer()
+        let label = LabelNode(ttfFont: font)
+        label.text = "60 FPS\n60 FPS"
+        label.wrapWidth = .max
+        label.lineSpacing = .min
+
+        // Nothing fits in the texture, so it isn't drawn.
+        let texture = label.renderComponents[0].texture
+        #expect(texture?.sdlTexture(with: renderer) == nil)
+    }
 }
 
 /// Uploads textures with SDL's software renderer.
