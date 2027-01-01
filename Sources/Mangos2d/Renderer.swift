@@ -9,7 +9,10 @@ public protocol Renderer {
     func fillRect(_ rect: SDL_FRect?)
     func clear()
     func present()
-    func createTexture(from surface: UnsafeMutablePointer<SDL_Surface>) -> UnsafeMutablePointer<SDL_Texture>
+
+    /// Uploads a surface to the GPU.
+    /// - Returns: The texture, or nil if the GPU refused it, for example because it's too big. The reason is logged.
+    func createTexture(from surface: UnsafeMutablePointer<SDL_Surface>) -> UnsafeMutablePointer<SDL_Texture>?
 
     func renderGeometry(
         texture: UnsafeMutablePointer<SDL_Texture>?,
@@ -71,8 +74,13 @@ internal class SDLRenderer: Renderer {
         try! sdlCall(SDL_RenderPresent(renderer))
     }
 
-    func createTexture(from surface: UnsafeMutablePointer<SDL_Surface>) -> UnsafeMutablePointer<SDL_Texture> {
-        return try! sdlCall(SDL_CreateTextureFromSurface(renderer, surface))
+    func createTexture(from surface: UnsafeMutablePointer<SDL_Surface>) -> UnsafeMutablePointer<SDL_Texture>? {
+        do {
+            return try sdlCall(SDL_CreateTextureFromSurface(renderer, surface))
+        } catch {
+            logError("A \(surface.pointee.w)x\(surface.pointee.h) texture can't be drawn: \(error)")
+            return nil
+        }
     }
 
     func renderGeometry(

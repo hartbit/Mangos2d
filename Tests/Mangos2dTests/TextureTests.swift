@@ -165,6 +165,24 @@ struct TextureTests {
         }
 
         @Test
+        func failedUploadKeepsTheSizeAndIsNotRetried() throws {
+            let mockRenderer = MockRenderer()
+            let mockSurface = createMockSurface(width: 100, height: 50)
+            given(mockRenderer).createTexture(from: .any).willReturn(nil)
+            given(mockSDL).destroySurface(.any).willReturn()
+
+            do {
+                let texture = Texture(surface: mockSurface)
+                #expect(texture.sdlTexture(with: mockRenderer) == nil)
+                #expect(texture.sdlTexture(with: mockRenderer) == nil)
+                #expect(texture.size == Size(width: 100, height: 50))
+            }
+
+            verify(mockRenderer).createTexture(from: .any).called(1)
+            verify(mockSDL).destroySurface(.value(mockSurface)).called(1)
+        }
+
+        @Test
         func destroysSurfaceOnceUploaded() throws {
             let mockRenderer = MockRenderer()
             let mockSurface = createMockSurface(width: 100, height: 100)
