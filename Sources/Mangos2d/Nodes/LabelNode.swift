@@ -267,7 +267,7 @@ public class LabelNode: Node, @MainActor RenderableNode {
                 let char = bmChar(for: scalar, font: font)
                 let advance = char.map { char in
                     let kerning = nextScalar.map { font.kerning(between: scalar, and: $0) } ?? 0
-                    return Double(char.xadvance + kerning) / scaleFactor
+                    return (Double(char.xadvance) + Double(kerning)) / scaleFactor
                 } ?? 0
                 return CharMetric(char: char, advance: advance)
             }
@@ -342,7 +342,7 @@ public class LabelNode: Node, @MainActor RenderableNode {
         let scaleFactor = Double(font.contentScaleFactor)
         let scaledLineHeight = Double(font.common.lineHeight) / scaleFactor
         let width = wrapWidth.map(Double.init) ?? lines.lazy.map { $0.width }.max() ?? 0
-        let height = Double(lines.count) * scaledLineHeight + Double(max(lines.count - 1, 0) * lineSpacing)
+        let height = Double(lines.count) * scaledLineHeight + Double(max(lines.count - 1, 0)) * Double(lineSpacing)
         _bmSize = Size(width: width, height: height)
 
         // Apply anchor point.

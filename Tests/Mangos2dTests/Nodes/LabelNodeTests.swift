@@ -451,5 +451,24 @@ struct LabelNodeTests {
             #expect(label.size.width > 0)
             #expect(label.size.height > 0)
         }
+
+        @Test
+        func acceptsExtremeAdvanceAndKerning() throws {
+            let font = try BMFont(text: """
+                info face="Test" size=20 bold=0 italic=0 unicode=1 stretchH=100 smooth=0 aa=1 padding=0,0,0,0 spacing=0,0
+                common lineHeight=30 base=24 scaleW=128 scaleH=128 pages=1 packed=0
+                page id=0 file="test.png"
+                chars count=1
+                char id=65 x=0 y=0 width=20 height=20 xoffset=0 yoffset=0 xadvance=32767 page=0 chnl=15 letter="A"
+                kernings count=1
+                kerning first=65 second=65 amount=32767
+                """, dir: "/")
+            let label = LabelNode(bmFont: font)
+            label.lineSpacing = .max
+            label.text = "AA\nA\nA"
+
+            #expect(label.renderComponents.count == 4)
+            #expect(label.size.width.isApproximatelyEqual(to: 2 * 32767 + 20))
+        }
     }
 }
