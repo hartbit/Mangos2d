@@ -150,7 +150,8 @@ public extension Rect {
         let right = max(right, other.right)
         let top = min(top, other.top)
         let bottom = max(bottom, other.bottom)
-        return Rect(left: left, right: right, top: top, bottom: bottom)
+        // Don't use the initializer that checks its values: it would crash on NaN.
+        return Rect(x: left, y: top, width: right - left, height: bottom - top)
     }
 
     /// Returns the largest rectangle that is completely contained in both this rectangle and the specified rectangle.

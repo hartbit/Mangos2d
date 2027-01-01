@@ -243,4 +243,16 @@ struct RectTests {
             #expect(!rect.contains(Point(x: 25, y: 26)))
         }
     }
+
+    @MainActor
+    struct NaNTests {
+        @Test func unionAcceptsNaN() {
+            let invalid = Rect(x: .nan, y: .nan, width: 10, height: 10)
+            let valid = Rect(x: 0, y: 0, width: 10, height: 10)
+
+            // The result is meaningless, but computing it must not crash.
+            _ = invalid.formUnion(valid)
+            _ = valid.formUnion(invalid)
+        }
+    }
 }
