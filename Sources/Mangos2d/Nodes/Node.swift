@@ -567,9 +567,9 @@ extension Node {
             }
 
         default:
-            let regex = convertWildcardToRegex(head)
+            let pattern = NamePattern(head)
 
-            if recursive && tail == nil && (self.name ?? "").wholeMatch(of: regex) != nil {
+            if recursive && tail == nil && pattern.matches(self.name ?? "") {
                 var stop = false
                 block(self, &stop)
                 if stop {
@@ -578,7 +578,7 @@ extension Node {
             }
 
             for child in children {
-                if child.name?.wholeMatch(of: regex) != nil {
+                if let childName = child.name, pattern.matches(childName) {
                     if let tail {
                         if !child.enumerateChildren(
                             withName: tail, recursive: isTailRecursive, using: block)
@@ -616,13 +616,6 @@ extension Node {
         children.remove(at: index)
         childrenUpdateCount += 1
         child.removeFromHierarchy()
-    }
-
-    private func convertWildcardToRegex(_ pattern: Substring) -> Regex<Substring> {
-        let regex = String(pattern)
-            .replacing(/[.+?^$(){}|\\]/, with: "\\$0")
-            .replacing(/\*/, with: ".*")
-        return try! Regex(regex)
     }
 
     /// Clears the parent of the node, without calling `onExit()`.
@@ -906,6 +899,87 @@ extension Node {
         isInheritedHiddenDirty = true
         for child in children {
             child.setInheritedHiddenDirty()
+        }
+    }
+}
+
+//MARK: - Name Matching
+
+/// A pattern for node names, in which `*` stands for any number of characters, and `[a1]` or `[0-9]` for one
+/// character of a set. A `[` that doesn't start a set stands for itself.
+private struct NamePattern {
+    private enum Element {
+        case wildcard
+        case character(Character)
+        case set([ClosedRange<Character>])
+
+        func matches(_ character: Character) -> Bool {
+            switch self {
+            case .wildcard: false
+            case .character(let expected): character == expected
+            case .set(let ranges): ranges.contains { $0.contains(character) }
+            }
+        }
+    }
+
+    private let elements: [Element]
+
+    init(_ pattern: Substring) {
+        var elements: [Element] = []
+        var rest = pattern
+        while let character = rest.popFirst() {
+            if character == "*" {
+                elements.append(.wildcard)
+            } else if character == "[", let end = rest.firstIndex(of: "]"), end > rest.startIndex {
+                elements.append(.set(Self.ranges(in: rest[..<end])))
+                rest = rest[end...].dropFirst()
+            } else {
+                elements.append(.character(character))
+            }
+        }
+        self.elements = elements
+    }
+
+    private static func ranges(in set: Substring) -> [ClosedRange<Character>] {
+        var ranges: [ClosedRange<Character>] = []
+        var rest = set
+        while let first = rest.popFirst() {
+            if rest.first == "-", let last = rest.dropFirst().first {
+                ranges.append(min(first, last)...max(first, last))
+                rest = rest.dropFirst(2)
+            } else {
+                ranges.append(first...first)
+            }
+        }
+        return ranges
+    }
+
+    /// Returns whether the pattern matches the whole name.
+    func matches(_ name: String) -> Bool {
+        var index = name.startIndex
+        var elementIndex = 0
+        // Where to resume from after a mismatch: after the last wildcard, and after the characters it stands for.
+        var lastWildcard: (nextElement: Int, end: String.Index)?
+
+        while index < name.endIndex {
+            if elementIndex < elements.count, case .wildcard = elements[elementIndex] {
+                elementIndex += 1
+                lastWildcard = (elementIndex, index)
+            } else if elementIndex < elements.count, elements[elementIndex].matches(name[index]) {
+                elementIndex += 1
+                name.formIndex(after: &index)
+            } else if let wildcard = lastWildcard {
+                // Let the wildcard stand for one more character.
+                index = name.index(after: wildcard.end)
+                elementIndex = wildcard.nextElement
+                lastWildcard = (elementIndex, index)
+            } else {
+                return false
+            }
+        }
+
+        return elements[elementIndex...].allSatisfy {
+            if case .wildcard = $0 { true } else { false }
         }
     }
 }

@@ -291,3 +291,28 @@ struct SceneRedirectTests {
         director.presentScene(nil)
     }
 }
+
+@MainActor
+struct NodeNamePatternTests {
+    @Test(arguments: [
+        ("player", "player", true), ("player", "player2", false), ("player", "play", false),
+        ("*", "anything", true), ("*", "", true), ("", "", true), ("", "a", false),
+        ("player*", "player12", true), ("*player", "my player", true), ("a*b*c", "aXbXbc", true),
+        ("a*b*c", "acb", false), ("*ab", "aab", true), ("a**b", "ab", true), ("*", "two\nlines", true),
+        ("item[12]", "item2", true), ("item[12]", "item3", false), ("[a-cx]*", "book", true), ("[a-cx]", "x", true),
+        ("[c-a]", "b", true), ("[a-]", "-", true), ("[^a]", "b", false),
+        ("item[1", "item[1", true), ("item[]", "item[]", true), ("item]", "item]", true), ("item[*", "item[42]", true),
+        ("a.c", "abc", false), ("a+(b)?{1}^$|\\", "a+(b)?{1}^$|\\", true), ("é*", "école", true),
+    ])
+    func matchesNames(pattern: String, name: String, matches: Bool) {
+        let parent = Node()
+        let child = Node()
+        child.name = name
+        parent.addChild(child)
+
+        var found = false
+        parent.enumerateChildren(withName: pattern) { _, _ in found = true }
+
+        #expect(found == matches)
+    }
+}
