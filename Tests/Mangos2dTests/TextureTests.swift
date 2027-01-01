@@ -18,8 +18,8 @@ struct TextureTests {
             let mockSurface = createMockSurface(width: 100, height: 50)
             given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
 
-            let texture1 = TextureCache.shared.addTexture(atPath: "test_sprite.png")
-            let texture2 = TextureCache.shared.addTexture(atPath: "test_sprite.png")
+            let texture1 = try TextureCache.shared.addTexture(atPath: "test_sprite.png")
+            let texture2 = try TextureCache.shared.addTexture(atPath: "test_sprite.png")
 
             #expect(texture1 === texture2)
         }

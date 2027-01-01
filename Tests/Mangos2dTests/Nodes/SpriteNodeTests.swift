@@ -45,7 +45,7 @@ struct SpriteNodeTests {
             let mockSurface = createMockSurface(width: 120, height: 80)
             given(mockSDL).loadImage(at: .any).willReturn(mockSurface)
 
-            let sprite = SpriteNode(textureAtPath: "test_image.png")
+            let sprite = try SpriteNode(textureAtPath: "test_image.png")
 
             #expect(sprite.size.width.isApproximatelyEqual(to: 120))
             #expect(sprite.size.height.isApproximatelyEqual(to: 80))
@@ -714,3 +714,22 @@ struct SpriteNodeTests {
     }
 }
 
+// Exit tests aren't available on Android.
+#if !os(Android)
+struct SpriteFrameMisuseTests {
+    @Test
+    func missingImageCrashesWithThePath() async {
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) { @MainActor in
+            let frame = SpriteFrame(
+                texturePath: "/missing.png",
+                frame: .zero,
+                rotated: false,
+                offset: .zero,
+                originalSize: .zero
+            )
+            _ = SpriteNode(spriteFrame: frame)
+        }
+        expectMessage("/missing.png: ", in: result)
+    }
+}
+#endif

@@ -21,7 +21,7 @@ struct TextureCacheTests {
 
             let cache = TextureCache.shared
 
-            let addedTexture = cache.addTexture(atPath: "default_key.png")
+            let addedTexture = try cache.addTexture(atPath: "default_key.png")
             let retrievedTexture = cache.texture(forKey: "default_key.png")
             
             #expect(addedTexture === retrievedTexture)
@@ -34,8 +34,8 @@ struct TextureCacheTests {
 
             let cache = TextureCache.shared
 
-            let firstTexture = cache.addTexture(atPath: "cached.png")
-            let secondTexture = cache.addTexture(atPath: "cached.png")
+            let firstTexture = try cache.addTexture(atPath: "cached.png")
+            let secondTexture = try cache.addTexture(atPath: "cached.png")
             
             #expect(firstTexture === secondTexture)
         }
@@ -47,8 +47,8 @@ struct TextureCacheTests {
 
             let cache = TextureCache.shared
 
-            let texture1 = cache.addTexture(atPath: "new1.png")
-            let texture2 = cache.addTexture(atPath: "new2.png")
+            let texture1 = try cache.addTexture(atPath: "new1.png")
+            let texture2 = try cache.addTexture(atPath: "new2.png")
             
             #expect(texture1 !== texture2)
         }
@@ -69,7 +69,7 @@ struct TextureCacheTests {
             given(mockSDL).loadImage(at: .value("sprite@2x.png")).willReturn(mockSurface)
 
             let cache = TextureCache.shared
-            let texture = cache.addTexture(atPath: "sprite.png")
+            let texture = try cache.addTexture(atPath: "sprite.png")
 
             #expect(texture.contentScaleFactor == 2)
         }
@@ -81,7 +81,7 @@ struct TextureCacheTests {
             given(mockSDL).loadImage(at: .value("sprite@2x.png")).willReturn(mockSurface)
 
             let cache = TextureCache.shared
-            let texture = cache.addTexture(atExactPath: "sprite@2x.png")
+            let texture = try cache.addTexture(atExactPath: "sprite@2x.png")
 
             // Should not have called getPathInfo since resolution is skipped
             verify(mockSDL).getPathInfo(at: .any).called(0)
@@ -96,7 +96,7 @@ struct TextureCacheTests {
             given(mockSDL).loadImage(at: .value("sprite@2x.png")).willReturn(mockSurface)
 
             let cache = TextureCache.shared
-            let texture1 = cache.addTexture(atPath: "sprite.png")
+            let texture1 = try cache.addTexture(atPath: "sprite.png")
             let texture2 = cache.texture(forKey: "sprite.png")
 
             #expect(texture1 === texture2)
@@ -128,7 +128,7 @@ struct TextureCacheTests {
 
             let cache = TextureCache.shared
 
-            _ = cache.addTexture(atPath: "same.png")
+            _ = try cache.addTexture(atPath: "same.png")
             let texture1 = cache.texture(forKey: "same.png")
             let texture2 = cache.texture(forKey: "same.png")
             
@@ -153,7 +153,7 @@ struct TextureCacheTests {
 
             // Set texture and let it go out of scope
             do {
-                let _ = cache.addTexture(atPath: "weak_test.png")
+                let _ = try cache.addTexture(atPath: "weak_test.png")
             } // texture is deallocated here, should destroy surface
             
             // Surface should have been destroyed when texture was deallocated
@@ -169,11 +169,11 @@ struct TextureCacheTests {
             
             // Create first texture and release it
             do {
-                let _ = cache.addTexture(atPath: "lifecycle.png")
+                let _ = try cache.addTexture(atPath: "lifecycle.png")
             }
             
             // Add texture again - should create new instance
-            let _ = cache.addTexture(atPath: "lifecycle.png")
+            let _ = try cache.addTexture(atPath: "lifecycle.png")
             
             // Should have loaded the image twice (once for each texture instance)
             verify(mockSDL).loadImage(at: .value("lifecycle.png")).called(2)
@@ -196,7 +196,7 @@ struct TextureCacheTests {
 
             let cache = TextureCache.shared
 
-            cache.addTexture(atPath: "remove_test.png")
+            try cache.addTexture(atPath: "remove_test.png")
             cache.removeTexture(forKey: "remove_test.png")
             let texture2 = cache.texture(forKey: "remove_test.png")
             
@@ -211,8 +211,8 @@ struct TextureCacheTests {
 
             let cache = TextureCache.shared
 
-            cache.addTexture(atPath: "clear1.png")
-            cache.addTexture(atPath: "clear2.png")
+            try cache.addTexture(atPath: "clear1.png")
+            try cache.addTexture(atPath: "clear2.png")
 
             cache.removeAllTextures()
             
@@ -231,8 +231,8 @@ struct TextureCacheTests {
 
             let cache = TextureCache.shared
 
-            let texture1 = cache.addTexture(atPath: "keep1.png")
-            cache.addTexture(atPath: "remove2.png")
+            let texture1 = try cache.addTexture(atPath: "keep1.png")
+            try cache.addTexture(atPath: "remove2.png")
 
             cache.removeTexture(forKey: "remove2.png")
             
@@ -244,6 +244,18 @@ struct TextureCacheTests {
             #expect(removedTexture2 == nil)
         }
     }
+
+    @MainActor
+    struct InvalidImageTests {
+        @Test
+        func throwsAnErrorWithThePath() {
+            Director.shared.displayScale = 1
+            given(mockSDL).loadImage(at: .any).willThrow(SDLError(message: "Unsupported image format"))
+
+            let error = #expect(throws: AssetError.self) { try TextureCache.shared.addTexture(atPath: "bad.png") }
+            #expect(error?.description == "bad.png: SDL failed: Unsupported image format")
+            #expect(TextureCache.shared.texture(forKey: "bad.png") == nil)
+            #expect(throws: AssetError.self) { try SpriteNode(textureAtPath: "bad.png") }
+        }
+    }
 }
-
-

@@ -8,7 +8,7 @@ import Mockable
 internal protocol SDL {
     func getPathInfo(at path: String) -> SDL_PathInfo?
     func loadFile(at path: String) throws -> Data
-    func loadImage(at path: String) -> UnsafeMutablePointer<SDL_Surface>
+    func loadImage(at path: String) throws -> UnsafeMutablePointer<SDL_Surface>
     func destroySurface(_ surface: UnsafeMutablePointer<SDL_Surface>)
     func destroyTexture(_ texture: UnsafeMutablePointer<SDL_Texture>)
 
@@ -58,8 +58,8 @@ internal class RealSDL: SDL {
         })
     }
 
-    func loadImage(at path: String) -> UnsafeMutablePointer<SDL_Surface> {
-        return try! sdlCall(IMG_Load(path))
+    func loadImage(at path: String) throws -> UnsafeMutablePointer<SDL_Surface> {
+        return try sdlCall(IMG_Load(path))
     }
 
     func destroySurface(_ surface: UnsafeMutablePointer<SDL_Surface>) {

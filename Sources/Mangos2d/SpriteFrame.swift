@@ -25,7 +25,7 @@ public struct SpriteFrame {
     public var texture: Texture {
         switch textureSource {
         case .path(let path):
-            return TextureCache.shared.addTexture(atExactPath: path)
+            return try! TextureCache.shared.addTexture(atExactPath: path)
         case .reference(let texture):
             return texture
         }
