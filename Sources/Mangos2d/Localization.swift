@@ -9,7 +9,7 @@ import Foundation
 /// ## Usage
 /// ```swift
 /// // Load at startup
-/// Localization.shared.load(fromDirectoryAtPath: "Assets/Localizations", defaultLanguage: "en")
+/// try Localization.shared.load(fromDirectoryAtPath: "Assets/Localizations", defaultLanguage: "en")
 ///
 /// // Look up strings
 /// let title = Localization.shared.string(forKey: "menu_play")
@@ -33,15 +33,17 @@ public final class Localization {
     /// Loads localization files from the specified directory.
     ///
     /// Loads the default language as a fallback, then attempts to find and load
-    /// the user's preferred language based on system locale settings.
+    /// the user's preferred language based on system locale settings. If the file of the
+    /// preferred language is invalid, an error is logged and the default language is used.
     ///
     /// - Parameters:
     ///   - directoryPath: The path to the directory containing `{lang}.json` files.
     ///   - defaultLanguage: The language code to use as a fallback (e.g. `"en"`).
-    public func load(fromDirectoryAtPath directoryPath: String, defaultLanguage: String) {
+    /// - Throws: An ``AssetError`` if the file of the default language is missing or invalid.
+    public func load(fromDirectoryAtPath directoryPath: String, defaultLanguage: String) throws {
         // Load fallback strings
         let fallbackPath = "\(directoryPath)/\(defaultLanguage).json"
-        fallbackStrings = loadStrings(at: fallbackPath)
+        fallbackStrings = try loadStrings(at: fallbackPath)
 
         // Get user's preferred locales
         let locales = sdl.getPreferredLocales()
@@ -51,8 +53,13 @@ public final class Localization {
             for candidate in candidates(for: locale) {
                 let candidatePath = "\(directoryPath)/\(candidate).json"
                 if sdl.getPathInfo(at: candidatePath) != nil {
-                    strings = loadStrings(at: candidatePath)
-                    logInfo("Localization: resolved language '\(candidate)'")
+                    do {
+                        strings = try loadStrings(at: candidatePath)
+                        logInfo("Localization: resolved language '\(candidate)'")
+                    } catch {
+                        strings = fallbackStrings
+                        logError("Localization: using default language '\(defaultLanguage)', as \(error)")
+                    }
                     return
                 }
             }
@@ -86,14 +93,9 @@ public final class Localization {
 
     // MARK: - Private
 
-    private func loadStrings(at path: String) -> [String: String] {
-        let data = try! sdl.loadFile(at: path)
-        do {
-            let decoded = try JSONDecoder().decode([String: String].self, from: data)
-            return decoded
-        } catch {
-            logError("Localization: failed to parse \(path): \(error)")
-            return [:]
+    private func loadStrings(at path: String) throws -> [String: String] {
+        return try loadingAsset(at: path) {
+            try JSONDecoder().decode([String: String].self, from: sdl.loadFile(at: path))
         }
     }
 
