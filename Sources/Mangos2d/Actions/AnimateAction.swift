@@ -54,7 +54,7 @@ private struct AnimateAction: TypedAction {
 
         let frameIndex = isComplete
             ? frames.count - 1
-            : min(Int(context.elapsedTime / timePerFrame), frames.count - 1)
+            : frameIndex(at: context.elapsedTime)
 
         if frameIndex != context.currentFrameIndex {
             apply(frame: frames[frameIndex], to: sprite, originalOffset: context.originalOffset)
@@ -63,6 +63,12 @@ private struct AnimateAction: TypedAction {
     }
 
     // MARK: - Helpers
+
+    /// Timing functions such as "back" can start with a negative time, which shows the first frame.
+    private func frameIndex(at time: TimeInterval) -> Int {
+        let position = time / timePerFrame
+        return position > 0 ? Int(min(position, Double(frames.count - 1))) : 0
+    }
 
     private func apply(frame: SpriteFrame, to sprite: SpriteNode, originalOffset: Point) {
         sprite.spriteFrame = frame
