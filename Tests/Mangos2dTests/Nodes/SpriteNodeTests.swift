@@ -718,6 +718,14 @@ struct SpriteNodeTests {
 #if !os(Android)
 struct SpriteFrameMisuseTests {
     @Test
+    func unknownFrameNameCrashesWithTheName() async {
+        let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) { @MainActor in
+            _ = SpriteNode(spriteFrameNamed: "Coin")
+        }
+        expectMessage("There is no sprite frame named 'Coin' in the cache", in: result)
+    }
+
+    @Test
     func missingImageCrashesWithThePath() async {
         let result = await #expect(processExitsWith: .failure, observing: [\.standardErrorContent]) { @MainActor in
             let frame = SpriteFrame(

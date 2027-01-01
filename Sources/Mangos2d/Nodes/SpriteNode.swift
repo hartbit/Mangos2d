@@ -86,7 +86,9 @@ open class SpriteNode: Node, @MainActor RenderableNode {
     /// - Note: This loads the sprite frame through `SpriteFrameCache.shared.spriteFrame(named:)`.
     ///   Will crash if the cache does not contain a sprite frame with that name.
     public convenience init(spriteFrameNamed name: String) {
-        let spriteFrame = SpriteFrameCache.shared.spriteFrame(named: name)!
+        guard let spriteFrame = SpriteFrameCache.shared.spriteFrame(named: name) else {
+            fatalError("There is no sprite frame named '\(name)' in the cache")
+        }
         self.init(spriteFrame: spriteFrame)
     }
 
