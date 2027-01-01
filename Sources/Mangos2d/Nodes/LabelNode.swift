@@ -235,6 +235,7 @@ public class LabelNode: Node, @MainActor RenderableNode {
             sdl.setFontLineSkip(font.sdlFont, lineSpacing)
             sdl.setFontWrapAlignment(font.sdlFont, horizontalAlignment.ttfAlignment)
             let surface = sdl.renderFont(font.sdlFont, text: text, color: color, wrapWidth: wrapWidth)
+            defer { sdl.destroySurface(surface) }
             return renderer.createTexture(from: surface)
         }
     }

@@ -96,6 +96,7 @@ struct RenderComponentTests {
         @Test
         func setsBlendModeAroundRenderWhenNoTexture() {
             given(mockSDL).destroyTexture(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
 
             let renderer = MockRenderer()
             var callOrder: [String] = []
@@ -119,6 +120,7 @@ struct RenderComponentTests {
         @Test
         func doesNotSetBlendModeWhenTextured() {
             given(mockSDL).destroyTexture(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
 
             let renderer = MockRenderer()
             let mockTexture = createMockSDLTexture()

@@ -302,6 +302,17 @@ struct LabelNodeTests {
         }
 
         @Test
+        func destroysSurfaceOnceUploaded() async throws {
+            given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(Size(width: 40, height: 20))
+            label.text = "Test"
+
+            label.render(with: mockRenderer)
+            label.render(with: mockRenderer)
+
+            verify(mockSDL).destroySurface(.value(mockSurface)).called(1)
+        }
+
+        @Test
         func rendersTextWithWrapping() async throws {
             given(mockSDL).getFontStringSize(.any, text: .any, wrapWidth: .any).willReturn(.zero)
 

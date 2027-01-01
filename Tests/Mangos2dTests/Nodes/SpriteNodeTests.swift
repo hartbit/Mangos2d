@@ -79,6 +79,7 @@ struct SpriteNodeTests {
 
         init() {
             given(mockSDL).destroyTexture(.any).willReturn()
+            given(mockSDL).destroySurface(.any).willReturn()
 
             mockRenderer = MockRenderer()
             mockTexture = createMockSDLTexture(width: 270, height: 280)

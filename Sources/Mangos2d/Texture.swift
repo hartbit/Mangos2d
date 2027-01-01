@@ -56,6 +56,7 @@ internal extension Texture {
         case .surface(let surface):
             let texture = renderer.createTexture(from: surface)
             state = .texture(texture)
+            sdl.destroySurface(surface)
             return texture
         case .texture(let texture):
             return texture
