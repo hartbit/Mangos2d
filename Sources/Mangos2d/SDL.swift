@@ -18,7 +18,7 @@ internal protocol SDL {
     func copyFont(_ font: OpaquePointer) -> OpaquePointer
     func getFontFamilyName(_ font: OpaquePointer) -> String?
     func getFontSize(_ font: OpaquePointer) -> Float
-    func setFontSize(_ font: OpaquePointer, _ size: Float)
+    func setFontSize(_ font: OpaquePointer, _ size: Float) throws
     func getFontStyle(_ font: OpaquePointer) -> TTF_FontStyleFlags
     func setFontStyle(_ font: OpaquePointer, _ size: TTF_FontStyleFlags)
     func getFontLineSkip(_ font: OpaquePointer) -> Int
@@ -92,8 +92,8 @@ internal class RealSDL: SDL {
         return try! sdlCall(TTF_GetFontSize(font))
     }
 
-    func setFontSize(_ font: OpaquePointer, _ size: Float) {
-        try! sdlCall(TTF_SetFontSize(font, size))
+    func setFontSize(_ font: OpaquePointer, _ size: Float) throws {
+        try sdlCall(TTF_SetFontSize(font, size))
     }
 
     func getFontStyle(_ font: OpaquePointer) -> TTF_FontStyleFlags {
