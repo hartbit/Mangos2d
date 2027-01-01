@@ -37,6 +37,7 @@ internal protocol SDL {
     func getPrefPath(org: String, app: String) -> String
     func saveFile(data: Data, at path: String) throws
     func createDirectory(at path: String) throws
+    func renamePath(_ path: String, to newPath: String) throws
 
     // Locale
     func getPreferredLocales() -> [(language: String, country: String?)]
@@ -188,6 +189,10 @@ internal class RealSDL: SDL {
 
     func createDirectory(at path: String) throws {
         try sdlCall(SDL_CreateDirectory(path))
+    }
+
+    func renamePath(_ path: String, to newPath: String) throws {
+        try sdlCall(SDL_RenamePath(path, newPath))
     }
 
     func getPreferredLocales() -> [(language: String, country: String?)] {

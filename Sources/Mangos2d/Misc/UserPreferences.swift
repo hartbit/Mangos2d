@@ -348,7 +348,9 @@ fileprivate actor FileStorage {
     nonisolated static func write(_ object: [String: Sendable], to filePath: String) {
         do {
             let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
-            try sdl.saveFile(data: data, at: filePath)
+            let temporaryPath = filePath + ".tmp"
+            try sdl.saveFile(data: data, at: temporaryPath)
+            try sdl.renamePath(temporaryPath, to: filePath)
         } catch {
             logError("Failed to save preferences to \(filePath): \(error)")
         }

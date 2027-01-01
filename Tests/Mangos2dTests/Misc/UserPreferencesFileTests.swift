@@ -48,4 +48,35 @@ final class UserPreferencesFileTests {
 
         #expect(UserPreferences(filePath: path).string(forKey: "key") == "value")
     }
+
+    @Test
+    func savingReplacesTheFileAndLeavesNoOther() async throws {
+        let prefs = UserPreferences(filePath: path)
+        for value in ["first", "second"] {
+            prefs.set(value, forKey: "key")
+            prefs.save()
+        }
+        await prefs.cancelPendingSaveForUnitTests()
+
+        #expect(UserPreferences(filePath: path).string(forKey: "key") == "second")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: directory.path) == ["preferences.json"])
+    }
+}
+
+@Suite(.mockingSDL)
+@MainActor
+struct UserPreferencesInterruptedSaveTests {
+    @Test
+    func failedWriteLeavesTheFileUntouched() async {
+        given(mockSDL).getPathInfo(at: .any).willReturn(nil)
+        given(mockSDL).saveFile(data: .any, at: .any).willThrow(SDLError(message: "Disk full"))
+        let prefs = UserPreferences(filePath: "preferences.json")
+
+        prefs.set("value", forKey: "key")
+        prefs.save()
+        await prefs.cancelPendingSaveForUnitTests()
+
+        verify(mockSDL).saveFile(data: .any, at: .value("preferences.json")).called(0)
+        verify(mockSDL).renamePath(.any, to: .any).called(0)
+    }
 }

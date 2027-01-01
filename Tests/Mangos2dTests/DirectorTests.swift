@@ -225,6 +225,8 @@ struct DirectorTests {
                 .willReturn(Data("{}".utf8))
             given(mockSDL).saveFile(data: .any, at: .any)
                 .willProduce { _, _ in }
+            given(mockSDL).renamePath(.any, to: .any)
+                .willProduce { _, _ in }
         }
 
         /// Dispatches a bare lifecycle event (no payload) through the Director.
@@ -241,6 +243,8 @@ struct DirectorTests {
             _ = UserPreferences.standard
             mockSDL.reset()
             given(mockSDL).saveFile(data: .any, at: .any)
+                .willProduce { _, _ in }
+            given(mockSDL).renamePath(.any, to: .any)
                 .willProduce { _, _ in }
         }
 
