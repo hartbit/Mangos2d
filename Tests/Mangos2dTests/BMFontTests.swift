@@ -641,16 +641,6 @@ struct BMFontTests {
             #expect(try makeFont().common.alphaChnl == nil)
         }
 
-        @Test(arguments: [#"letter="""#, "letter="])
-        func throwsForEmptyLetter(letter: String) {
-            #expect(throws: (any Error).self) { try makeFont(chars: [char(id: "65", letter)]) }
-        }
-
-        @Test
-        func absentLetterIsNil() throws {
-            #expect(try makeFont(chars: [char(id: "65")]).chars["A"]?.letter == nil)
-        }
-
         @Test(arguments: ["55296", "1114112", "4294967295", "-2", "-10"])
         func throwsForIdsThatAreNotScalars(id: String) {
             #expect(throws: (any Error).self) { try makeFont(chars: [char(id: id)]) }
@@ -809,11 +799,14 @@ struct BMFontTests {
             #expect(throws: BMFontError.self) { try makeFont(pages: pages, chars: [char(id: "-1", page: 4)]) }
         }
 
-        @Test
-        func parsesQuoteLetter() throws {
-            let font = try makeFont(chars: [char(id: "34", #"letter=""""#), char(id: "65", #"letter="A""#)])
-            #expect(font.chars["\""]?.letter == "\"")
-            #expect(font.chars["A"]?.letter == "A")
+        /// Some tools add a `letter` property, which isn't in the official format.
+        @Test(arguments: [
+            #"letter="A""#, #"letter="""#, "letter=", #"letter=" ""#, #"letter="space""#, #"letter=""""#, #"letter="\""#,
+            #"letter="=""#,
+        ])
+        func ignoresLetter(letter: String) throws {
+            let font = try makeFont(chars: [char(id: "34", letter), char(id: "65")])
+            #expect(Set(font.chars.keys) == ["\"", "A"])
         }
 
         @Test

@@ -160,9 +160,6 @@ public struct BMFont: Equatable, Sendable {
 
         /// Texture channel where the chracter image is found.
         public let chnl: Channel
-
-        /// The character.
-        public let letter: Character?
     }
 
     public struct Kerning: Equatable, Sendable {
@@ -229,7 +226,8 @@ extension BMFont {
     private struct ValueParser: Parser {
         var body: some Parser<Substring, Substring> {
             OneOf {
-                // The quote character, which isn't escaped: `letter="""`.
+                // Some tools add a `letter` property to characters, which isn't in the official format. It's ignored, but
+                // has to be parsed, and the quote character isn't escaped: `letter="""`.
                 "\"\"\"".map { "\""[...] }
                 Parse {
                   "\""
@@ -521,7 +519,6 @@ extension BMFont {
                 Property("xadvance") { Int16.parser() }
                 Property("page") { UInt8.parser() }
                 Property("chnl") { UInt8.parser().map(.representing(Char.Channel.self)) }
-                OptionalProperty("letter") { First() }
             }.map {
                 (id: $0.0, char: Char(
                     id: $0.0 ?? "\u{FFFD}",
@@ -533,8 +530,7 @@ extension BMFont {
                     yoffset: $0.6,
                     xadvance: $0.7,
                     page: $0.8,
-                    chnl: $0.9,
-                    letter: $0.10
+                    chnl: $0.9
                 ))
             }
         }

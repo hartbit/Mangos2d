@@ -268,8 +268,7 @@ private func createSampleBMFont(face: String = "Test Font", size: UInt16 = 32) -
         yoffset: 0,
         xadvance: 32,
         page: 0,
-        chnl: [],
-        letter: "A"
+        chnl: []
     )
     
     let kerning = BMFont.Kerning(
