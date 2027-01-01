@@ -34,7 +34,7 @@ internal protocol SDL {
     func getWindowSafeArea(_ window: OpaquePointer?) throws -> Rect
 
     // Filesystem
-    func getPrefPath(org: String, app: String) -> String
+    func getPrefPath(org: String, app: String) throws -> String
     func saveFile(data: Data, at path: String) throws
     func createDirectory(at path: String) throws
     func renamePath(_ path: String, to newPath: String) throws
@@ -172,8 +172,8 @@ internal class RealSDL: SDL {
         )
     }
 
-    func getPrefPath(org: String, app: String) -> String {
-        let cPath = try! sdlCall(SDL_GetPrefPath(org, app))
+    func getPrefPath(org: String, app: String) throws -> String {
+        let cPath = try sdlCall(SDL_GetPrefPath(org, app))
         defer { SDL_free(cPath) }
         return String(cString: cPath)
     }

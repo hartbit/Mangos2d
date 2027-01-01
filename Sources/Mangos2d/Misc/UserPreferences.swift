@@ -31,7 +31,9 @@ public final class UserPreferences {
     /// The shared preferences instance.
     public static let standard = UserPreferences()
 
-    private let storage: FileStorage
+    /// Where preferences are saved, or nil if the device has no folder for them, in which case they only last
+    /// until the game quits.
+    private let storage: FileStorage?
     private var defaults: [String: Sendable] = [:]
     private var values: [String: Sendable] = [:]
     /// The number of changes, so that an older version of the values never replaces a newer one on disk.
@@ -39,13 +41,22 @@ public final class UserPreferences {
     private var saveTask: Task<Void, Never>?
 
     internal convenience init() {
-        let prefPath = sdl.getPrefPath(org: Director.shared.orgName, app: Director.shared.appName)
-        self.init(filePath: prefPath + "preferences.json")
+        do {
+            let prefPath = try sdl.getPrefPath(org: Director.shared.orgName, app: Director.shared.appName)
+            self.init(filePath: prefPath + "preferences.json")
+        } catch {
+            logError("No folder to save preferences in, they will be lost when the game quits: \(error)")
+            self.init(storage: nil)
+        }
     }
 
-    internal init(filePath: String) {
-        storage = FileStorage(filePath: filePath)
-        values = storage.load()
+    internal convenience init(filePath: String) {
+        self.init(storage: FileStorage(filePath: filePath))
+    }
+
+    private init(storage: FileStorage?) {
+        self.storage = storage
+        values = storage?.load() ?? [:]
     }
 
     // MARK: - Register Defaults
@@ -201,14 +212,14 @@ public final class UserPreferences {
     /// games normally don't need to.
     public func save() {
         cancelPendingSave()
-        storage.write(values, revision: revision)
+        storage?.write(values, revision: revision)
     }
 
     // MARK: - Internal Helpers
 
     func cancelPendingSaveForUnitTests() async {
         cancelPendingSave()
-        await storage.cancelPendingSave()
+        await storage?.cancelPendingSave()
     }
 
     // MARK: - Private Helpers
@@ -221,7 +232,8 @@ public final class UserPreferences {
     private func saveAsync() {
         revision += 1
         cancelPendingSave()
-        saveTask = Task { [storage] in
+        guard let storage else { return }
+        saveTask = Task {
             guard !Task.isCancelled else { return }
             await storage.save(values, revision: revision)
             saveTask = nil

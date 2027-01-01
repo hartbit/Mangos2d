@@ -157,6 +157,23 @@ struct UserPreferencesMisuseTests {
 
 @Suite(.mockingSDL)
 @MainActor
+struct UserPreferencesWithoutFolderTests {
+    @Test
+    func keepsPreferencesInMemory() async {
+        given(mockSDL).getPrefPath(org: .any, app: .any).willThrow(SDLError(message: "No folder"))
+        let prefs = UserPreferences()
+
+        prefs.set("value", forKey: "key")
+        prefs.save()
+        await prefs.cancelPendingSaveForUnitTests()
+
+        #expect(prefs.string(forKey: "key") == "value")
+        verify(mockSDL).saveFile(data: .any, at: .any).called(0)
+    }
+}
+
+@Suite(.mockingSDL)
+@MainActor
 struct UserPreferencesInterruptedSaveTests {
     @Test
     func failedWriteLeavesTheFileUntouched() async {
