@@ -21,7 +21,12 @@ public struct Color: Equatable, Sendable {
     public let alpha: Double
 
     internal var sdlColor: SDL_Color {
-        return SDL_Color(r: UInt8(red * 255), g: UInt8(green * 255), b: UInt8(blue * 255), a: UInt8(alpha * 255))
+        // Components outside of 0-1 are valid when drawing on the GPU, but don't fit in a byte.
+        func byte(_ component: Double) -> UInt8 {
+            // Unlike `min` and `max`, these also replace NaN.
+            return UInt8(Double.minimum(.maximum(component, 0), 1) * 255)
+        }
+        return SDL_Color(r: byte(red), g: byte(green), b: byte(blue), a: byte(alpha))
     }
 
     internal var sdlFColor: SDL_FColor {
