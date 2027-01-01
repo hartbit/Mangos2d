@@ -142,19 +142,16 @@ struct MockSDLTrait: TestTrait, SuiteTrait, TestScoping {
                 mockSDL.reset()
                 sdl = realSDL
                 
-                // TODO: Get rid of the Task.detached once we move to Swift 6.4
-                Task.detached {
-                    await MainActor.run {
-                        // Reset state so the shared singleton doesn't leak across tests.
-                        Director.shared.displayScale = 1
-                        Director.shared.minAspectRatio = nil
-                        Director.shared.maxAspectRatio = nil
-                        Director.shared.aspectRatioMode = .window
-                        Director.shared.isBoxed = false
-                        Director.shared.fullWindowSize = .zero
-                        Director.shared.viewport = .zero
-                        Director.shared.safeArea = .zero
-                    }
+                await MainActor.run {
+                    // Reset state so the shared singleton doesn't leak across tests.
+                    Director.shared.displayScale = 1
+                    Director.shared.minAspectRatio = nil
+                    Director.shared.maxAspectRatio = nil
+                    Director.shared.aspectRatioMode = .window
+                    Director.shared.isBoxed = false
+                    Director.shared.fullWindowSize = .zero
+                    Director.shared.viewport = .zero
+                    Director.shared.safeArea = .zero
                 }
             }
             
