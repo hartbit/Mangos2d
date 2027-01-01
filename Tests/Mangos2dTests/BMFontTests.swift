@@ -810,6 +810,13 @@ struct BMFontTests {
         }
 
         @Test
+        func parsesQuoteLetter() throws {
+            let font = try makeFont(chars: [char(id: "34", #"letter=""""#), char(id: "65", #"letter="A""#)])
+            #expect(font.chars["\""]?.letter == "\"")
+            #expect(font.chars["A"]?.letter == "A")
+        }
+
+        @Test
         func emptyCharsetIsNil() throws {
             #expect(try makeFont().info.charset == nil)
         }

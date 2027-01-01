@@ -229,6 +229,8 @@ extension BMFont {
     private struct ValueParser: Parser {
         var body: some Parser<Substring, Substring> {
             OneOf {
+                // The quote character, which isn't escaped: `letter="""`.
+                "\"\"\"".map { "\""[...] }
                 Parse {
                   "\""
                   Prefix { $0 != "\"" }
