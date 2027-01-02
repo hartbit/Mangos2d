@@ -59,7 +59,15 @@ internal class RealSDL: SDL {
     }
 
     func loadImage(at path: String) throws -> UnsafeMutablePointer<SDL_Surface> {
-        return try sdlCall(IMG_Load(path))
+        // On Apple platforms, `IMG_Load` decodes PNG files with ImageIO, which multiplies colors by their alpha.
+        // SDL_image reverses it, but the colors of partly transparent pixels are rounded, and those of fully
+        // transparent pixels become black. `SDL_LoadPNG` keeps them, and decodes the same way on all platforms.
+        // SDL only recommends it for trusted files, such as those that ship with the game.
+        if path.lowercased().hasSuffix(".png") {
+            return try sdlCall(SDL_LoadPNG(path))
+        } else {
+            return try sdlCall(IMG_Load(path))
+        }
     }
 
     func destroySurface(_ surface: UnsafeMutablePointer<SDL_Surface>) {
