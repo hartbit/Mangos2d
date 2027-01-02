@@ -131,7 +131,7 @@ GraviMaze has the up-to-date, working setup to copy from.
   - [ ] Setting up an Android game
   - [ ] Core concepts: director, scenes, nodes, actions and transitions
   - [ ] Assets and `@2x`/`@3x` resolution variants
-  - [ ] Sprite sheets with the TexturePacker exporter
+  - [x] Sprite sheets, with the `pack-sprites` command (`Docs/SPRITE_SHEETS.md`)
   - [ ] Fonts and localization
   - [ ] Releasing on the App Store and Google Play
 - [x] Correct `CLAUDE.md`, which still referred to `Dependencies/SDL3*` paths.

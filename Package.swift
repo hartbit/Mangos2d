@@ -38,6 +38,11 @@ let package = Package(
             name: "SDL",
             targets: ["SDL"]
         ),
+        // Lets games run the tool with `swift run pack-sprites`. See Docs/SPRITE_SHEETS.md.
+        .executable(
+            name: "pack-sprites",
+            targets: ["SpriteSheetPacker"]
+        ),
     ],
     dependencies: [
         .package(url: "https://github.com/apple/swift-system", from: "1.6.2"),
@@ -67,10 +72,20 @@ let package = Package(
             name: "Mangos2dTests",
             dependencies: [
                 "Mangos2d",
+                "SpriteSheetPacker",
                 .product(name: "Numerics", package: "swift-numerics"),
                 .product(name: "Mockable", package: "mockable"),
             ],
             resources: [.copy("Assets")]
+        ),
+        // Packs a folder of image files into sprite sheets.
+        .executableTarget(
+            name: "SpriteSheetPacker",
+            dependencies: ["SDL", "SDLImage"]
+        ),
+        .testTarget(
+            name: "SpriteSheetPackerTests",
+            dependencies: ["SpriteSheetPacker"]
         ),
         // Offline tool: regenerates the pinned Unicode property tables consumed
         // by `LineBreaker` from the vendored UCD files. Not part of any product;

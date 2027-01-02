@@ -53,6 +53,7 @@ Sources/
 │   ├── Actions/         # Animation system
 │   ├── Nodes/           # Scene graph objects
 │   └── Transitions/     # Scene transitions
+├── SpriteSheetPacker/   # `pack-sprites` command, see Docs/SPRITE_SHEETS.md
 └── SDL*/                # SDL wrapper modules
 
 Dependencies/            # SDL3 sources and builds, downloaded by `make sdl` (not in git)
